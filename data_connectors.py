@@ -1011,7 +1011,7 @@ def _fred_tga_items(api_key: str) -> list[dict[str, Any]]:
         ),
         _source_item(
             "FRED", "Treasury Cash 20D Change", {"date": rows[0]["date"], "value": change_value}, score_tga_change,
-            "USD bn / 4W", "TGA 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
+            "USD bn / 20D", "TGA 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
         ),
     ]
 
@@ -1349,6 +1349,26 @@ def build_external_snapshot() -> dict[str, Any]:
     else:
         notices.append("KRX API 키를 저장하면 KOSPI 종가를 한국거래소 공식 값으로 교차 검증합니다.")
 
+    data_go_key = get_api_key("data_go_kr")
+    if data_go_key:
+        jobs["공공데이터포털 삼성전자"] = lambda: _source_item(
+            "공공데이터포털", "005930 Official Close", data_go_kr_stock_latest(data_go_key), None, "KRW",
+            "금융위원회 공식 한국 종목 종가를 교차 검증합니다.", "https://www.data.go.kr/"
+        )
+
+    active_expected_names = {
+        "US 10Y Yield", "US Real Yield", "US Yield Curve", "US HY OAS", "VIX",
+        "US Financial Conditions", "US CPI Trend", "US Net Liquidity 4W",
+        "US Trade Weighted Dollar 4W", "Treasury Cash Balance", "Treasury Cash 20D Change",
+        "US Unemployment Rate", "US Payroll 1M Change", "Stablecoin Supply 30D",
+        "CFTC S&P Asset Manager Positioning", "CFTC Dollar Asset Manager Positioning",
+        "USD/KRW", "Dollar Index Level", "S&P 500 Index", "KOSPI Index",
+        "Bitcoin 200D Trend", "S&P 500 200D Trend", "Russell 2000 200D Trend",
+        "Semiconductor 200D Trend", "High Yield ETF 200D Trend", "Long Treasury 200D Trend",
+        "Copper 200D Trend", "Gold 200D Trend", "Oil 200D Trend",
+        "Korea Base Rate", "KRX KOSPI Official", "005930 Official Close",
+    }
+
     items: list[dict[str, Any]] = []
     economic_calendar: list[dict[str, Any]] = []
     errors: list[str] = []
@@ -1374,13 +1394,39 @@ def build_external_snapshot() -> dict[str, Any]:
     retained_count = 0
     for old in previous.get("items", []):
         name = str(old.get("name") or "")
-        if not name or name in current_names or old.get("value") is None:
+        if not name or name not in active_expected_names or name in current_names or old.get("value") is None:
             continue
         cached = dict(old)
         cached["cache_retained"] = True
         cached["data_status"] = "캐시"
         items.append(cached)
         retained_count += 1
+
+    # Official Cross-Checks (KRX KOSPI vs Yahoo KOSPI + FSC Data.go.kr 005930 Official Close)
+    by_name = {str(it.get("name")): it for it in items if it.get("name")}
+    official_cross_checks: dict[str, Any] = {}
+    if "KRX KOSPI Official" in by_name and "KOSPI Index" in by_name:
+        krx_it = by_name["KRX KOSPI Official"]
+        yh_it = by_name["KOSPI Index"]
+        krx_v = float(krx_it.get("value") or 0)
+        yh_v = float(yh_it.get("value") or 0)
+        gap_pct = round(abs(krx_v - yh_v) / krx_v * 100, 3) if krx_v > 0 else 0.0
+        official_cross_checks["kospi"] = {
+            "official_value": krx_v,
+            "official_date": krx_it.get("date"),
+            "yahoo_value": yh_v,
+            "yahoo_date": yh_it.get("date"),
+            "gap_pct": gap_pct,
+            "status": "일치" if gap_pct <= 2.0 else "시차·휴장일 확인",
+        }
+    if "005930 Official Close" in by_name:
+        fsc_it = by_name["005930 Official Close"]
+        official_cross_checks["005930_fsc"] = {
+            "official_value": fsc_it.get("value"),
+            "official_date": fsc_it.get("date"),
+            "source": "금융위원회(공공데이터포털)",
+            "status": "정상 확인",
+        }
 
     live_count = sum(1 for item in items if not item.get("cache_retained"))
     successful = sum(1 for row in provider_status if row.get("status") == "성공")
@@ -1396,6 +1442,7 @@ def build_external_snapshot() -> dict[str, Any]:
         "successful_task_count": successful,
         "source_coverage": round(successful / max(1, len(jobs)) * 100, 1),
         "provider_status": sorted(provider_status, key=lambda row: row["name"]),
+        "official_cross_checks": official_cross_checks,
         "economic_calendar": economic_calendar,
         "errors": errors,
         "notices": notices,

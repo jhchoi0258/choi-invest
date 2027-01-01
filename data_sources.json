@@ -39,7 +39,7 @@
       "category": "market",
       "credibility": 3,
       "url": "https://feeds.marketwatch.com/marketwatch/marketpulse/",
-      "enabled": true
+      "enabled": false
     },
     {
       "name": "CNBC Top News",
@@ -60,14 +60,14 @@
       "category": "market",
       "credibility": 4,
       "url": "https://feeds.a.dj.com/rss/RSSMarketsMain.xml",
-      "enabled": true
+      "enabled": false
     },
     {
       "name": "WSJ World News",
       "category": "global",
       "credibility": 4,
       "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
-      "enabled": true
+      "enabled": false
     },
     {
       "name": "BBC Business",
@@ -153,8 +153,9 @@
       "category": "policy",
       "credibility": 5,
       "url": "https://www.fsc.go.kr/no010101",
-      "include_keywords": ["금융", "시장", "자본", "증권", "은행", "보험", "정책", "보도", "발표", "투자"],
-      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "url_patterns": ["/no010101/"],
+      "include_keywords": ["금융", "시장", "자본", "증권", "은행", "보험", "정책", "보도", "발표", "투자", "개정", "시행"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관", "공익신고", "칭찬합니다"],
       "enabled": true
     },
     {
@@ -162,8 +163,9 @@
       "category": "policy",
       "credibility": 5,
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/list.do?menuNo=200218",
-      "include_keywords": ["금융", "시장", "공시", "증권", "회계", "감독", "보도", "발표", "투자"],
-      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "url_patterns": ["/bbs/B0000188/view.do"],
+      "include_keywords": ["금융", "시장", "공시", "증권", "회계", "감독", "보도", "발표", "투자", "실태", "시행", "기업"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관", "길라잡이", "신고센터"],
       "enabled": true
     },
     {
@@ -173,7 +175,7 @@
       "url": "https://www.bok.or.kr/portal/bbs/P0000559/list.do?menuNo=200690",
       "include_keywords": ["금리", "통화", "물가", "환율", "경제", "금융", "시장", "보도", "발표"],
       "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
-      "enabled": true
+      "enabled": false
     },
     {
       "name": "Ministry of Economy and Finance Korea",
@@ -182,7 +184,7 @@
       "url": "https://www.moef.go.kr/nw/nes/nesdta.do",
       "include_keywords": ["경제", "재정", "물가", "환율", "수출", "투자", "보도", "발표"],
       "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
-      "enabled": true
+      "enabled": false
     },
     {
       "name": "Korea Exchange",
@@ -191,15 +193,16 @@
       "url": "https://www.krx.co.kr/main/main.jsp",
       "include_keywords": ["시장", "상장", "공시", "거래", "증권", "ETF", "지수"],
       "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
-      "enabled": true
+      "enabled": false
     },
     {
       "name": "U.S. Treasury Press",
       "category": "macro",
       "credibility": 5,
       "url": "https://home.treasury.gov/news/press-releases",
-      "include_keywords": ["Treasury", "debt", "sanctions", "market", "financial", "economy", "bond", "auction"],
-      "exclude_keywords": ["privacy", "contact", "subscribe"],
+      "url_patterns": ["/news/press-releases/sb", "/news/press-releases/jy"],
+      "include_keywords": ["Treasury", "debt", "sanctions", "market", "financial", "economy", "bond", "auction", "tax", "rule", "bank"],
+      "exclude_keywords": ["privacy", "contact", "subscribe", "whistleblower"],
       "enabled": true
     },
     {
@@ -216,7 +219,8 @@
       "category": "macro",
       "credibility": 5,
       "url": "https://www.bea.gov/news/current-releases",
-      "include_keywords": ["GDP", "Income", "Spending", "Trade", "Inflation", "Profits", "Investment"],
+      "url_patterns": ["/news/202"],
+      "include_keywords": ["GDP", "Income", "Spending", "Trade", "Inflation", "Profits", "Investment", "Personal", "International"],
       "exclude_keywords": ["contact", "subscribe", "privacy"],
       "enabled": true
     },
@@ -225,7 +229,8 @@
       "category": "macro",
       "credibility": 5,
       "url": "https://www.eia.gov/todayinenergy/",
-      "include_keywords": ["oil", "gas", "crude", "energy", "inventory", "production", "price"],
+      "url_patterns": ["todayinenergy/detail.php?id="],
+      "include_keywords": ["oil", "gas", "crude", "energy", "inventory", "production", "price", "power", "nuclear", "diesel", "LNG", "exports"],
       "exclude_keywords": ["contact", "subscribe", "privacy"],
       "enabled": true
     },
@@ -470,7 +475,7 @@
     {"ticker": "ANET", "cik": "0001596532", "enabled": true},
     {"ticker": "TSM", "cik": "0001046179", "enabled": true}
   ],
-  "sec_forms_to_include": ["10-K", "10-Q", "8-K", "6-K", "20-F", "S-1", "424B", "DEF 14A", "SC 13D", "SC 13G"],
+  "sec_forms_to_include": ["10-K", "10-Q", "8-K", "6-K", "20-F", "S-1", "DEF 14A", "SC 13D", "SC 13G"],
   "opendart": {
     "enabled": true,
     "api_key_env": "OPENDART_API_KEY",

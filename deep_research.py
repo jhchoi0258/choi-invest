@@ -425,9 +425,64 @@ def merge_recent_detail_cache(current: dict[str, Any], previous: dict[str, Any])
     return current
 
 
+def enrich_from_regulatory_filing(current: dict[str, Any], reg_row: dict[str, Any]) -> dict[str, Any]:
+    """Cross-fill missing fundamental ratios from verified SEC XBRL / OpenDART official filings."""
+    if not reg_row or not reg_row.get("validation", {}).get("usable_for_scoring", True):
+        return current
+    filled = False
+
+    def _fill(dst_key: str, val: Any) -> None:
+        nonlocal filled
+        if current.get(dst_key) in (None, "") and val not in (None, ""):
+            current[dst_key] = val
+            filled = True
+
+    net_m = reg_row.get("net_margin")
+    if net_m is None and reg_row.get("net_income") is not None and reg_row.get("revenue"):
+        try:
+            net_m = round(float(reg_row["net_income"]) / float(reg_row["revenue"]) * 100, 2)
+        except (TypeError, ValueError, ZeroDivisionError):
+            net_m = None
+    _fill("profit_margin", net_m)
+    _fill("operating_margin", reg_row.get("operating_margin"))
+    _fill("revenue_growth", reg_row.get("revenue_yoy"))
+    _fill("earnings_growth", reg_row.get("net_income_yoy"))
+    _fill("return_on_equity", reg_row.get("roe"))
+    _fill("free_cashflow", reg_row.get("free_cashflow"))
+
+    if current.get("debt_to_equity") in (None, ""):
+        liab = reg_row.get("liabilities")
+        eq = reg_row.get("equity")
+        if liab is not None and eq and float(eq) > 0:
+            _fill("debt_to_equity", round(float(liab) / float(eq) * 100, 1))
+        elif reg_row.get("debt_ratio") is not None:
+            dr = float(reg_row["debt_ratio"])
+            if 0 < dr < 99:
+                _fill("debt_to_equity", round(dr / (100.0 - dr) * 100, 1))
+
+    if filled:
+        reg_src = str(reg_row.get("source") or "공시 원문")
+        if reg_src not in str(current.get("source") or ""):
+            current["source"] = f"{current.get('source', '')} + {reg_src}".strip(" +")
+    core_fields = [
+        "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
+        "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
+    ]
+    current["field_coverage"] = round(sum(current.get(key) not in (None, "") for key in core_fields) / len(core_fields) * 100)
+    return current
+
+
 def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> dict[str, Any]:
     previous = load_deep_research()
     previous_by_ticker = {str(row.get("ticker", "")).upper(): row for row in previous.get("items", [])}
+    reg_by_ticker: dict[str, dict[str, Any]] = {}
+    reg_path = DATA_DIR / "regulatory_snapshot.json"
+    if reg_path.exists():
+        try:
+            reg_raw = json.loads(reg_path.read_text(encoding="utf-8"))
+            reg_by_ticker = {str(r.get("ticker", "")).upper(): r for r in reg_raw.get("items", []) if isinstance(r, dict)}
+        except (OSError, json.JSONDecodeError):
+            reg_by_ticker = {}
     analysis = load_analysis()
     generated_at = datetime.now().astimezone().isoformat(timespec="seconds")
     stocks: list[tuple[str, str]] = []
@@ -451,6 +506,7 @@ def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> di
             ticker = futures[future]
             try:
                 row = merge_recent_detail_cache(future.result(), previous_by_ticker.get(ticker, {}))
+                row = enrich_from_regulatory_filing(row, reg_by_ticker.get(ticker, {}))
                 items.append(row)
                 transient = str(row.get("finnhub_warning", ""))
                 if transient and any(endpoint in transient for endpoint in ["stock/metric", "stock/profile2", "quote", "calendar/earnings"]):

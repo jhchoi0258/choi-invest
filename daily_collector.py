@@ -68,13 +68,34 @@ def fetch_text(url: str, user_agent: str, timeout: int, headers: dict[str, str] 
 def parse_datetime(value: str | None) -> datetime | None:
     if not value:
         return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    # 1. Standard ISO-8601 (including trailing 'Z')
     try:
-        parsed = email.utils.parsedate_to_datetime(value)
+        iso_candidate = raw[:-1] + "+00:00" if raw.endswith("Z") and "-" in raw else raw
+        parsed = datetime.fromisoformat(iso_candidate)
         if parsed.tzinfo is None:
             return parsed.replace(tzinfo=timezone.utc)
         return parsed.astimezone(timezone.utc)
     except (TypeError, ValueError):
-        return None
+        pass
+    # 2. RFC-2822 (RSS pubDate / Naver pubDate)
+    try:
+        parsed = email.utils.parsedate_to_datetime(raw)
+        if parsed.tzinfo is None:
+            return parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError):
+        pass
+    # 3. GDELT compact UTC timestamp (YYYYMMDDTHHMMSSZ) or 8-digit YYYYMMDD
+    for fmt_str, slice_len in (("%Y%m%dT%H%M%SZ", 16), ("%Y%m%d", 8)):
+        try:
+            if len(raw) >= slice_len:
+                return datetime.strptime(raw[:slice_len], fmt_str).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    return None
 
 
 INLINE_HTML_TAG_RE = re.compile(r"</?(?:b|strong|em|i|u|span|mark|font)\b[^>]*>", re.IGNORECASE)
@@ -178,11 +199,12 @@ def keyword_in_text(text: str, keyword: str) -> bool:
 
 def is_junk_title(title: str) -> bool:
     normalized = clean_text(title).strip("-–—|: ").lower()
-    if normalized in GENERIC_PAGE_TITLES:
+    if not normalized or normalized == "[removed]" or normalized in GENERIC_PAGE_TITLES:
         return True
     return any(
         phrase in normalized
         for phrase in (
+            "[removed]",
             "sign in",
             "log in",
             "subscribe",
@@ -190,6 +212,12 @@ def is_junk_title(title: str) -> bool:
             "privacy policy",
             "terms of use",
             "all rights reserved",
+            "skip to ",
+            "dear quentin",
+            "the moneyist",
+            "my friend of ",
+            "my husband ",
+            "my wife ",
         )
     )
 
@@ -378,6 +406,23 @@ def collect_rss(config: dict[str, Any]) -> list[CollectedItem]:
     return collected
 
 
+WEB_MENU_URL_PATTERNS = (
+    "javascript:",
+    "mailto:",
+    "list.do",
+    "main.do",
+    "contents.do",
+    "sub.do",
+    "intro.do",
+    "sub1unlaw.do",
+    "instagram.com",
+    "facebook.com",
+    "youtube.com",
+    "twitter.com",
+    "x.com",
+)
+
+
 def collect_web_pages(config: dict[str, Any]) -> list[CollectedItem]:
     settings = config["settings"]
     collected: list[CollectedItem] = []
@@ -390,11 +435,20 @@ def collect_web_pages(config: dict[str, Any]) -> list[CollectedItem]:
             parser.feed(page)
             include_keywords = [str(keyword).lower() for keyword in source.get("include_keywords", [])]
             exclude_keywords = [str(keyword).lower() for keyword in source.get("exclude_keywords", [])]
+            url_patterns = [str(pat) for pat in source.get("url_patterns", []) if pat]
             seen: set[str] = set()
             for link in parser.links:
+                link_url = str(link.get("url") or "").strip()
+                link_url_low = link_url.lower()
+                if not link_url or "#" in link_url or link_url.rstrip("/") == str(source["url"]).rstrip("/"):
+                    continue
+                if any(bad in link_url_low for bad in WEB_MENU_URL_PATTERNS):
+                    continue
+                if url_patterns and not any(pat in link_url for pat in url_patterns):
+                    continue
                 title = clean_text(link["title"])
                 title_lower = title.lower()
-                if not title or len(title) < 6 or is_junk_title(title):
+                if not title or len(title) < 12 or is_junk_title(title):
                     continue
                 if include_keywords and not any(keyword_in_text(title_lower, keyword) for keyword in include_keywords):
                     continue
@@ -409,7 +463,7 @@ def collect_web_pages(config: dict[str, Any]) -> list[CollectedItem]:
                         source=source["name"],
                         category=source["category"],
                         title=title,
-                        url=link["url"],
+                        url=link_url,
                         published=datetime.now(timezone.utc).isoformat(),
                         credibility=int(source["credibility"]),
                         impact_score=impact,
@@ -576,6 +630,9 @@ def collect_newsapi(config: dict[str, Any]) -> list[CollectedItem]:
         ]
     collected: list[CollectedItem] = []
     page_size = min(100, int(newsapi_config.get("page_size", settings["max_items_per_source"])))
+    lookback_days = max(3, int(settings.get("lookback_days", 5)))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+    from_date = cutoff.strftime("%Y-%m-%d")
     for query in newsapi_config.get("queries", []):
         if not query.get("enabled", True):
             continue
@@ -583,6 +640,7 @@ def collect_newsapi(config: dict[str, Any]) -> list[CollectedItem]:
             {
                 "q": query["query"],
                 "language": query.get("language", "en"),
+                "from": from_date,
                 "sortBy": "publishedAt",
                 "pageSize": str(page_size),
                 "apiKey": api_key,
@@ -597,7 +655,10 @@ def collect_newsapi(config: dict[str, Any]) -> list[CollectedItem]:
             )
             for row in payload.get("articles", [])[:page_size]:
                 title = clean_text(row.get("title", ""))
-                if not title:
+                if not title or is_junk_title(title):
+                    continue
+                parsed_dt = parse_datetime(row.get("publishedAt"))
+                if parsed_dt is not None and parsed_dt < cutoff:
                     continue
                 summary = clean_text(row.get("description") or row.get("content") or "")[:1200]
                 impact, stance, reason = score_text(f"{title} {summary}", config, int(query.get("credibility", 3)))
@@ -607,7 +668,7 @@ def collect_newsapi(config: dict[str, Any]) -> list[CollectedItem]:
                         category=query.get("category", "global"),
                         title=title,
                         url=row.get("url", url),
-                        published=row.get("publishedAt") or datetime.now(timezone.utc).isoformat(),
+                        published=(parsed_dt or datetime.now(timezone.utc)).isoformat(),
                         credibility=int(query.get("credibility", 3)),
                         impact_score=impact,
                         stance=stance,
@@ -638,6 +699,7 @@ def collect_finnhub_news(config: dict[str, Any]) -> list[CollectedItem]:
             )
         ]
     collected: list[CollectedItem] = []
+    cutoff = datetime.now(timezone.utc) - timedelta(days=max(4, int(settings.get("lookback_days", 4))))
     for category in finnhub_config.get("categories", ["general", "forex", "crypto"]):
         params = urllib.parse.urlencode({"category": category, "token": api_key})
         url = f"https://finnhub.io/api/v1/news?{params}"
@@ -645,18 +707,20 @@ def collect_finnhub_news(config: dict[str, Any]) -> list[CollectedItem]:
             payload = parse_json_url(url, settings)
             for row in payload[: int(settings["max_items_per_source"])]:
                 title = clean_text(row.get("headline", ""))
-                if not title:
+                if not title or is_junk_title(title):
+                    continue
+                pub_dt = datetime.fromtimestamp(int(row.get("datetime", time.time())), tz=timezone.utc)
+                if pub_dt < cutoff:
                     continue
                 summary = clean_text(row.get("summary", ""))[:1200]
                 impact, stance, reason = score_text(f"{title} {summary}", config, 3)
-                published = datetime.fromtimestamp(int(row.get("datetime", time.time())), tz=timezone.utc).isoformat()
                 collected.append(
                     CollectedItem(
                         source=f"Finnhub: {category}",
                         category="market",
                         title=title,
                         url=row.get("url", url),
-                        published=published,
+                        published=pub_dt.isoformat(),
                         credibility=3,
                         impact_score=impact,
                         stance=stance,
@@ -1027,6 +1091,13 @@ def collect_opendart(config: dict[str, Any]) -> list[CollectedItem]:
 
     start_14d = (today - timedelta(days=14)).strftime("%Y%m%d")
     end_str = today.strftime("%Y%m%d")
+
+    def _dart_iso(raw_dt: Any) -> str:
+        s = re.sub(r"[^0-9]", "", str(raw_dt or end_str))
+        if len(s) >= 8:
+            return f"{s[:4]}-{s[4:6]}-{s[6:8]}T00:00:00+09:00"
+        return f"{today.isoformat()}T00:00:00+09:00"
+
     for code6 in kr_codes:
         corp_code = str((corp_map.get(code6) or {}).get("corp_code") or "").strip()
         if not corp_code:
@@ -1048,7 +1119,7 @@ def collect_opendart(config: dict[str, Any]) -> list[CollectedItem]:
                         category="disclosure",
                         title=title,
                         url=detail_url,
-                        published=f"{row.get('rcept_dt', end_str)}T00:00:00+09:00",
+                        published=_dart_iso(row.get("rcept_dt")),
                         credibility=5,
                         impact_score=min(100, impact + 5),
                         stance=stance,
@@ -1078,7 +1149,7 @@ def collect_opendart(config: dict[str, Any]) -> list[CollectedItem]:
                         category="disclosure",
                         title=title,
                         url=detail_url,
-                        published=f"{row.get('rcept_dt', end_str)}T00:00:00+09:00",
+                        published=_dart_iso(row.get("rcept_dt")),
                         credibility=5,
                         impact_score=impact,
                         stance=stance,

@@ -713,6 +713,70 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertIn('id="new-data-reload-btn"', html)
         self.assertIn("data-stamp=", html)
 
+    def test_rss_iso_date_parsing_web_menu_blocking_and_dart_cashflow(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        import daily_collector as dc
+        import regulatory_data as rd
+        from investment_engine import deep_metric_score
+
+        # 1. ISO-8601 + RFC-2822 + GDELT compact date parsing & RSS retention
+        now_utc = datetime.now(timezone.utc)
+        iso_str = (now_utc - timedelta(hours=3)).isoformat()
+        self.assertIsNotNone(dc.parse_datetime(iso_str))
+        self.assertIsNotNone(dc.parse_datetime("20270101T153000Z"))
+
+        rss_xml = f"""<?xml version="1.0"?><rss version="2.0"><channel><item>
+            <title>FOMC Minutes Signal Measured Rate Outlook</title>
+            <link>https://www.federalreserve.gov/newsevents/pressreleases/monetary20270101a.htm</link>
+            <pubDate>{(now_utc - timedelta(hours=5)).strftime("%a, %d %b %Y %H:%M:%S +0000")}</pubDate>
+            <description>Federal Reserve policy update</description>
+        </item></channel></rss>"""
+        rss_cfg = {
+            "settings": {"lookback_days": 3, "max_items_per_source": 10, "user_agent": "t", "request_timeout_seconds": 5},
+            "keywords": {"risk_on": [], "risk_off": [], "long_term_positive": []},
+            "rss_sources": [{"name": "Fed", "category": "macro", "credibility": 5, "url": "https://example.com/rss", "enabled": True}],
+        }
+        with patch.object(dc, "fetch_text", return_value=rss_xml):
+            rss_items = dc.collect_rss(rss_cfg)
+            self.assertEqual(len(rss_items), 1)
+            self.assertIn("FOMC Minutes", rss_items[0].title)
+
+        # 2. Web page scraper blocks menu links (list.do / contents.do) and keeps real view.do articles
+        fake_html = """
+        <a href="/fss/bbs/B0000219/list.do?menuNo=200206">금융회사 길라잡이 안내 메뉴</a>
+        <a href="/fss/bbs/B0000188/view.do?nttId=250723&menuNo=200218">금융 분야 AI 에이전트의 안전한 도입을 위한 실증 추진 발표</a>
+        """
+        web_cfg = {
+            **rss_cfg,
+            "web_page_sources": [{
+                "name": "FSS", "category": "policy", "credibility": 5,
+                "url": "https://www.fss.or.kr/fss/bbs/B0000188/list.do?menuNo=200218",
+                "url_patterns": ["/bbs/B0000188/view.do"],
+                "include_keywords": ["금융", "발표"], "exclude_keywords": [], "enabled": True,
+            }],
+        }
+        with patch.object(dc, "fetch_text", return_value=fake_html):
+            w_items = dc.collect_web_pages(web_cfg)
+            self.assertEqual(len(w_items), 1)
+            self.assertIn("AI 에이전트", w_items[0].title)
+
+        # 3. OpenDART Cash Flow (CF) extraction & typo-free drawdown / true net margin
+        sample_dart_rows = [
+            {"sj_div": "CF", "account_id": "ifrs-full_CashFlowsFromUsedInOperatingActivities", "account_nm": "영업활동현금흐름", "thstrm_amount": "240000000000"},
+            {"sj_div": "CF", "account_id": "ifrs-full_PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities", "account_nm": "유형자산의 취득", "thstrm_amount": "60000000000"},
+        ]
+        op_cf = rd.dart_account(sample_dart_rows, ["ifrs-full_CashFlowsFromUsedInOperatingActivities"], ["영업활동현금흐름"], {"CF"})
+        self.assertEqual(op_cf["value"], 240000000000.0)
+
+        _, pos, risks, _ = deep_metric_score(
+            {"technicals": {"drawdown_52w": -35.0}},
+            {"revenue": 1000.0, "net_income": 250.0, "operating_margin": 40.0, "revenue_yoy": 20.0},
+        )
+        self.assertTrue(any("52주 고점 대비 낙폭" in r for r in risks))
+        self.assertFalse(any("냙폭" in r for r in risks))
+        self.assertTrue(any("순이익률: 25.0%" in p for p in pos))
+
 
 if __name__ == "__main__":
     unittest.main()

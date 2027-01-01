@@ -287,11 +287,18 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
     net_income = metrics["net_income"]
     assets = metrics["assets"]
     liabilities = metrics["liabilities"]
+    equity = metrics["equity"]
     operating_cashflow = metrics["operating_cashflow"]
     capex = metrics["capex"]
     free_cashflow = None
     if operating_cashflow["value"] is not None and capex["value"] is not None:
         free_cashflow = operating_cashflow["value"] - abs(capex["value"])
+    elif operating_cashflow["value"] is not None:
+        free_cashflow = operating_cashflow["value"]
+    p_days = revenue.get("period_days") or 365
+    ann_factor = 365.0 / p_days if 60 <= int(p_days) <= 300 else 1.0
+    raw_roe = ratio(net_income["value"], equity["value"])
+    est_roe = round(raw_roe * ann_factor, 2) if raw_roe is not None else None
     row = {
         "ticker": ticker,
         "name": companyfacts.get("entityName") or submissions.get("name") or ticker,
@@ -306,9 +313,12 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
         "operating_income": operating_income["value"],
         "operating_margin": ratio(operating_income["value"], revenue["value"]),
         "net_income": net_income["value"],
+        "net_margin": ratio(net_income["value"], revenue["value"]),
         "net_income_yoy": pct_change(net_income["value"], net_income["prior"]),
         "assets": assets["value"],
         "liabilities": liabilities["value"],
+        "equity": equity["value"],
+        "roe": est_roe,
         "debt_ratio": ratio(liabilities["value"], assets["value"]),
         "operating_cashflow": operating_cashflow["value"],
         "free_cashflow": free_cashflow,
@@ -395,6 +405,8 @@ def dart_account(
             statement_sections = {"IS", "CIS"}
         elif any(account_id in {"ifrs-full_Assets", "ifrs-full_Liabilities", "ifrs-full_Equity"} for account_id in ids):
             statement_sections = {"BS"}
+        elif any("CashFlows" in account_id or "PropertyPlantAndEquipment" in account_id for account_id in ids):
+            statement_sections = {"CF"}
     lowered_names = [name.lower().replace(" ", "") for name in names]
     candidates: list[tuple[int, dict[str, Any]]] = []
     for row in rows:
@@ -477,6 +489,32 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
     assets = dart_account(rows, ["ifrs-full_Assets"], ["자산총계"])
     liabilities = dart_account(rows, ["ifrs-full_Liabilities"], ["부채총계"])
     equity = dart_account(rows, ["ifrs-full_Equity"], ["자본총계"])
+    op_cf = dart_account(
+        rows,
+        ["ifrs-full_CashFlowsFromUsedInOperatingActivities"],
+        ["영업활동현금흐름", "영업활동으로인한현금흐름"],
+        {"CF"},
+    )
+    capex = dart_account(
+        rows,
+        [
+            "ifrs-full_PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+            "ifrs-full_PurchaseOfPropertyPlantAndEquipment",
+        ],
+        ["유형자산의취득", "유형자산의증가"],
+        {"CF"},
+    )
+    free_cf = None
+    if op_cf["value"] is not None and capex["value"] is not None:
+        free_cf = op_cf["value"] - abs(capex["value"])
+    elif op_cf["value"] is not None:
+        free_cf = op_cf["value"]
+
+    # Annualize cumulative interim ROE (11013=1Q -> x4, 11012=2Q -> x2, 11014=3Q -> x4/3, 11011=Annual -> x1)
+    ann_mult = {"11013": 4.0, "11012": 2.0, "11014": 4.0 / 3.0, "11011": 1.0}.get(str(report_code), 1.0)
+    raw_roe = ratio(net_income["value"], equity["value"])
+    est_roe = round(raw_roe * ann_mult, 2) if raw_roe is not None else None
+
     row = {
         "ticker": ticker,
         "name": name or ticker,
@@ -489,13 +527,15 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
         "operating_income": operating_income["value"],
         "operating_margin": ratio(operating_income["value"], revenue["value"]),
         "net_income": net_income["value"],
+        "net_margin": ratio(net_income["value"], revenue["value"]),
         "net_income_yoy": pct_change(net_income["value"], net_income["prior"]),
         "assets": assets["value"],
         "liabilities": liabilities["value"],
         "equity": equity["value"],
+        "roe": est_roe,
         "debt_ratio": ratio(liabilities["value"], assets["value"]),
-        "operating_cashflow": None,
-        "free_cashflow": None,
+        "operating_cashflow": op_cf["value"],
+        "free_cashflow": free_cf,
         "events": fetch_dart_events(api_key, corp_code),
         "source": "OpenDART 재무제표",
         "source_url": f"https://dart.fss.or.kr/dsab007/main.do?option=corp&selectKey={corp_code}",

@@ -1095,8 +1095,15 @@ def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = N
     if not row and not filing:
         return 50.0, [k("\\uc2ec\\uce35 \\uc7ac\\ubb34 \\ub370\\uc774\\ud130 \\ubbf8\\uc218\\uc9d1")], [], {}
     technicals = (row or {}).get("technicals") or {}
-    profit_margin = row.get("profit_margin") if row.get("profit_margin") is not None else filing.get("operating_margin")
-    roe = row.get("return_on_equity")
+    filing_net_margin = filing.get("net_margin")
+    if filing_net_margin is None and filing.get("net_income") is not None and filing.get("revenue"):
+        try:
+            filing_net_margin = round(float(filing["net_income"]) / float(filing["revenue"]) * 100, 2)
+        except (TypeError, ValueError, ZeroDivisionError):
+            filing_net_margin = None
+    true_net_margin = row.get("profit_margin") if row.get("profit_margin") is not None else filing_net_margin
+    profit_margin = true_net_margin if true_net_margin is not None else filing.get("operating_margin")
+    roe = row.get("return_on_equity") if row.get("return_on_equity") is not None else filing.get("roe")
     fcf = row.get("free_cashflow") if row.get("free_cashflow") is not None else filing.get("free_cashflow")
     rev_growth = row.get("revenue_growth") if row.get("revenue_growth") is not None else filing.get("revenue_yoy")
     earn_growth = row.get("earnings_growth") if row.get("earnings_growth") is not None else filing.get("net_income_yoy")
@@ -1141,18 +1148,20 @@ def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = N
         cred_r = safe_float(kis_supply.get("credit_loan_rate_pct"))
         if cred_r >= 3.5:
             risks.append(f"신용융자 잔고 과열 주의 ({cred_r:.2f}%)")
-    if safe_float(rev_growth) >= 15:
-        positives.append(f"{k('\\ub9e4\\ucd9c \\uc131\\uc7a5')}: {rev_growth}%")
-    if safe_float(profit_margin) >= 15:
-        positives.append(f"{k('\\uc21c\\uc774\\uc775\\ub960')}: {profit_margin}%")
+    if safe_float(rev_growth) >= 15 and filing.get("revenue_yoy") is None:
+        positives.append(f"매출 성장: {rev_growth}%")
+    if true_net_margin is not None and safe_float(true_net_margin) >= 15:
+        positives.append(f"순이익률: {true_net_margin}%")
+    if roe is not None and safe_float(roe) >= 18:
+        positives.append(f"자기자본이익률(ROE): {roe}%")
     if safe_float(row.get("target_upside")) >= 15:
-        positives.append(f"{k('\\uc560\\ub110\\ub9ac\\uc2a4\\ud2b8 \\ubaa9\\ud45c\\uac00 \\uc5ec\\ub825')}: {row.get('target_upside')}%")
+        positives.append(f"애널리스트 목표가 여력: {row.get('target_upside')}%")
     if safe_float(row.get("forward_pe")) >= 45:
-        risks.append(f"{k('\\ub192\\uc740 Forward PER')}: {row.get('forward_pe')}")
+        risks.append(f"높은 Forward PER: {row.get('forward_pe')}")
     if safe_float(raw_dte) >= 180:
-        risks.append(f"{k('\\ubd80\\ucc44\\ube44\\uc728 \\ubd80\\ub2f4')}: {raw_dte}")
+        risks.append(f"부채비율 부담: {raw_dte}%")
     if safe_float(technicals.get("drawdown_52w")) <= -30:
-        risks.append(f"{k('52\\uc8fc \\uace0\\uc810 \\ub300\\ube44 \\ub0d9\\ud3ed')}: {technicals.get('drawdown_52w')}%")
+        risks.append(f"52주 고점 대비 낙폭: {technicals.get('drawdown_52w')}%")
     metrics = {
         "valuation_score": round(valuation_score, 1),
         "quality_score": round(quality_score, 1),
