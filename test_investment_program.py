@@ -600,6 +600,61 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertTrue(any(k.startswith("stop_price_005930.KS_") for k in keys))
         self.assertTrue(any(k.startswith("briefing_") for k in keys))
 
+    def test_naver_news_inline_tag_cleaning_recency_and_stock_relevance(self) -> None:
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        import daily_collector as dc
+
+        raw_title = '유진투자증권 &quot;<b>네이버</b>·두나무&quot; <b>엔비디아</b>에 공급, <b>미국 증시</b>,'
+        self.assertEqual(dc.clean_text(raw_title), '유진투자증권 "네이버·두나무" 엔비디아에 공급, 미국 증시,')
+
+        now = datetime.now(timezone.utc)
+        fresh_rfc = (now - timedelta(hours=4)).strftime("%a, %d %b %Y %H:%M:%S +0000")
+        stale_rfc = (now - timedelta(days=24)).strftime("%a, %d %b %Y %H:%M:%S +0000")
+
+        fake_payload = {
+            "items": [
+                {
+                    "title": "<b>마이크로소프트</b>, AI 클라우드 매출 22% 급증",
+                    "description": "<b>마이크로소프트</b> 분기 실적 호조",
+                    "originallink": "https://example.com/msft-fresh",
+                    "pubDate": fresh_rfc,
+                },
+                {
+                    "title": "세일즈포스, 실적 전망 실망에 시간외 급락",
+                    "description": "경쟁사 <b>마이크로소프트</b> 언급",
+                    "originallink": "https://example.com/crm-offtarget",
+                    "pubDate": fresh_rfc,
+                },
+                {
+                    "title": "<b>마이크로소프트</b> 4% 상승…한 달 전 기사",
+                    "description": "과거 기사",
+                    "originallink": "https://example.com/msft-stale",
+                    "pubDate": stale_rfc,
+                },
+            ]
+        }
+        cfg = {
+            "settings": {"lookback_days": 5, "max_items_per_source": 20, "user_agent": "test", "request_timeout_seconds": 5},
+            "keywords": {"risk_on": ["상승", "호조", "급증"], "risk_off": ["급락"], "long_term_positive": ["AI", "클라우드"]},
+            "naver_news": {
+                "enabled": True,
+                "display": 20,
+                "queries": [{"name": "미국 증시", "category": "global", "credibility": 4, "query": "뉴욕증시 나스닥", "enabled": True}],
+            },
+        }
+        stock = {"ticker": "MSFT", "name": "Microsoft", "ko_name": "마이크로소프트", "market": "US"}
+        with patch.object(dc, "get_api_key", return_value="dummy"), patch.object(dc, "parse_json_url", return_value=fake_payload) as mock_fetch:
+            w_items = dc.collect_watchlist_naver_one(stock, cfg)
+            called_url = mock_fetch.call_args[0][0]
+            self.assertIn("sort=date", called_url)
+            self.assertEqual(len(w_items), 1)
+            self.assertEqual(w_items[0].title, "마이크로소프트, AI 클라우드 매출 22% 급증")
+
+            m_items = dc.collect_naver_news(cfg)
+            self.assertEqual(len(m_items), 2)
+            self.assertTrue(all("한 달 전 기사" not in it.title for it in m_items))
+
 
 if __name__ == "__main__":
     unittest.main()

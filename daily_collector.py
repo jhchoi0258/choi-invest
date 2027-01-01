@@ -77,11 +77,16 @@ def parse_datetime(value: str | None) -> datetime | None:
         return None
 
 
+INLINE_HTML_TAG_RE = re.compile(r"</?(?:b|strong|em|i|u|span|mark|font)\b[^>]*>", re.IGNORECASE)
+
+
 def clean_text(value: str | None) -> str:
     if not value:
         return ""
-    without_tags = re.sub(r"<[^>]+>", " ", html_lib.unescape(value))
-    return " ".join(without_tags.replace("\n", " ").split())
+    stripped_inline = INLINE_HTML_TAG_RE.sub("", value)
+    without_tags = re.sub(r"<[^>]+>", " ", stripped_inline)
+    unescaped = INLINE_HTML_TAG_RE.sub("", html_lib.unescape(without_tags))
+    return " ".join(unescaped.replace("\n", " ").split())
 
 
 SENSITIVE_URL_QUERY_KEYS = {
@@ -508,6 +513,8 @@ def collect_naver_news(config: dict[str, Any]) -> list[CollectedItem]:
     collected: list[CollectedItem] = []
     headers = {"X-Naver-Client-Id": client_id, "X-Naver-Client-Secret": client_secret}
     display = min(100, int(naver_config.get("display", settings["max_items_per_source"])))
+    lookback_days = max(3, int(settings.get("lookback_days", 5)))
+    cutoff = datetime.now(timezone.utc) - timedelta(days=lookback_days)
     for query in naver_config.get("queries", []):
         if not query.get("enabled", True):
             continue
@@ -516,6 +523,9 @@ def collect_naver_news(config: dict[str, Any]) -> list[CollectedItem]:
         try:
             payload = parse_json_url(url, settings, headers=headers)
             for row in payload.get("items", [])[:display]:
+                parsed_dt = parse_datetime(row.get("pubDate"))
+                if parsed_dt is not None and parsed_dt < cutoff:
+                    continue
                 title = clean_text(row.get("title", ""))
                 if not title:
                     continue
@@ -527,7 +537,7 @@ def collect_naver_news(config: dict[str, Any]) -> list[CollectedItem]:
                         category=query.get("category", "news"),
                         title=title,
                         url=row.get("originallink") or row.get("link") or url,
-                        published=(parse_datetime(row.get("pubDate")) or datetime.now(timezone.utc)).isoformat(),
+                        published=(parsed_dt or datetime.now(timezone.utc)).isoformat(),
                         credibility=int(query.get("credibility", 4)),
                         impact_score=impact,
                         stance=stance,
@@ -809,43 +819,110 @@ def _active_tracked_stocks() -> list[dict[str, str]]:
     return rows[:14]
 
 
+TRACKED_NAVER_SPEC: dict[str, tuple[str, list[str]]] = {
+    "005930.KS": ("삼성전자 주가 | 삼성전자 실적 | 삼성전자 반도체", ["삼성전자", "삼전"]),
+    "000660.KS": ("SK하이닉스 주가 | SK하이닉스 실적 | SK하이닉스 HBM", ["sk하이닉스", "하이닉스", "sk하닉"]),
+    "035420.KS": ("네이버 주가 | 네이버 실적 | 네이버 AI", ["네이버", "naver"]),
+    "035720.KS": ("카카오 주가 | 카카오 실적 | 카카오 AI", ["카카오", "kakao"]),
+    "005380.KS": ("현대차 주가 | 현대차 실적 | 현대차 수출", ["현대차", "현대자동차"]),
+    "000270.KS": ("기아 주가 | 기아 실적 | 기아 수출", ["기아"]),
+    "373220.KS": ("LG에너지솔루션 주가 | LG에너지솔루션 실적 | LG엔솔 수주", ["lg에너지솔루션", "lg엔솔"]),
+    "207940.KS": ("삼성바이오로직스 주가 | 삼성바이오로직스 수주 | 삼성바이오 실적", ["삼성바이오로직스", "삼성바이오", "삼바"]),
+    "068270.KS": ("셀트리온 주가 | 셀트리온 실적 | 셀트리온 바이오", ["셀트리온"]),
+    "105560.KS": ("KB금융 주가 | KB금융 실적 | KB금융 주주환원", ["kb금융", "국민은행"]),
+    "042700.KS": ("한미반도체 주가 | 한미반도체 수주 | 한미반도체 HBM", ["한미반도체"]),
+    "267260.KS": ("HD현대일렉트릭 주가 | HD현대일렉트릭 수주 | 현대일렉트릭 변압기", ["hd현대일렉트릭", "현대일렉트릭"]),
+    "012450.KS": ("한화에어로스페이스 주가 | 한화에어로스페이스 수주 | 한화에어로 방산", ["한화에어로스페이스", "한화에어로"]),
+    "009540.KS": ("HD한국조선해양 주가 | HD한국조선해양 수주 | 한국조선해양 실적", ["hd한국조선해양", "한국조선해양"]),
+    "MSFT": ("마이크로소프트 주가 | 마이크로소프트 실적 | 마이크로소프트 AI | MS 클라우드", ["마이크로소프트", "microsoft", "ms"]),
+    "NVDA": ("엔비디아 주가 | 엔비디아 실적 | 엔비디아 AI", ["엔비디아", "nvidia"]),
+    "AAPL": ("애플 주가 | 애플 실적 | 애플 아이폰", ["애플", "apple"]),
+    "GOOGL": ("구글 주가 | 구글 AI | 알파벳 실적", ["구글", "알파벳", "google", "alphabet"]),
+    "AMZN": ("아마존 주가 | 아마존 실적 | 아마존 AWS", ["아마존", "amazon", "aws"]),
+    "META": ("메타 주가 | 메타 실적 | 메타 AI", ["메타", "meta"]),
+    "TSLA": ("테슬라 주가 | 테슬라 실적 | 테슬라 전기차", ["테슬라", "tesla"]),
+    "AVGO": ("브로드컴 주가 | 브로드컴 실적 | 브로드컴 AI", ["브로드컴", "broadcom"]),
+    "TSM": ("TSMC 주가 | TSMC 실적 | TSMC 파운드리", ["tsmc"]),
+    "ETN": ("이튼 전력 | Eaton 데이터센터 | 이튼 주가", ["이튼", "eaton"]),
+    "ANET": ("아리스타 네트웍스 | Arista AI | 아리스타 실적", ["아리스타", "arista"]),
+    "LLY": ("일라이릴리 주가 | 일라이릴리 비만약 | 일라이 릴리 실적", ["일라이릴리", "일라이 릴리", "eli lilly"]),
+    "JPM": ("JP모건 실적 | JP모건 주가 | 제이피모건 증시", ["jp모건", "제이피모건", "jpmorgan"]),
+}
+
+
+def _matches_stock_alias(text: str, aliases: list[str]) -> bool:
+    low = text.lower()
+    for alias in aliases:
+        al = alias.strip().lower()
+        if not al:
+            continue
+        if re.fullmatch(r"[a-z0-9]+", al) and len(al) <= 3:
+            if re.search(rf"(?<![a-z0-9]){re.escape(al)}(?![a-z0-9])", low):
+                return True
+        elif al in low:
+            return True
+    return False
+
+
 def collect_watchlist_naver_one(stock: dict[str, str], config: dict[str, Any]) -> list[CollectedItem]:
     client_id = get_api_key("naver_client_id")
     client_secret = get_api_key("naver_client_secret")
     if not client_id or not client_secret:
         return []
     settings = config["settings"]
+    ticker = stock["ticker"].upper()
     ko_name = stock["ko_name"]
-    q_text = f"{ko_name} 실적 수주 전망" if stock["market"] == "Korea" else f"{ko_name} 실적 주가 전망"
-    params = urllib.parse.urlencode({"query": q_text, "display": "10", "sort": "sim"})
+    spec = TRACKED_NAVER_SPEC.get(ticker)
+    if spec:
+        q_text, aliases = spec
+    else:
+        primary_kw = ko_name.split()[0] if ko_name else ticker.split(".")[0]
+        q_text = f"{primary_kw} 주가 | {primary_kw} 실적 | {primary_kw} 전망"
+        aliases = [ko_name, primary_kw, stock.get("name", ""), ticker.split(".")[0]]
+
+    params = urllib.parse.urlencode({"query": q_text, "display": "60", "sort": "date"})
     url = f"https://openapi.naver.com/v1/search/news.json?{params}"
     headers = {"X-Naver-Client-Id": client_id, "X-Naver-Client-Secret": client_secret}
-    out: list[CollectedItem] = []
+    cutoff = datetime.now(timezone.utc) - timedelta(days=max(5, int(settings.get("lookback_days", 7))))
+    title_hits: list[CollectedItem] = []
+    lead_hits: list[CollectedItem] = []
     try:
         payload = parse_json_url(url, settings, headers=headers)
-        for row in payload.get("items", [])[:10]:
+        for row in payload.get("items", [])[:60]:
+            parsed_dt = parse_datetime(row.get("pubDate"))
+            if parsed_dt is not None and parsed_dt < cutoff:
+                continue
             title = clean_text(row.get("title", ""))
             if not title:
                 continue
             summary = clean_text(row.get("description", ""))[:1200]
+            in_title = _matches_stock_alias(title, aliases)
+            in_lead = (not in_title) and _matches_stock_alias(summary[:22], aliases)
+            if not in_title and not in_lead:
+                continue
             impact, stance, reason = score_text(f"{title} {summary}", config, 4)
-            out.append(
-                CollectedItem(
-                    source=f"Naver 종목추적: {ko_name}",
-                    category="news",
-                    title=title,
-                    url=row.get("originallink") or row.get("link") or url,
-                    published=(parse_datetime(row.get("pubDate")) or datetime.now(timezone.utc)).isoformat(),
-                    credibility=4,
-                    impact_score=min(100, impact + 3),
-                    stance=stance,
-                    reason=f"관심종목({stock['ticker']}) 맞춤 추적 · {reason}",
-                    summary=summary,
-                )
+            boosted = min(100, impact + 3) if in_title else impact
+            item = CollectedItem(
+                source=f"Naver 종목추적: {ko_name}",
+                category="news",
+                title=title,
+                url=row.get("originallink") or row.get("link") or url,
+                published=(parsed_dt or datetime.now(timezone.utc)).isoformat(),
+                credibility=4,
+                impact_score=boosted,
+                stance=stance,
+                reason=f"관심종목({stock['ticker']}) 맞춤 추적 · {reason}",
+                summary=summary,
             )
+            if in_title:
+                title_hits.append(item)
+                if len(title_hits) >= 8:
+                    break
+            elif len(lead_hits) < 1:
+                lead_hits.append(item)
     except Exception:
         pass
-    return out
+    return title_hits[:8] if title_hits else lead_hits[:1]
 
 
 def collect_watchlist_finnhub_company_one(stock: dict[str, str], config: dict[str, Any]) -> list[CollectedItem]:

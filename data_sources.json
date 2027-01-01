@@ -382,48 +382,48 @@
   },
   "naver_news": {
     "enabled": true,
-    "display": 20,
+    "display": 25,
     "queries": [
       {
         "name": "한국 증시",
         "category": "news",
         "credibility": 4,
-        "query": "코스피 코스닥 증시 외국인 수급 환율",
+        "query": "코스피 외국인 | 코스피 수급 | 코스닥 기관",
         "enabled": true
       },
       {
         "name": "한국 매크로",
         "category": "macro",
         "credibility": 4,
-        "query": "한국은행 금리 물가 환율 경기 부동산",
+        "query": "한국은행 금리 | 소비자물가 금리 | 원달러 환율",
         "enabled": true
       },
       {
         "name": "반도체 AI",
         "category": "news",
         "credibility": 4,
-        "query": "삼성전자 SK하이닉스 반도체 HBM AI 데이터센터",
+        "query": "삼성전자 반도체 | SK하이닉스 HBM | 엔비디아 AI",
         "enabled": true
       },
       {
         "name": "정책 금융",
         "category": "policy",
         "credibility": 4,
-        "query": "금융위원회 금융감독원 증권 공시 자본시장",
+        "query": "금융위원회 증권 | 금융감독원 공시 | 한국거래소 상장",
         "enabled": true
       },
       {
         "name": "미국 증시",
         "category": "global",
         "credibility": 4,
-        "query": "미국 증시 나스닥 S&P500 연준 금리",
+        "query": "뉴욕증시 나스닥 | 뉴욕증시 S&P500 | 미국증시 연준",
         "enabled": true
       },
       {
         "name": "코인 유동성",
         "category": "crypto",
         "credibility": 3,
-        "query": "비트코인 이더리움 스테이블코인 유동성 ETF",
+        "query": "비트코인 ETF | 비트코인 시세 | 스테이블코인 유동성",
         "enabled": true
       }
     ]

@@ -106,8 +106,12 @@ THEME_DEFINITIONS: list[dict[str, Any]] = [
 ]
 
 
+INLINE_HTML_TAG_RE = re.compile(r"</?(?:b|strong|em|i|u|span|mark|font)\b[^>]*>", re.IGNORECASE)
+
+
 def _clean(text: Any) -> str:
     raw = str(text or "")
+    raw = INLINE_HTML_TAG_RE.sub("", raw)
     raw = re.sub(r"<[^>]+>", " ", raw)
     raw = re.sub(r"\s+", " ", raw).strip()
     return raw
