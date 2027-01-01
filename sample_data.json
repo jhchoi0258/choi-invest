@@ -1,0 +1,460 @@
+{
+  "as_of": "2027-01-01",
+  "market_regime": {
+    "macro": [
+      {
+        "name": "US 10Y Yield",
+        "value": 5.06,
+        "unit": "%",
+        "score": 28,
+        "signal": "Severe rate pressure",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/DGS10",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "미국 장기 할인율과 성장주 밸류에이션 부담을 봅니다."
+      },
+      {
+        "name": "US Real Yield",
+        "value": 2.9,
+        "unit": "%",
+        "score": 32,
+        "signal": "High real-yield pressure",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/DFII10",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "물가를 차감한 실질 할인율로 위험자산의 밸류에이션 압력을 봅니다."
+      },
+      {
+        "name": "US Yield Curve",
+        "value": 0.23,
+        "unit": "%p",
+        "score": 56,
+        "signal": "Normalizing",
+        "last_updated": "2026-12-31",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/T10Y2Y",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "10년-2년 금리차로 경기 둔화와 금융주 환경을 확인합니다."
+      },
+      {
+        "name": "US CPI Trend",
+        "value": 3.733,
+        "unit": "% YoY",
+        "score": 48,
+        "signal": "Neutral-tight",
+        "last_updated": "2026-11-01",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "소비자물가 전년 동월비로 통화정책 압력을 확인합니다."
+      },
+      {
+        "name": "US Unemployment Rate",
+        "value": 4.0,
+        "unit": "%",
+        "score": 62,
+        "signal": "Labor market stable",
+        "last_updated": "2026-11-01",
+        "source": "미국 노동통계국(BLS)",
+        "source_url": "https://www.bls.gov/data/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "실업률로 미국 노동시장 둔화 정도를 봅니다."
+      },
+      {
+        "name": "US Payroll 1M Change",
+        "value": -6.0,
+        "unit": "천 명 / 1M",
+        "score": 30,
+        "signal": "Payroll contraction",
+        "last_updated": "2026-11-01",
+        "source": "미국 노동통계국(BLS)",
+        "source_url": "https://www.bls.gov/ces/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "비농업 고용의 한 달 증감으로 경기와 소비 기반을 점검합니다."
+      },
+      {
+        "name": "Korea Base Rate",
+        "value": 3.25,
+        "unit": "%",
+        "score": 50,
+        "signal": "Neutral-tight",
+        "last_updated": "2026-12-30",
+        "source": "한국은행 ECOS",
+        "source_url": "https://ecos.bok.or.kr/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "한국 기준금리로 국내 금융여건과 내수 부담을 확인합니다."
+      },
+      {
+        "name": "USD/KRW",
+        "value": 1326.8,
+        "unit": "KRW",
+        "score": 60,
+        "signal": "Contained",
+        "last_updated": "2027-01-01",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/KRW%3DX",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요."
+      }
+    ],
+    "liquidity": [
+      {
+        "name": "US Net Liquidity 4W",
+        "value": 54.798,
+        "unit": "USD bn / 4W",
+        "score": 70,
+        "signal": "Net liquidity expanding",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/graph/?g=1AUrf",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "연준 자산에서 역레포와 재무부 현금을 차감한 순유동성의 4주 변화를 봅니다."
+      },
+      {
+        "name": "US HY OAS",
+        "value": 3.56,
+        "unit": "%",
+        "score": 60,
+        "signal": "Contained",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "하이일드 회사채 스프레드로 신용 스트레스를 확인합니다."
+      },
+      {
+        "name": "US Financial Conditions",
+        "value": -0.458,
+        "unit": "index",
+        "score": 60,
+        "signal": "Supportive conditions",
+        "last_updated": "2026-12-25",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/NFCI",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "시카고 연은 금융여건지수로 자금조달 환경을 확인합니다."
+      },
+      {
+        "name": "Treasury Cash 20D Change",
+        "value": -63.27,
+        "unit": "USD bn / 4W",
+        "score": 55,
+        "signal": "Neutral",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/WTREGEN",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "TGA 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다."
+      },
+      {
+        "name": "US Trade Weighted Dollar 4W",
+        "value": 1.0245,
+        "unit": "% / 4W",
+        "score": 43,
+        "signal": "Dollar firming",
+        "last_updated": "2026-12-24",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/DTWEXBGS",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "광의 달러의 4주 변화로 글로벌 금융여건과 신흥국 부담을 확인합니다."
+      }
+    ],
+    "crypto": [
+      {
+        "name": "Bitcoin 200D Trend",
+        "value": 0.7287,
+        "unit": "현재가/200일선",
+        "score": 38,
+        "signal": "Risk appetite weak",
+        "last_updated": "2027-01-01",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/BTC-USD",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "비트코인의 장기 추세로 위험선호를 보조 확인합니다."
+      },
+      {
+        "name": "Stablecoin Supply Trend",
+        "value": -0.63,
+        "unit": "% 30D",
+        "score": 46,
+        "signal": "Slightly weakening",
+        "last_updated": "2027-01-01",
+        "source": "DefiLlama",
+        "source_url": "https://defillama.com/stablecoins",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "스테이블코인 총공급의 30일 변화로 디지털 자산 대기 유동성을 확인합니다."
+      }
+    ],
+    "breadth": [
+      {
+        "name": "S&P 500 200D Trend",
+        "value": 0.9812,
+        "unit": "현재가/200일선",
+        "score": 52,
+        "signal": "Mixed",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/%5EGSPC",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "대형주 지수의 장기 추세를 확인합니다."
+      },
+      {
+        "name": "Russell 2000 200D Trend",
+        "value": 0.9282,
+        "unit": "현재가/200일선",
+        "score": 38,
+        "signal": "Risk appetite weak",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/%5ERUT",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "중소형주의 참여도를 확인하는 보조 지표입니다."
+      },
+      {
+        "name": "Semiconductor 200D Trend",
+        "value": 0.8276,
+        "unit": "현재가/200일선",
+        "score": 38,
+        "signal": "Risk appetite weak",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/SOXX",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "반도체 업종의 장기 상대 추세를 확인합니다."
+      }
+    ],
+    "risk": [
+      {
+        "name": "VIX",
+        "value": 16.82,
+        "unit": "index",
+        "score": 60,
+        "signal": "Normal volatility",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/VIXCLS",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "주식시장 기대 변동성으로 단기 위험회피 강도를 봅니다."
+      },
+      {
+        "name": "High Yield ETF 200D Trend",
+        "value": 0.9608,
+        "unit": "현재가/200일선",
+        "score": 52,
+        "signal": "Mixed",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/HYG",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "하이일드 채권 가격 추세로 신용 위험을 교차 확인합니다."
+      },
+      {
+        "name": "Long Treasury 200D Trend",
+        "value": 0.937,
+        "unit": "현재가/200일선",
+        "score": 38,
+        "signal": "Risk appetite weak",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/TLT",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "미국 장기채 가격 추세로 금리 방향을 교차 확인합니다."
+      }
+    ],
+    "positioning": [
+      {
+        "name": "CFTC S&P Asset Manager Positioning",
+        "value": 50.1,
+        "unit": "% OI",
+        "score": 38,
+        "signal": "Crowded long",
+        "last_updated": "2026-12-28",
+        "source": "미국 상품선물거래위원회(CFTC)",
+        "source_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "자산운용사 순포지션과 최근 약 1년 내 백분위를 이용해 쏠림을 확인합니다."
+      },
+      {
+        "name": "CFTC Dollar Asset Manager Positioning",
+        "value": 38.81,
+        "unit": "% OI",
+        "score": 38,
+        "signal": "Crowded long",
+        "last_updated": "2026-12-28",
+        "source": "미국 상품선물거래위원회(CFTC)",
+        "source_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "자산운용사 순포지션과 최근 약 1년 내 백분위를 이용해 쏠림을 확인합니다."
+      }
+    ],
+    "cross_asset": [
+      {
+        "name": "Copper 200D Trend",
+        "value": 0.9689,
+        "unit": "현재가/200일선",
+        "score": 52,
+        "signal": "Mixed",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/HG%3DF",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "구리 가격의 장기 추세로 제조업 경기 민감도를 봅니다."
+      },
+      {
+        "name": "Gold 200D Trend",
+        "value": 0.8461,
+        "unit": "현재가/200일선",
+        "score": 38,
+        "signal": "Risk appetite weak",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/GC%3DF",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "금 가격의 장기 추세로 안전자산 선호를 봅니다."
+      },
+      {
+        "name": "Oil 200D Trend",
+        "value": 0.9066,
+        "unit": "현재가/200일선",
+        "score": 38,
+        "signal": "Risk appetite weak",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/CL%3DF",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "원유 가격의 장기 추세로 물가와 에너지 업종을 봅니다."
+      },
+      {
+        "name": "Treasury Cash Balance",
+        "value": 899.43,
+        "unit": "USD bn",
+        "score": 50,
+        "signal": "수준 확인",
+        "last_updated": "2026-12-30",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/WTREGEN",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "미 재무부 일반계정 잔액으로 유동성 흡수 여력을 확인합니다."
+      }
+    ],
+    "indices": [
+      {
+        "name": "S&P 500 Index",
+        "value": 7265.6099,
+        "unit": "index",
+        "score": 50,
+        "signal": "수준 확인",
+        "last_updated": "2026-12-31",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/%5EGSPC",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요."
+      },
+      {
+        "name": "KOSPI Index",
+        "value": 5177.7998,
+        "unit": "index",
+        "score": 50,
+        "signal": "수준 확인",
+        "last_updated": "2026-12-30",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/%5EKS11",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요."
+      }
+    ]
+  },
+  "stocks": [
+    {
+      "ticker": "005930.KS",
+      "name": "Samsung Electronics",
+      "market": "Korea",
+      "valuation": 63,
+      "quality": 76,
+      "trend": 58,
+      "risk": 54,
+      "note": "Memory cycle recovery candidate"
+    },
+    {
+      "ticker": "000660.KS",
+      "name": "SK Hynix",
+      "market": "Korea",
+      "valuation": 52,
+      "quality": 72,
+      "trend": 74,
+      "risk": 48,
+      "note": "AI memory momentum, higher cyclicality"
+    },
+    {
+      "ticker": "035420.KS",
+      "name": "NAVER",
+      "market": "Korea",
+      "valuation": 68,
+      "quality": 65,
+      "trend": 46,
+      "risk": 58,
+      "note": "Value recovery needs growth confirmation"
+    },
+    {
+      "ticker": "AAPL",
+      "name": "Apple",
+      "market": "US",
+      "valuation": 45,
+      "quality": 84,
+      "trend": 62,
+      "risk": 66,
+      "note": "High quality, valuation discipline needed"
+    },
+    {
+      "ticker": "MSFT",
+      "name": "Microsoft",
+      "market": "US",
+      "valuation": 50,
+      "quality": 90,
+      "trend": 72,
+      "risk": 70,
+      "note": "Quality compounder with AI/cloud support"
+    },
+    {
+      "ticker": "NVDA",
+      "name": "NVIDIA",
+      "market": "US",
+      "valuation": 38,
+      "quality": 86,
+      "trend": 88,
+      "risk": 42,
+      "note": "Exceptional momentum, valuation and concentration risk"
+    }
+  ]
+}

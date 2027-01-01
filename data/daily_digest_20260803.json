@@ -1,0 +1,212 @@
+{
+  "summary": {
+    "generated_at": "2026-08-03T10:16:37.797357+00:00",
+    "item_count": 16,
+    "average_impact_score": 0.0,
+    "supportive_count": 0,
+    "caution_count": 0,
+    "source_count": 7,
+    "label": "뉴스 흐름 중립",
+    "analysis_method": "키워드/규칙 기반 요약",
+    "analysis": "우호와 주의 신호가 크게 한쪽으로 치우치지 않은 중립 흐름입니다.",
+    "top_titles": [
+      "OpenDART 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "JPM 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "AVGO 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>"
+    ]
+  },
+  "items": [
+    {
+      "source": "OpenDART",
+      "category": "disclosure",
+      "title": "OpenDART 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://opendart.fss.or.kr/intro/main.do",
+      "published": "2026-08-03T10:16:37.791357+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "JPM 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0000019617.json",
+      "published": "2026-08-03T10:16:37.782359+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "AVGO 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0001730168.json",
+      "published": "2026-08-03T10:16:37.779359+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "AMD 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0000002488.json",
+      "published": "2026-08-03T10:16:37.776359+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "TSLA 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0001318605.json",
+      "published": "2026-08-03T10:16:37.751360+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "META 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0001326801.json",
+      "published": "2026-08-03T10:16:37.748360+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "AMZN 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0001018724.json",
+      "published": "2026-08-03T10:16:37.745370+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "GOOGL 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0001652044.json",
+      "published": "2026-08-03T10:16:37.741357+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "NVDA 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0001045810.json",
+      "published": "2026-08-03T10:16:37.725363+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "MSFT 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0000789019.json",
+      "published": "2026-08-03T10:16:37.711359+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "SEC EDGAR",
+      "category": "disclosure",
+      "title": "AAPL 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+      "published": "2026-08-03T10:16:37.676359+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "Finnhub 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://finnhub.io/api/v1/news?category=general",
+      "published": "2026-08-03T10:16:37.600361+00:00",
+      "credibility": 3,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "API 수집 오류",
+      "summary": ""
+    },
+    {
+      "source": "NewsAPI",
+      "category": "global",
+      "title": "NewsAPI 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://newsapi.org/v2/everything?q=%28stocks+OR+bonds+OR+inflation+OR+Federal+Reserve+OR+earnings%29+AND+markets&language=en&sortBy=publishedAt&pageSize=20",
+      "published": "2026-08-03T10:16:37.550362+00:00",
+      "credibility": 3,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "API 수집 오류",
+      "summary": ""
+    },
+    {
+      "source": "Naver News: 한국 증시",
+      "category": "news",
+      "title": "Naver 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://openapi.naver.com/v1/search/news.json?query=%EC%BD%94%EC%8A%A4%ED%94%BC+%EC%BD%94%EC%8A%A4%EB%8B%A5+%EC%A6%9D%EC%8B%9C+%EC%99%B8%EA%B5%AD%EC%9D%B8+%EC%88%98%EA%B8%89+%ED%99%98%EC%9C%A8&display=20&sort=date",
+      "published": "2026-08-03T10:16:37.407353+00:00",
+      "credibility": 3,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "네이버 뉴스 API 수집 오류",
+      "summary": ""
+    },
+    {
+      "source": "GDELT: Global Macro",
+      "category": "global",
+      "title": "GDELT 수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=%28inflation+OR+%22interest+rates%22+OR+%22rate+cut%22+OR+%22rate+hike%22+OR+recession+OR+%22soft+landing%22+OR+liquidity%29&mode=artlist&format=json&maxrecords=20&timespan=48h&sort=datedesc",
+      "published": "2026-08-03T10:16:37.279357+00:00",
+      "credibility": 3,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "글로벌 뉴스 API 수집 오류",
+      "summary": ""
+    },
+    {
+      "source": "Federal Reserve Press Releases",
+      "category": "macro",
+      "title": "수집 실패: <urlopen error [WinError 10013] 액세스 권한에 의해 숨겨진 소켓에 액세스를 시도했습니다>",
+      "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+      "published": "2026-08-03T10:16:35.071628+00:00",
+      "credibility": 5,
+      "impact_score": 0,
+      "stance": "확인 필요",
+      "reason": "가져오기 또는 파싱 오류",
+      "summary": ""
+    }
+  ]
+}

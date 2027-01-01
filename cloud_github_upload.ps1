@@ -1,0 +1,108 @@
+﻿﻿$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Set-Location $PSScriptRoot
+
+Write-Host "=================================================================" -ForegroundColor Cyan
+Write-Host "  📱 스마트폰 클라우드 웹앱(GitHub Pages) 원클릭 업로드 마법사" -ForegroundColor Cyan
+Write-Host "=================================================================" -ForegroundColor Cyan
+Write-Host "이 도구는 API 키·개인 계좌정보를 완벽히 제외한 안전한 프로그램 코드만"
+Write-Host "본인의 GitHub 저장소에 자동으로 올려 하루 4회 클라우드 자동 갱신을 켜줍니다.`n"
+
+$existingOrigin = ""
+try {
+  $existingOrigin = (git remote get-url origin 2>$null)
+} catch {}
+
+if ($existingOrigin) {
+  Write-Host "현재 연결된 GitHub 주소: $existingOrigin" -ForegroundColor Green
+  $inputUrl = Read-Host "그대로 업로드하려면 [Enter], 새 주소를 쓰려면 주소를 붙여넣고 [Enter]"
+  if ([string]::IsNullOrWhiteSpace($inputUrl)) {
+    $repoUrl = $existingOrigin.Trim()
+  } else {
+    $repoUrl = $inputUrl.Trim()
+  }
+} else {
+  Write-Host "1) 웹 브라우저에서 https://github.com/new 에 접속해 새 저장소를 만드세요." -ForegroundColor Yellow
+  Write-Host "   - Repository name 예시: my-invest"
+  Write-Host "   - Public(무료 웹앱 호스팅 지원) 선택 -> 맨 아래 [Create repository] 클릭`n"
+  $repoUrl = (Read-Host "2) 생성된 GitHub 저장소 주소(예: https://github.com/아이디/my-invest)를 붙여넣고 [Enter]").Trim()
+}
+
+if ([string]::IsNullOrWhiteSpace($repoUrl)) {
+  Write-Host "`n주소가 입력되지 않아 종료합니다." -ForegroundColor Red
+  Read-Host "창을 닫으려면 Enter를 누르세요"
+  exit 1
+}
+
+# Normalize URL
+$cleanWebUrl = $repoUrl -replace '\.git$', '' -replace '/+$', ''
+$gitRemoteUrl = "$cleanWebUrl.git"
+
+# Register safe.directory automatically (prevents Windows folder ownership git error)
+$safeDir = ($PSScriptRoot -replace '\\', '/')
+git config --global --add safe.directory $safeDir 2>$null | Out-Null
+
+# Ensure git user identity exists locally so commit never fails on fresh PCs
+$uName = (git config user.name 2>$null)
+$uEmail = (git config user.email 2>$null)
+if ([string]::IsNullOrWhiteSpace($uName)) { git config user.name "InvestorDashboardUser" }
+if ([string]::IsNullOrWhiteSpace($uEmail)) { git config user.email "investor@users.noreply.github.com" }
+
+if (-not (Test-Path ".git")) {
+  git init | Out-Null
+}
+git branch -M main
+
+# Safety scrub: ensure no sensitive file is ever tracked
+git rm --cached --ignore-unmatch data/app_settings.json data/kis_token.json data/portfolio.json data/trade_journal.json data/alert_history.json 2>$null | Out-Null
+
+git add -A
+$hasChanges = (git status --porcelain)
+if ($hasChanges) {
+  $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"
+  git commit -m "Update investment dashboard & 4x daily cloud mobile app ($stamp)"
+}
+
+$hasOrigin = (git remote) -contains "origin"
+if ($hasOrigin) {
+  git remote set-url origin $gitRemoteUrl
+} else {
+  git remote add origin $gitRemoteUrl
+}
+
+Write-Host "`nGitHub로 프로그램 파일을 업로드합니다..." -ForegroundColor Cyan
+Write-Host "(처음 실행 시 GitHub 로그인 팝업창이 뜨면 브라우저 로그인 [Sign in with your browser]을 눌러 승인해 주세요)`n" -ForegroundColor Yellow
+
+git push -u origin main
+if ($LASTEXITCODE -ne 0) {
+  Write-Host "`n업로드 중 오류가 발생했습니다. 주소와 GitHub 로그인 상태를 확인한 뒤 다시 실행해 주세요." -ForegroundColor Red
+  Read-Host "창을 닫으려면 Enter를 누르세요"
+  exit 1
+}
+
+Write-Host "`n=================================================================" -ForegroundColor Green
+Write-Host "  ✅ GitHub 업로드 성공! 이제 딱 3곳만 클릭하시면 완성됩니다!" -ForegroundColor Green
+Write-Host "=================================================================" -ForegroundColor Green
+
+if ($cleanWebUrl -match "github\.com[:/]([^/]+)/([^/]+)$") {
+  $owner = $Matches[1]
+  $repo = $Matches[2]
+  $secretsUrl = "https://github.com/$owner/$repo/settings/secrets/actions"
+  $pagesUrl = "https://github.com/$owner/$repo/settings/pages"
+  $actionsUrl = "https://github.com/$owner/$repo/actions"
+  $appUrl = "https://$owner.github.io/$repo/"
+
+  Write-Host "`n[1단계] API 키 금고 등록 페이지 (자동으로 브라우저에 열어드립니다):" -ForegroundColor Yellow
+  Write-Host "   $secretsUrl"
+  Write-Host "`n[2단계] 스마트폰 웹사이트 켜기 (Source를 'GitHub Actions'로 변경):" -ForegroundColor Yellow
+  Write-Host "   $pagesUrl"
+  Write-Host "`n[3단계] 첫 화면 바로 생성하기 (Run workflow 클릭):" -ForegroundColor Yellow
+  Write-Host "   $actionsUrl"
+  Write-Host "`n📱 완성 후 내 스마트폰 전용 평생 접속 주소:" -ForegroundColor Cyan
+  Write-Host "   $appUrl`n" -ForegroundColor Green
+
+  Start-Process $secretsUrl
+  Start-Process $pagesUrl
+}
+
+Read-Host "안내를 확인하셨으면 Enter를 눌러 창을 닫으세요"

@@ -1,0 +1,77 @@
+name: Daily Mobile Investment Dashboard Publish
+
+on:
+  schedule:
+    # 한·미 핵심 타임존 하루 4회 클라우드 자동 갱신 (PC가 완전히 꺼져 있어도 자동 수집·발행)
+    # 1) 07:30 KST (22:30 UTC): 미국 정규장 마감 직후 아침 종합 브리핑
+    - cron: "30 22 * * *"
+    # 2) 12:15 KST (03:15 UTC): 한국 장중 점심 수급·속보 점검
+    - cron: "15 3 * * *"
+    # 3) 16:10 KST (07:10 UTC): 한국 정규장 마감 · 외인/기관 확정 수급 & 장후 DART 공시 반영
+    - cron: "10 7 * * *"
+    # 4) 22:00 KST (13:00 UTC): 미국 프리마켓 · 주요 경제지표(CPI/고용) 발표 직후 점검
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+  push:
+    branches: ["main", "master"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    env:
+      FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+      OPENDART_API_KEY: ${{ secrets.OPENDART_API_KEY }}
+      ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+      NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+      NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+      FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
+      DATA_GO_KR_API_KEY: ${{ secrets.DATA_GO_KR_API_KEY }}
+      KIS_APP_KEY: ${{ secrets.KIS_APP_KEY }}
+      KIS_APP_SECRET: ${{ secrets.KIS_APP_SECRET }}
+      NEWSAPI_KEY: ${{ secrets.NEWSAPI_KEY }}
+      ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run market/news/supply/Gemini refresh & build mobile PWA
+        run: |
+          python daily_collector.py
+          python data_connectors.py
+          python deep_research.py
+          python regulatory_data.py
+          python stock_screener.py
+          python backtest_engine.py
+          python ai_analyzer.py
+          python mobile_exporter.py
+          python -c "from investment_engine import load_analysis; from alert_notifier import dispatch_alerts; print(dispatch_alerts(load_analysis(), include_briefing=True))"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload mobile PWA artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,21 @@
+# Local secrets, tokens, personal account holdings, and runtime logs (NEVER commit to GitHub)
+data/app_settings.json
+data/kis_token.json
+data/portfolio.json
+data/trade_journal.json
+data/alert_history.json
+data/api_diagnostics.json
+data/scheduler_status.json
+data/dashboard_server*
+data/*_failed_*.json
+data/*.tmp
+data/*.xml
+
+# Python bytecode, scratch node_modules & OS caches
+__pycache__/
+*.py[cod]
+_excel_work/
+node_modules/
+*.inspect.ndjson
+.DS_Store
+Thumbs.db

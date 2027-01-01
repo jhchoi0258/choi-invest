@@ -1,0 +1,72 @@
+{
+  "generated_at": "2027-01-01T22:02:02+09:00",
+  "files": [
+    {
+      "name": "portfolio.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\portfolio.csv",
+      "rows": 0,
+      "purpose": "OpenBB·포트폴리오 분석"
+    },
+    {
+      "name": "trade_journal.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\trade_journal.csv",
+      "rows": 0,
+      "purpose": "매매일지 분석"
+    },
+    {
+      "name": "watchlist.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\watchlist.csv",
+      "rows": 5,
+      "purpose": "관심종목 목록"
+    },
+    {
+      "name": "portfolio_returns.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\portfolio_returns.csv",
+      "rows": 0,
+      "purpose": "QuantStats 일별 수익률"
+    },
+    {
+      "name": "ohlcv_MSFT.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_MSFT.csv",
+      "rows": 251,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
+      "name": "ohlcv_NVDA.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_NVDA.csv",
+      "rows": 251,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
+      "name": "ohlcv_005930.KS.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_005930.KS.csv",
+      "rows": 245,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
+      "name": "ohlcv_000660.KS.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_000660.KS.csv",
+      "rows": 245,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
+      "name": "ohlcv_035420.KS.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_035420.KS.csv",
+      "rows": 245,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
+      "name": "price_matrix.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\price_matrix.csv",
+      "rows": 258,
+      "purpose": "PyPortfolioOpt 가격행렬"
+    }
+  ],
+  "portfolio_return_days": 0,
+  "ohlcv_ticker_count": 5,
+  "ready": {
+    "quantstats": false,
+    "pypfopt": true,
+    "backtesting": true
+  }
+}

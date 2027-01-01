@@ -1,0 +1,78 @@
+{
+  "status": "검증 완료",
+  "generated_at": "2027-01-01T22:08:56+09:00",
+  "period_start": "2017-W41",
+  "period_end": "2026-W53",
+  "evaluated_weeks": 481,
+  "transaction_cost_bps": 15,
+  "rebalance_count": 93,
+  "cumulative_fee_pct": 3.07,
+  "methodology": "주간 워크포워드(미래 참조 0%) · 비중 조절 시 매매수수료/슬리피지(편도 0.15%) 실차감 · 한·미 50:50(S&P500·KOSPI) 6축 복원",
+  "buckets": [
+    {
+      "id": "bull",
+      "label": "우호 구간 (60점 이상)",
+      "alloc_rule": "주식 75% · 현금 25%",
+      "sample_weeks": 215,
+      "share_pct": 45.8,
+      "sp500_avg_1m": 0.84,
+      "sp500_avg_3m": 3.06,
+      "sp500_win_3m": 81.4,
+      "kospi_avg_3m": 3.56,
+      "kospi_win_3m": 54.4,
+      "blend_avg_3m": 3.31,
+      "blend_win_3m": 64.2,
+      "worst_blend_3m": -28.7
+    },
+    {
+      "id": "neutral",
+      "label": "중립·선별 구간 (48~59점)",
+      "alloc_rule": "주식 55% · 현금 45%",
+      "sample_weeks": 181,
+      "share_pct": 38.6,
+      "sp500_avg_1m": 0.9,
+      "sp500_avg_3m": 2.89,
+      "sp500_win_3m": 65.2,
+      "kospi_avg_3m": 2.08,
+      "kospi_win_3m": 48.1,
+      "blend_avg_3m": 2.48,
+      "blend_win_3m": 58.0,
+      "worst_blend_3m": -17.2
+    },
+    {
+      "id": "defensive",
+      "label": "방어·경계 구간 (48점 미만)",
+      "alloc_rule": "주식 30% · 현금 70%",
+      "sample_weeks": 73,
+      "share_pct": 15.6,
+      "sp500_avg_1m": 1.92,
+      "sp500_avg_3m": 4.05,
+      "sp500_win_3m": 63.0,
+      "kospi_avg_3m": 3.27,
+      "kospi_win_3m": 53.4,
+      "blend_avg_3m": 3.66,
+      "blend_win_3m": 57.5,
+      "worst_blend_3m": -15.9
+    }
+  ],
+  "buy_and_hold": {
+    "total_return_pct": 153.0,
+    "cagr_pct": 10.6,
+    "volatility_pct": 17.9,
+    "mdd_pct": -31.0,
+    "sharpe": 0.46,
+    "calmar": 0.34
+  },
+  "regime_strategy": {
+    "total_return_pct": 97.8,
+    "cagr_pct": 7.7,
+    "volatility_pct": 10.2,
+    "mdd_pct": -17.4,
+    "sharpe": 0.51,
+    "calmar": 0.44
+  },
+  "mdd_reduction_pct": 13.6,
+  "regime_spread_3m_pct": -0.35,
+  "crisis_defense_weeks": 20,
+  "summary_ko": "최근 약 10년(2017-W41 ~ 2026-W53, 총 481주) 실제 한·미 시장 데이터를 미래 참조 0% 및 비중 변경 시 거래비용(편도 0.15% · 총 93회 리밸런싱, 누적 비용 3.07%p) 차감 기준으로 검증한 결과, 시장 온도 우호 구간(60점↑) 진입 시 3개월 후 S&P500 상승 승률은 81.4%로 방어 구간 승률(63.0%) 대비 안정성이 뚜렷하게 높았습니다(승률 +18.4%p). 수수료·슬리피지를 모두 공제한 뒤에도 단순 100% 보유 대비 최대 계좌 낙폭(MDD)을 -31.0% → -17.4%로 13.6%p 방어하고 위험 대비 효율(샤프 0.46 → 0.51, 칼마 0.34 → 0.44)을 개선했습니다."
+}

@@ -1,0 +1,569 @@
+{
+  "settings": {
+    "lookback_days": 3,
+    "max_items_per_source": 18,
+    "request_timeout_seconds": 12,
+    "user_agent": "investment-direction-research/0.3 contact@example.com"
+  },
+  "rss_sources": [
+    {
+      "name": "Federal Reserve Press Releases",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://www.federalreserve.gov/feeds/press_all.xml",
+      "enabled": true
+    },
+    {
+      "name": "SEC Press Releases",
+      "category": "disclosure",
+      "credibility": 5,
+      "url": "https://www.sec.gov/news/pressreleases.rss",
+      "enabled": true
+    },
+    {
+      "name": "SEC Speeches and Statements",
+      "category": "policy",
+      "credibility": 5,
+      "url": "https://www.sec.gov/news/speeches-statements.rss",
+      "enabled": true
+    },
+    {
+      "name": "MarketWatch Top Stories",
+      "category": "news",
+      "credibility": 3,
+      "url": "https://feeds.marketwatch.com/marketwatch/topstories/",
+      "enabled": true
+    },
+    {
+      "name": "MarketWatch MarketPulse",
+      "category": "market",
+      "credibility": 3,
+      "url": "https://feeds.marketwatch.com/marketwatch/marketpulse/",
+      "enabled": true
+    },
+    {
+      "name": "CNBC Top News",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://www.cnbc.com/id/100003114/device/rss/rss.html",
+      "enabled": true
+    },
+    {
+      "name": "CNBC Finance",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.cnbc.com/id/10000664/device/rss/rss.html",
+      "enabled": true
+    },
+    {
+      "name": "WSJ Markets",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://feeds.a.dj.com/rss/RSSMarketsMain.xml",
+      "enabled": true
+    },
+    {
+      "name": "WSJ World News",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+      "enabled": true
+    },
+    {
+      "name": "BBC Business",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://feeds.bbci.co.uk/news/business/rss.xml",
+      "enabled": true
+    },
+    {
+      "name": "New York Times Business",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+      "enabled": true
+    },
+    {
+      "name": "AP Business",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://apnews.com/hub/business?output=rss",
+      "enabled": false
+    },
+    {
+      "name": "The Guardian Business",
+      "category": "global",
+      "credibility": 3,
+      "url": "https://www.theguardian.com/uk/business/rss",
+      "enabled": true
+    },
+    {
+      "name": "NPR Business",
+      "category": "global",
+      "credibility": 3,
+      "url": "https://feeds.npr.org/1006/rss.xml",
+      "enabled": true
+    },
+    {
+      "name": "Yahoo Finance US Market",
+      "category": "market",
+      "credibility": 3,
+      "url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC,%5EDJI&region=US&lang=en-US",
+      "enabled": true
+    },
+    {
+      "name": "Yahoo Finance Korea Watch",
+      "category": "market",
+      "credibility": 3,
+      "url": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EKS11,KRW=X,005930.KS,000660.KS&region=US&lang=en-US",
+      "enabled": true
+    },
+    {
+      "name": "한국경제 증권",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.hankyung.com/feed/finance",
+      "enabled": true
+    },
+    {
+      "name": "한국경제 국제·글로벌",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://www.hankyung.com/feed/international",
+      "enabled": true
+    },
+    {
+      "name": "매일경제 증권",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.mk.co.kr/rss/50200011/",
+      "enabled": true
+    },
+    {
+      "name": "매일경제 경제",
+      "category": "macro",
+      "credibility": 4,
+      "url": "https://www.mk.co.kr/rss/30100041/",
+      "enabled": true
+    }
+  ],
+  "web_page_sources": [
+    {
+      "name": "Financial Services Commission Korea",
+      "category": "policy",
+      "credibility": 5,
+      "url": "https://www.fsc.go.kr/no010101",
+      "include_keywords": ["금융", "시장", "자본", "증권", "은행", "보험", "정책", "보도", "발표", "투자"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "enabled": true
+    },
+    {
+      "name": "Financial Supervisory Service Korea",
+      "category": "policy",
+      "credibility": 5,
+      "url": "https://www.fss.or.kr/fss/bbs/B0000188/list.do?menuNo=200218",
+      "include_keywords": ["금융", "시장", "공시", "증권", "회계", "감독", "보도", "발표", "투자"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "enabled": true
+    },
+    {
+      "name": "Bank of Korea Press",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://www.bok.or.kr/portal/bbs/P0000559/list.do?menuNo=200690",
+      "include_keywords": ["금리", "통화", "물가", "환율", "경제", "금융", "시장", "보도", "발표"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "enabled": true
+    },
+    {
+      "name": "Ministry of Economy and Finance Korea",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://www.moef.go.kr/nw/nes/nesdta.do",
+      "include_keywords": ["경제", "재정", "물가", "환율", "수출", "투자", "보도", "발표"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "enabled": true
+    },
+    {
+      "name": "Korea Exchange",
+      "category": "market",
+      "credibility": 5,
+      "url": "https://www.krx.co.kr/main/main.jsp",
+      "include_keywords": ["시장", "상장", "공시", "거래", "증권", "ETF", "지수"],
+      "exclude_keywords": ["로그인", "회원", "검색", "개인정보", "이용약관"],
+      "enabled": true
+    },
+    {
+      "name": "U.S. Treasury Press",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://home.treasury.gov/news/press-releases",
+      "include_keywords": ["Treasury", "debt", "sanctions", "market", "financial", "economy", "bond", "auction"],
+      "exclude_keywords": ["privacy", "contact", "subscribe"],
+      "enabled": true
+    },
+    {
+      "name": "Bureau of Labor Statistics",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://www.bls.gov/news.release/",
+      "include_keywords": ["Consumer Price Index", "Employment", "Producer Price", "Job Openings", "Payroll", "Inflation"],
+      "exclude_keywords": ["contact", "subscribe", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Bureau of Economic Analysis",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://www.bea.gov/news/current-releases",
+      "include_keywords": ["GDP", "Income", "Spending", "Trade", "Inflation", "Profits", "Investment"],
+      "exclude_keywords": ["contact", "subscribe", "privacy"],
+      "enabled": true
+    },
+    {
+      "name": "U.S. Energy Information Administration",
+      "category": "macro",
+      "credibility": 5,
+      "url": "https://www.eia.gov/todayinenergy/",
+      "include_keywords": ["oil", "gas", "crude", "energy", "inventory", "production", "price"],
+      "exclude_keywords": ["contact", "subscribe", "privacy"],
+      "enabled": true
+    },
+    {
+      "name": "Reuters Markets",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.reuters.com/markets/",
+      "include_keywords": ["market", "stocks", "bonds", "dollar", "oil", "rates", "Fed", "earnings", "inflation", "Asia", "China", "Korea"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Reuters Business",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://www.reuters.com/business/",
+      "include_keywords": ["business", "economy", "markets", "technology", "banks", "energy", "autos", "chips", "earnings"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Bloomberg Markets",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.bloomberg.com/markets",
+      "include_keywords": ["stocks", "markets", "bonds", "currencies", "commodities", "rates", "technology", "economy", "earnings"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Bloomberg Economics",
+      "category": "macro",
+      "credibility": 4,
+      "url": "https://www.bloomberg.com/economics",
+      "include_keywords": ["economy", "inflation", "rates", "central bank", "Fed", "jobs", "GDP", "trade", "tariff"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Financial Times Markets",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.ft.com/markets",
+      "include_keywords": ["markets", "equities", "bonds", "currencies", "commodities", "funds", "ETF", "rates"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Financial Times Companies",
+      "category": "global",
+      "credibility": 4,
+      "url": "https://www.ft.com/companies",
+      "include_keywords": ["companies", "earnings", "technology", "banks", "energy", "autos", "semiconductors", "AI"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Barron's Markets",
+      "category": "market",
+      "credibility": 4,
+      "url": "https://www.barrons.com/market-data",
+      "include_keywords": ["market", "stocks", "bonds", "funds", "ETF", "rates", "earnings", "technology"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    },
+    {
+      "name": "Investing.com News",
+      "category": "market",
+      "credibility": 3,
+      "url": "https://www.investing.com/news/",
+      "include_keywords": ["stocks", "forex", "commodities", "crypto", "economy", "Fed", "earnings", "rates"],
+      "exclude_keywords": ["subscribe", "sign in", "login", "cookies", "privacy"],
+      "enabled": false
+    }
+  ],
+  "gdelt": {
+    "enabled": true,
+    "timespan": "48h",
+    "max_records_per_query": 20,
+    "max_queries_per_run": 3,
+    "queries": [
+      {
+        "name": "Global Macro",
+        "category": "global",
+        "credibility": 4,
+        "query": "(inflation OR \"interest rates\" OR \"rate cut\" OR \"rate hike\" OR recession OR \"soft landing\" OR liquidity)",
+        "enabled": true
+      },
+      {
+        "name": "United States Stocks",
+        "category": "global",
+        "credibility": 4,
+        "query": "(\"S&P 500\" OR Nasdaq OR \"US stocks\" OR \"Wall Street\" OR \"earnings guidance\")",
+        "enabled": true
+      },
+      {
+        "name": "Korea Market",
+        "category": "news",
+        "credibility": 4,
+        "query": "(KOSPI OR \"South Korea stocks\" OR \"Korean won\" OR \"Samsung Electronics\" OR \"SK Hynix\")",
+        "enabled": true
+      },
+      {
+        "name": "Semiconductor AI",
+        "category": "news",
+        "credibility": 4,
+        "query": "(semiconductor OR chip OR Nvidia OR AI OR \"data center\" OR HBM OR foundry)",
+        "enabled": true
+      },
+      {
+        "name": "FX Dollar Liquidity",
+        "category": "macro",
+        "credibility": 4,
+        "query": "(\"US dollar\" OR \"dollar index\" OR \"Korean won\" OR \"USD/KRW\" OR \"foreign exchange\" OR liquidity)",
+        "enabled": true
+      },
+      {
+        "name": "Crypto Liquidity",
+        "category": "crypto",
+        "credibility": 3,
+        "query": "(Bitcoin OR Ethereum OR stablecoin OR crypto OR ETF OR \"risk appetite\")",
+        "enabled": true
+      },
+      {
+        "name": "Geopolitical Risk",
+        "category": "global",
+        "credibility": 4,
+        "query": "(geopolitical OR sanctions OR war OR tariff OR trade tensions OR supply chain)",
+        "enabled": true
+      },
+      {
+        "name": "Major Foreign Business Media",
+        "category": "global",
+        "credibility": 4,
+        "query": "(Reuters OR Bloomberg OR CNBC OR \"Wall Street Journal\" OR \"Financial Times\" OR Barron OR MarketWatch) (stocks OR markets OR bonds OR inflation OR earnings OR Fed OR economy)",
+        "enabled": true
+      },
+      {
+        "name": "Global Financial Press Tech AI",
+        "category": "news",
+        "credibility": 4,
+        "query": "(Reuters OR Bloomberg OR CNBC OR \"Financial Times\" OR \"Wall Street Journal\") (AI OR semiconductor OR Nvidia OR Microsoft OR cloud OR data center OR chips)",
+        "enabled": true
+      },
+      {
+        "name": "Global Financial Press Korea",
+        "category": "global",
+        "credibility": 4,
+        "query": "(Reuters OR Bloomberg OR CNBC OR \"Financial Times\" OR \"Wall Street Journal\") (Korea OR KOSPI OR Samsung OR \"SK Hynix\" OR won OR Hyundai)",
+        "enabled": true
+      }
+    ]
+  },
+  "naver_news": {
+    "enabled": true,
+    "display": 20,
+    "queries": [
+      {
+        "name": "한국 증시",
+        "category": "news",
+        "credibility": 4,
+        "query": "코스피 코스닥 증시 외국인 수급 환율",
+        "enabled": true
+      },
+      {
+        "name": "한국 매크로",
+        "category": "macro",
+        "credibility": 4,
+        "query": "한국은행 금리 물가 환율 경기 부동산",
+        "enabled": true
+      },
+      {
+        "name": "반도체 AI",
+        "category": "news",
+        "credibility": 4,
+        "query": "삼성전자 SK하이닉스 반도체 HBM AI 데이터센터",
+        "enabled": true
+      },
+      {
+        "name": "정책 금융",
+        "category": "policy",
+        "credibility": 4,
+        "query": "금융위원회 금융감독원 증권 공시 자본시장",
+        "enabled": true
+      },
+      {
+        "name": "미국 증시",
+        "category": "global",
+        "credibility": 4,
+        "query": "미국 증시 나스닥 S&P500 연준 금리",
+        "enabled": true
+      },
+      {
+        "name": "코인 유동성",
+        "category": "crypto",
+        "credibility": 3,
+        "query": "비트코인 이더리움 스테이블코인 유동성 ETF",
+        "enabled": true
+      }
+    ]
+  },
+  "newsapi": {
+    "enabled": true,
+    "page_size": 20,
+    "queries": [
+      {
+        "name": "Global Markets",
+        "category": "global",
+        "credibility": 3,
+        "language": "en",
+        "query": "(stocks OR bonds OR inflation OR Federal Reserve OR earnings) AND markets",
+        "enabled": true
+      },
+      {
+        "name": "Technology AI",
+        "category": "news",
+        "credibility": 3,
+        "language": "en",
+        "query": "(AI OR semiconductor OR Nvidia OR data center OR cloud) AND stocks",
+        "enabled": true
+      }
+    ]
+  },
+  "finnhub": {
+    "enabled": true,
+    "categories": ["general", "forex", "crypto", "merger"]
+  },
+  "sec_companies": [
+    {"ticker": "AAPL", "cik": "0000320193", "enabled": true},
+    {"ticker": "MSFT", "cik": "0000789019", "enabled": true},
+    {"ticker": "NVDA", "cik": "0001045810", "enabled": true},
+    {"ticker": "GOOGL", "cik": "0001652044", "enabled": true},
+    {"ticker": "AMZN", "cik": "0001018724", "enabled": true},
+    {"ticker": "META", "cik": "0001326801", "enabled": true},
+    {"ticker": "TSLA", "cik": "0001318605", "enabled": true},
+    {"ticker": "AMD", "cik": "0000002488", "enabled": true},
+    {"ticker": "AVGO", "cik": "0001730168", "enabled": true},
+    {"ticker": "JPM", "cik": "0000019617", "enabled": true},
+    {"ticker": "LLY", "cik": "0000059478", "enabled": true},
+    {"ticker": "ETN", "cik": "0001551182", "enabled": true},
+    {"ticker": "ANET", "cik": "0001596532", "enabled": true},
+    {"ticker": "TSM", "cik": "0001046179", "enabled": true}
+  ],
+  "sec_forms_to_include": ["10-K", "10-Q", "8-K", "6-K", "20-F", "S-1", "424B", "DEF 14A", "SC 13D", "SC 13G"],
+  "opendart": {
+    "enabled": true,
+    "api_key_env": "OPENDART_API_KEY",
+    "corp_codes": [
+      {"ticker": "005930.KS", "name": "Samsung Electronics", "corp_code": "", "enabled": false},
+      {"ticker": "000660.KS", "name": "SK Hynix", "corp_code": "", "enabled": false},
+      {"ticker": "035420.KS", "name": "NAVER", "corp_code": "", "enabled": false},
+      {"ticker": "035720.KS", "name": "Kakao", "corp_code": "", "enabled": false},
+      {"ticker": "373220.KS", "name": "LG Energy Solution", "corp_code": "", "enabled": false},
+      {"ticker": "005380.KS", "name": "Hyundai Motor", "corp_code": "", "enabled": false}
+    ]
+  },
+  "keywords": {
+    "risk_on": [
+      "rate cut",
+      "easing",
+      "liquidity",
+      "stimulus",
+      "soft landing",
+      "buyback",
+      "guidance raised",
+      "earnings beat",
+      "inflation cooled",
+      "rally",
+      "record high",
+      "upgrade",
+      "surge",
+      "완화",
+      "금리 인하",
+      "유동성",
+      "부양",
+      "연착륙",
+      "실적 호조",
+      "상향",
+      "수주",
+      "반등",
+      "상승",
+      "외국인 순매수"
+    ],
+    "risk_off": [
+      "rate hike",
+      "tightening",
+      "default",
+      "recession",
+      "missed estimates",
+      "guidance cut",
+      "downgrade",
+      "lawsuit",
+      "investigation",
+      "geopolitical",
+      "tariff",
+      "sanctions",
+      "selloff",
+      "slump",
+      "긴축",
+      "금리 인상",
+      "침체",
+      "부도",
+      "하향",
+      "실적 부진",
+      "소송",
+      "조사",
+      "지정학",
+      "관세",
+      "제재",
+      "급락",
+      "하락",
+      "외국인 순매도",
+      "환율 급등"
+    ],
+    "long_term_positive": [
+      "capex",
+      "ai",
+      "semiconductor",
+      "cloud",
+      "productivity",
+      "shareholder return",
+      "free cash flow",
+      "margin expansion",
+      "data center",
+      "hbm",
+      "foundry",
+      "반도체",
+      "인공지능",
+      "AI",
+      "데이터센터",
+      "클라우드",
+      "생산성",
+      "주주환원",
+      "잉여현금흐름",
+      "마진 개선",
+      "설비투자",
+      "HBM"
+    ]
+  }
+}

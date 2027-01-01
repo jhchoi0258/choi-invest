@@ -1,0 +1,54 @@
+{
+  "stocks": [
+    {
+      "ticker": "005930.KS",
+      "name": "Samsung Electronics",
+      "market": "Korea",
+      "valuation": 63,
+      "quality": 76,
+      "trend": 58,
+      "risk": 54,
+      "note": "Memory cycle recovery candidate"
+    },
+    {
+      "ticker": "000660.KS",
+      "name": "SK Hynix",
+      "market": "Korea",
+      "valuation": 52,
+      "quality": 72,
+      "trend": 74,
+      "risk": 48,
+      "note": "AI memory momentum, higher cyclicality"
+    },
+    {
+      "ticker": "035420.KS",
+      "name": "NAVER",
+      "market": "Korea",
+      "valuation": 68,
+      "quality": 65,
+      "trend": 46,
+      "risk": 58,
+      "note": "Value recovery needs growth confirmation"
+    },
+    {
+      "ticker": "MSFT",
+      "name": "Microsoft",
+      "market": "US",
+      "valuation": 50,
+      "quality": 90,
+      "trend": 72,
+      "risk": 70,
+      "note": "Quality compounder with AI/cloud support"
+    },
+    {
+      "ticker": "NVDA",
+      "name": "NVIDIA",
+      "market": "US",
+      "valuation": 38,
+      "quality": 86,
+      "trend": 88,
+      "risk": 42,
+      "note": "Exceptional momentum, valuation and concentration risk"
+    }
+  ]
+}

@@ -1,0 +1,264 @@
+from __future__ import annotations
+
+import json
+import math
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from app_settings import get_api_key
+
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+SCREENER_PATH = DATA_DIR / "screener_snapshot.json"
+
+# 24 Representative Liquid Sector Leaders (12 Korea + 12 US) spanning all 10 major investment sectors
+DISCOVERY_UNIVERSE: list[dict[str, str]] = [
+    # Korea Leaders (12)
+    {"ticker": "005930.KS", "name": "삼성전자", "market": "Korea", "sector": "AI/반도체", "theme": "메모리·파운드리 대표"},
+    {"ticker": "000660.KS", "name": "SK하이닉스", "market": "Korea", "sector": "AI/반도체", "theme": "AI HBM 메모리 선두"},
+    {"ticker": "042700.KS", "name": "한미반도체", "market": "Korea", "sector": "AI/반도체", "theme": "HBM TC본더 핵심장비"},
+    {"ticker": "267260.KS", "name": "HD현대일렉트릭", "market": "Korea", "sector": "전력/인프라", "theme": "북미 AI 데이터센터 변압기"},
+    {"ticker": "012450.KS", "name": "한화에어로스페이스", "market": "Korea", "sector": "방산/우주", "theme": "글로벌 방산 수출 대장"},
+    {"ticker": "009540.KS", "name": "HD한국조선해양", "market": "Korea", "sector": "산업재/인프라", "theme": "LNG·친환경 선박 수주 호황"},
+    {"ticker": "005380.KS", "name": "현대차", "market": "Korea", "sector": "자동차/모빌리티", "theme": "하이브리드·수출·주주환원"},
+    {"ticker": "000270.KS", "name": "기아", "market": "Korea", "sector": "자동차/모빌리티", "theme": "고수익 북미 SUV·저PER"},
+    {"ticker": "105560.KS", "name": "KB금융", "market": "Korea", "sector": "금융/자본시장", "theme": "밸류업 자사주 소각·배당 선두"},
+    {"ticker": "207940.KS", "name": "삼성바이오로직스", "market": "Korea", "sector": "바이오/헬스케어", "theme": "글로벌 CDMO 수주 성장"},
+    {"ticker": "035420.KS", "name": "네이버", "market": "Korea", "sector": "빅테크/클라우드", "theme": "국내 검색·커머스·AI 플랫폼"},
+    {"ticker": "373220.KS", "name": "LG에너지솔루션", "market": "Korea", "sector": "2차전지/전력", "theme": "북미 ESS·배터리 공급망"},
+    # US Leaders (12)
+    {"ticker": "NVDA", "name": "엔비디아 (NVIDIA)", "market": "US", "sector": "AI/반도체", "theme": "AI 가속기 독점 생태계"},
+    {"ticker": "AVGO", "name": "브로드컴 (Broadcom)", "market": "US", "sector": "AI/반도체", "theme": "맞춤형 AI ASIC·네트워크"},
+    {"ticker": "TSM", "name": "TSMC", "market": "US", "sector": "AI/반도체", "theme": "글로벌 초미세 AI 파운드리 독점"},
+    {"ticker": "MSFT", "name": "마이크로소프트", "market": "US", "sector": "빅테크/클라우드", "theme": "Azure 클라우드·기업용 AI"},
+    {"ticker": "GOOGL", "name": "알파벳 (구글)", "market": "US", "sector": "빅테크/클라우드", "theme": "검색 현금흐름·Gemini·클라우드"},
+    {"ticker": "AMZN", "name": "아마존 (Amazon)", "market": "US", "sector": "빅테크/클라우드", "theme": "AWS 마진 확대·물류 자동화"},
+    {"ticker": "META", "name": "메타 (Meta)", "market": "US", "sector": "빅테크/클라우드", "theme": "AI 광고 효율 극대화"},
+    {"ticker": "AAPL", "name": "애플 (Apple)", "market": "US", "sector": "빅테크/클라우드", "theme": "온디바이스 AI 생태계·자사주"},
+    {"ticker": "ETN", "name": "이튼 (Eaton)", "market": "US", "sector": "전력/인프라", "theme": "미국 데이터센터 전력망 핵심"},
+    {"ticker": "ANET", "name": "아리스타 네트웍스", "market": "US", "sector": "전력/인프라", "theme": "AI 데이터센터 초고속 스위치"},
+    {"ticker": "LLY", "name": "일라이 릴리", "market": "US", "sector": "바이오/헬스케어", "theme": "비만·대사질환 신약 초고성장"},
+    {"ticker": "JPM", "name": "JP모건 체이스", "market": "US", "sector": "금융/자본시장", "theme": "미국 최대 은행·고금리 수혜"},
+]
+
+
+def _clamp(v: float, lo: float = 0.0, hi: float = 100.0) -> float:
+    return max(lo, min(hi, v))
+
+
+def _compute_rsi14(closes: list[float]) -> float | None:
+    if len(closes) < 16:
+        return None
+    gains, losses = 0.0, 0.0
+    for i in range(-14, 0):
+        diff = closes[i] - closes[i - 1]
+        if diff > 0:
+            gains += diff
+        else:
+            losses -= diff
+    if losses == 0:
+        return 85.0
+    rs = (gains / 14.0) / (losses / 14.0)
+    return round(100.0 - (100.0 / (1.0 + rs)), 1)
+
+
+def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str, float]) -> dict[str, Any]:
+    from deep_research import chart_metrics
+
+    ticker = candidate["ticker"]
+    market = candidate["market"]
+    currency = "KRW" if market == "Korea" else "USD"
+    chart = chart_metrics(ticker)
+    if not chart or not chart.get("price"):
+        raise RuntimeError(f"{ticker}: 차트 시세 미수집")
+
+    closes = [float(r["close"]) for r in (chart.get("price_history") or []) if r.get("close") is not None]
+    rsi14 = _compute_rsi14(closes)
+    price = float(chart["price"])
+    ret_1m = float(chart.get("return_1m") or 0.0)
+    ret_3m = float(chart.get("return_3m") or 0.0)
+    dist_200 = float(chart.get("distance_sma200") or 0.0)
+    pos_52w = float(chart.get("range_position_52w") or 50.0)
+
+    per_val: float | None = None
+    pbr_val: float | None = None
+    supply_score = 52.0
+    supply_badge = "글로벌 추세 양호" if dist_200 >= 0 else "추세 바닥 탐색"
+    supply_detail = ""
+    foreign_20d = None
+    inst_20d = None
+
+    if market == "Korea" and has_kis:
+        try:
+            import kis_connector
+
+            kq = kis_connector.domestic_quote(ticker)
+            if kq.get("price"):
+                price = float(kq["price"])
+            per_val = kq.get("per")
+            pbr_val = kq.get("pbr")
+            flow = kis_connector.domestic_investor_flow(ticker, kq)
+            if flow:
+                supply_score = float(flow.get("supply_score") or 52.0)
+                supply_badge = str(flow.get("supply_label") or "수급 중립")
+                foreign_20d = flow.get("foreign_20d_eok")
+                inst_20d = flow.get("inst_20d_eok")
+                supply_detail = f"20일 외인 {foreign_20d:+,.0f}억 · 기관 {inst_20d:+,.0f}억"
+        except Exception:
+            pass
+    else:
+        # Volume-confirmed price trend proxy when institutional daily flow isn't applicable (US)
+        vol_rows = [float(r["volume"]) for r in (chart.get("price_history") or [])[-30:] if r.get("volume")]
+        vol_ratio = (sum(vol_rows[-5:]) / 5.0) / (sum(vol_rows) / len(vol_rows)) if len(vol_rows) >= 15 and sum(vol_rows) > 0 else 1.0
+        supply_score = _clamp(52.0 + ret_1m * 1.1 + (vol_ratio - 1.0) * 18.0, 25.0, 86.0)
+        supply_badge = "거래량 동반 상승" if (ret_1m > 2 and vol_ratio >= 1.05) else ("장기 우상향 유지" if dist_200 > 0 else "눌림목 소화 중")
+        supply_detail = f"최근 5일 거래활력 {vol_ratio:.2f}배"
+
+    # 1. Trend & Non-Overheated Momentum Score (0..100)
+    is_overheated = bool((rsi14 and rsi14 >= 74.0) or dist_200 >= 34.0)
+    overheat_penalty = max(0.0, (rsi14 - 70.0) * 2.2) if rsi14 else 0.0
+    if dist_200 > 28.0:
+        overheat_penalty += (dist_200 - 28.0) * 0.9
+    trend_score = _clamp(
+        54.0
+        + max(-18.0, min(22.0, dist_200 * 0.75))
+        + max(-14.0, min(16.0, ret_3m * 0.45))
+        + max(-10.0, min(10.0, ret_1m * 0.5))
+        - overheat_penalty,
+        18.0,
+        92.0,
+    )
+
+    # 2. Valuation / Pullback Attractiveness Score
+    if per_val is not None and per_val > 0:
+        val_score = _clamp(84.0 - (per_val - 10.0) * 1.45, 28.0, 88.0)
+        if pbr_val is not None and pbr_val <= 1.2:
+            val_score = min(90.0, val_score + 8.0)
+    else:
+        # Pullback attractiveness from 52W range & RSI sweet spot (42~64)
+        val_score = _clamp(74.0 - abs(pos_52w - 58.0) * 0.45, 34.0, 82.0)
+
+    # 3. Sector Tailwind Score
+    sec_score = float(sector_scores.get(candidate["sector"], 52.0))
+
+    discovery_score = round(
+        trend_score * 0.32
+        + supply_score * 0.30
+        + sec_score * 0.20
+        + val_score * 0.18
+        - (5.5 if is_overheated else 0.0),
+        1,
+    )
+
+    # Discovery Category Tag
+    if is_overheated:
+        signal_tag, signal_tone = "⚡ 단기 과열 · 눌림 대기", "caution"
+    elif discovery_score >= 58.0 and supply_score >= 55.5 and dist_200 >= -2.0:
+        signal_tag, signal_tone = "🔥 수급·추세 동반 주도주", "positive"
+    elif val_score >= 63.0 and (supply_score >= 53.0 or ret_1m > 0):
+        signal_tag, signal_tone = "💎 저평가·수급 유입 포착", "positive"
+    elif dist_200 >= 0 and (rsi14 is None or 36 <= rsi14 <= 64):
+        signal_tag, signal_tone = "🛡️ 우량 상승추세 눌림목", "positive"
+    else:
+        signal_tag, signal_tone = "👀 관망·바닥 확인 대기", "caution"
+
+    reason_parts = [candidate["theme"]]
+    if supply_detail:
+        reason_parts.append(supply_detail)
+    if per_val:
+        reason_parts.append(f"PER {per_val:.1f}배" + (f"·PBR {pbr_val:.2f}배" if pbr_val else ""))
+    if rsi14:
+        reason_parts.append(f"RSI {rsi14:.0f}")
+
+    return {
+        "ticker": ticker,
+        "name": candidate["name"],
+        "market": market,
+        "currency": currency,
+        "sector": candidate["sector"],
+        "theme": candidate["theme"],
+        "price": round(price, 2 if currency == "USD" else 0),
+        "return_1m": round(ret_1m, 2),
+        "return_3m": round(ret_3m, 2),
+        "distance_sma200": round(dist_200, 1),
+        "range_position_52w": round(pos_52w, 1),
+        "rsi14": rsi14,
+        "per": per_val,
+        "pbr": pbr_val,
+        "foreign_20d_eok": foreign_20d,
+        "inst_20d_eok": inst_20d,
+        "supply_score": round(supply_score, 1),
+        "supply_badge": supply_badge,
+        "supply_detail": supply_detail,
+        "discovery_score": discovery_score,
+        "signal_tag": signal_tag,
+        "signal_tone": signal_tone,
+        "reason_ko": " · ".join(reason_parts),
+    }
+
+
+def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    sector_scores: dict[str, float] = {}
+    for row in sector_analysis or []:
+        if row.get("name"):
+            sector_scores[str(row["name"])] = float(row.get("score") or 52.0)
+
+    has_kis = bool(get_api_key("kis_app_key") and get_api_key("kis_app_secret"))
+    if has_kis:
+        try:
+            import kis_connector
+
+            kis_connector.get_access_token()
+        except Exception:
+            has_kis = False
+
+    items: list[dict[str, Any]] = []
+    errors: list[str] = []
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        futures = {executor.submit(_scan_one, cand, has_kis, sector_scores): cand["ticker"] for cand in DISCOVERY_UNIVERSE}
+        for fut in as_completed(futures):
+            tkr = futures[fut]
+            try:
+                items.append(fut.result())
+            except Exception as exc:
+                errors.append(f"{tkr}: {exc}")
+
+    # Prioritize actionable positive picks ahead of overheated/wait-and-see items at equal/near scores
+    items.sort(key=lambda r: (1 if r["signal_tone"] == "positive" else 0, r["discovery_score"]), reverse=True)
+    for rank_idx, row in enumerate(items, start=1):
+        row["rank"] = rank_idx
+
+    payload = {
+        "status": "완료" if items else "수집 실패",
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "universe_count": len(DISCOVERY_UNIVERSE),
+        "scanned_count": len(items),
+        "kis_supply_active": has_kis,
+        "items": items,
+        "errors": errors[:8],
+    }
+    if items:
+        DATA_DIR.mkdir(exist_ok=True)
+        tmp = SCREENER_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(SCREENER_PATH)
+    return payload
+
+
+def load_screener_snapshot() -> dict[str, Any]:
+    if not SCREENER_PATH.exists():
+        return {"status": "아직 스캔 전", "universe_count": len(DISCOVERY_UNIVERSE), "scanned_count": 0, "items": []}
+    try:
+        return json.loads(SCREENER_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"status": "아직 스캔 전", "universe_count": len(DISCOVERY_UNIVERSE), "scanned_count": 0, "items": []}
+
+
+if __name__ == "__main__":
+    res = run_stock_screener()
+    print(f"Scanned {res['scanned_count']}/{res['universe_count']} stocks. Top 5:")
+    for r in res["items"][:5]:
+        print(r["rank"], r["ticker"], r["name"], r["discovery_score"], r["signal_tag"], r["reason_ko"])

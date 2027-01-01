@@ -1,0 +1,22 @@
+{
+  "weights": {
+    "equity": {
+      "valuation": 0.25,
+      "quality": 0.25,
+      "trend": 0.25,
+      "risk": 0.25
+    },
+    "market": {
+      "macro": 0.30,
+      "liquidity": 0.30,
+      "crypto": 0.10,
+      "breadth": 0.15,
+      "risk": 0.15
+    }
+  },
+  "thresholds": {
+    "accumulate": 72,
+    "watch": 58,
+    "reduce": 42
+  }
+}

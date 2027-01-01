@@ -1,0 +1,125 @@
+[
+  {
+    "date": "2026-06-25",
+    "market_score": 53.1,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "",
+    "top_stock_score": 0,
+    "alert_count": 2
+  },
+  {
+    "date": "2026-06-26",
+    "market_score": 53.6,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "",
+    "top_stock_score": 0,
+    "alert_count": 3
+  },
+  {
+    "date": "2026-07-09",
+    "market_score": 53.6,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "",
+    "top_stock_score": 0,
+    "alert_count": 3
+  },
+  {
+    "date": "2026-08-03",
+    "market_score": 56.0,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 3
+  },
+  {
+    "date": "2026-08-04",
+    "market_score": 54.5,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 10,
+    "data_quality": 83.9,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2026-08-07",
+    "market_score": 52.7,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 9,
+    "data_quality": 82.9,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2026-12-08",
+    "market_score": 47.2,
+    "market_label": "방어적 대응",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 16,
+    "data_quality": 82.8,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2026-12-21",
+    "market_score": 50.5,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 11,
+    "data_quality": 83.2,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2026-12-22",
+    "market_score": 51.1,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 11,
+    "data_quality": 82.6,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2026-12-29",
+    "market_score": 50.2,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 12,
+    "data_quality": 82.6,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2027-01-01",
+    "market_score": 49.1,
+    "market_label": "방어적 대응",
+    "top_stock": "MSFT",
+    "top_stock_score": 70.5,
+    "alert_count": 14,
+    "data_quality": 89.3,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  }
+]

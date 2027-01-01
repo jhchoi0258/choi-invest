@@ -1,0 +1,605 @@
+from __future__ import annotations
+
+import unittest
+from datetime import datetime, timedelta
+from unittest.mock import patch
+
+import app
+import scheduler_manager
+from app_settings import public_settings
+from data_connectors import fred_release_calendar
+from daily_collector import sanitize_public_url, score_text
+from investment_engine import (
+    DirectionResult,
+    annotate_market_regime,
+    apply_decision_gate,
+    build_data_quality,
+    build_decision_center,
+    build_historical_portfolio_risk,
+    build_portfolio_analysis,
+    sector_item_matches,
+    sector_keyword_matches,
+)
+from regulatory_data import dart_account, latest_and_comparable
+
+
+class InvestmentProgramTests(unittest.TestCase):
+    def test_public_news_url_removes_api_credentials(self) -> None:
+        url = "https://example.test/news?category=market&apiKey=secret-value&token=another-secret&page=2"
+        cleaned = sanitize_public_url(url)
+        self.assertEqual(cleaned, "https://example.test/news?category=market&page=2")
+        self.assertNotIn("secret", cleaned)
+
+    def test_scheduler_query_failure_preserves_verified_registration_record(self) -> None:
+        saved = {
+            "status": "등록 완료",
+            "state": "준비",
+            "next_run": "2026-08-05 오전 7:30:00",
+            "task_name": "InvestmentDirectionDailyRefresh",
+        }
+        failed = type("Result", (), {"returncode": 1, "stderr": "cannot find the path specified", "stdout": ""})()
+        with patch("scheduler_manager._saved_status", return_value=saved), patch(
+            "scheduler_manager.subprocess.run", return_value=failed
+        ), patch("scheduler_manager.save_status"):
+            result = scheduler_manager.query_daily_task(force=True)
+        self.assertEqual(result["status"], "등록 완료")
+        self.assertEqual(result["state"], "준비")
+        self.assertEqual(result["next_run"], saved["next_run"])
+
+    def test_integer_formatter_keeps_trailing_zeroes(self) -> None:
+        self.assertEqual(app.fmt(50, 0), "50")
+        self.assertEqual(app.fmt(70, 0), "70")
+
+    def test_watchlist_uses_final_research_score(self) -> None:
+        html = app.render_watchlist(
+            {
+                "stocks": [{"ticker": "NVDA", "score": 10}],
+                "research_desk": {
+                    "equity_research": [
+                        {
+                            "ticker": "NVDA",
+                            "name": "NVIDIA",
+                            "market": "US",
+                            "score": 66.5,
+                            "opinion": "선별 매수 후보",
+                            "valuation": 54,
+                            "quality": 73,
+                            "trend": 85,
+                            "risk": 42,
+                            "thesis": "최종 분석 근거",
+                        }
+                    ]
+                },
+            }
+        )
+        self.assertIn("66.5", html)
+        self.assertIn("선별 매수 후보", html)
+        self.assertNotIn(">10<", html)
+
+    def test_old_market_value_is_excluded(self) -> None:
+        old_date = (datetime.now() - timedelta(days=40)).isoformat()
+        groups = {
+            "macro": [
+                {
+                    "name": "USD/KRW",
+                    "value": 1500,
+                    "score": 25,
+                    "last_updated": old_date,
+                    "data_status": "최신",
+                }
+            ]
+        }
+        row = annotate_market_regime(groups)["macro"][0]
+        self.assertFalse(row["usable"])
+        self.assertEqual(row["freshness"], "오래됨")
+
+    def test_sample_market_value_is_excluded(self) -> None:
+        groups = {
+            "macro": [
+                {
+                    "name": "US 10Y Yield",
+                    "value": 4.2,
+                    "score": 45,
+                    "last_updated": datetime.now().isoformat(),
+                    "data_status": "샘플",
+                }
+            ]
+        }
+        row = annotate_market_regime(groups)["macro"][0]
+        self.assertFalse(row["usable"])
+        self.assertEqual(row["freshness"], "샘플")
+
+    def test_news_direction_is_not_credibility_bias(self) -> None:
+        config = {
+            "keywords": {
+                "risk_on": ["상향", "surge"],
+                "risk_off": ["하향", "plunge"],
+                "long_term_positive": ["투자"],
+            }
+        }
+        _, positive, _ = score_text("실적 전망 상향과 투자 확대", config, 5)
+        _, negative, _ = score_text("수요 전망 하향과 가격 plunge", config, 5)
+        _, neutral, _ = score_text("정기 주주총회 개최", config, 5)
+        self.assertEqual(positive, "우호")
+        self.assertEqual(negative, "주의")
+        self.assertEqual(neutral, "중립")
+
+    def test_short_sector_keywords_use_word_boundaries(self) -> None:
+        self.assertFalse(sector_keyword_matches("Monthly Energy Review", "ev"))
+        self.assertFalse(sector_keyword_matches("service reliability improves", "ai"))
+        self.assertTrue(sector_keyword_matches("EV battery demand improves", "ev"))
+        self.assertTrue(sector_keyword_matches("AI data center investment", "ai"))
+
+    def test_sector_matching_uses_direct_title_context(self) -> None:
+        finance_keywords = ["jpmorgan", "broker-dealer", "증권사"]
+        self.assertTrue(sector_item_matches({"title": "JPMorgan 실적 개선", "summary": ""}, finance_keywords))
+        self.assertFalse(
+            sector_item_matches(
+                {"title": "코인 규제 논의", "summary": "자산운용사와 증권사 관계자가 참석"},
+                finance_keywords,
+            )
+        )
+        self.assertFalse(sector_item_matches({"title": "현대차증권 최대주주 변경", "summary": ""}, ["현대차"]))
+
+    def test_quality_gate_blocks_buy_language(self) -> None:
+        market = DirectionResult("중립", 53, "혼재", 90, 95, 19, 20)
+        quality = {"score": 55, "decision_ready": False, "blockers": ["상세 데이터 부족"]}
+        center = build_decision_center(quality, market)
+        result = {
+            "decision_center": center,
+            "sector_analysis": [{"action": "비중 확대", "action_reason": "기존 문구"}],
+            "stocks": [{"direction": "매수 검토"}],
+            "reference_indicators": {"x": [{"direction": "매수", "view": "긍정"}]},
+            "research_desk": {
+                "brief": {"stance": "공격", "summary": "매수"},
+                "equity_research": [
+                    {"opinion": "매수", "entry_plan": {"action": "신규매수", "entry": "즉시"}}
+                ],
+            },
+        }
+        apply_decision_gate(result)
+        self.assertEqual(result["decision_center"]["status"], "판단 보류")
+        self.assertEqual(result["sector_analysis"][0]["action"], "판단 보류")
+        self.assertEqual(result["research_desk"]["equity_research"][0]["entry_plan"]["action"], "신규매수 판단 보류")
+
+    @patch("investment_engine.load_portfolio")
+    def test_portfolio_profit_and_target_gap(self, mocked_load) -> None:
+        mocked_load.return_value = [
+            {
+                "ticker": "MSFT",
+                "name": "Microsoft",
+                "market": "US",
+                "sector": "빅테크/클라우드",
+                "currency": "USD",
+                "quantity": "2",
+                "average_cost": "400",
+                "current_price": "500",
+                "target_weight": "80",
+                "thesis": "현금흐름 성장",
+                "invalidation": "성장률 둔화",
+            },
+            {
+                "ticker": "AAPL",
+                "name": "Apple",
+                "market": "US",
+                "sector": "빅테크/클라우드",
+                "currency": "USD",
+                "quantity": "1",
+                "average_cost": "200",
+                "current_price": "250",
+                "target_weight": "20",
+                "thesis": "서비스 매출",
+                "invalidation": "마진 훼손",
+            },
+        ]
+        result = build_portfolio_analysis()
+        self.assertEqual(result["total_cost"], 1000)
+        self.assertEqual(result["total_value"], 1250)
+        self.assertEqual(result["unrealized_pnl"], 250)
+        self.assertEqual(result["return_pct"], 25)
+        self.assertEqual(result["holdings"][0]["weight"], 80)
+        self.assertEqual(result["holdings"][0]["target_gap"], 0)
+
+    @patch("investment_engine.load_portfolio")
+    def test_portfolio_converts_mixed_currency_to_krw(self, mocked_load) -> None:
+        mocked_load.return_value = [
+            {"ticker": "005930.KS", "currency": "KRW", "quantity": 1, "average_cost": 90000, "current_price": 100000},
+            {"ticker": "AAPL", "currency": "USD", "quantity": 1, "average_cost": 90, "current_price": 100},
+        ]
+        regime = {"macro": [{"name": "USD/KRW", "value": 1500, "usable": True}]}
+        result = build_portfolio_analysis(regime)
+        self.assertEqual(result["base_currency"], "KRW")
+        self.assertEqual(result["total_value"], 250000)
+        self.assertEqual(result["total_cost"], 225000)
+        self.assertTrue(result["fx_complete"])
+
+    def test_historical_portfolio_risk_has_tail_and_drawdown_metrics(self) -> None:
+        history_a = []
+        history_b = []
+        price_a, price_b = 100.0, 80.0
+        for day in range(70):
+            price_a *= 1 + (0.012 if day % 5 else -0.018)
+            price_b *= 1 + (0.008 if day % 7 else -0.014)
+            date = f"2026-01-{day + 1:02d}"
+            history_a.append({"date": date, "close": price_a})
+            history_b.append({"date": date, "close": price_b})
+        holdings = [{"ticker": "A", "value": 600}, {"ticker": "B", "value": 400}]
+        deep = {
+            "A": {"technicals": {"price_history": history_a}},
+            "B": {"technicals": {"price_history": history_b}},
+        }
+        risk = build_historical_portfolio_risk(holdings, deep, 1000)
+        self.assertEqual(risk["coverage"], 100)
+        self.assertGreaterEqual(risk["days"], 40)
+        self.assertGreaterEqual(risk["cvar_95"], risk["var_95"])
+        self.assertLessEqual(risk["max_drawdown"], 0)
+
+    def test_public_settings_and_dashboard_do_not_expose_api_keys(self) -> None:
+        settings = public_settings()
+        self.assertNotIn("api_keys", settings)
+        html = app.render_dashboard()
+        self.assertIn('data-help=', html)
+        self.assertIn("API 실제 연결 진단", html)
+        self.assertNotIn("api_keys_encrypted", html)
+
+    def test_data_quality_requires_real_research(self) -> None:
+        now = datetime.now().isoformat()
+        market_row = {
+            "name": "US 10Y Yield",
+            "value": 4.2,
+            "score": 45,
+            "usable": True,
+            "last_updated": now,
+        }
+        analysis = {
+            "stocks": [{"ticker": "MSFT"}, {"ticker": "005930.KS"}],
+            "market_regime": {group: [market_row] for group in ["macro", "liquidity", "crypto", "breadth", "risk"]},
+            "external_snapshot": {"generated_at": now, "live_item_count": 10, "errors": []},
+            "daily_digest": {"summary": {"generated_at": now, "usable_item_count": 40, "source_coverage": 80, "collection_errors": []}},
+            "deep_research": {"generated_at": now, "items": [], "errors": []},
+            "regulatory_snapshot": {"generated_at": now, "items": [], "errors": []},
+            "ai_analysis": {"status": "API 키 필요"},
+        }
+        quality = build_data_quality(analysis)
+        self.assertFalse(quality["decision_ready"])
+        self.assertTrue(any("상세 데이터" in item for item in quality["blockers"]))
+        self.assertTrue(any("원문 재무" in item for item in quality["blockers"]))
+
+    def test_sec_comparison_uses_same_period_length(self) -> None:
+        rows = [
+            {"start": "2025-01-01", "end": "2025-06-30", "fp": "Q2", "form": "10-Q", "filed": "2025-07-20", "val": 270},
+            {"start": "2025-04-01", "end": "2025-06-30", "fp": "Q2", "form": "10-Q", "frame": "CY2025Q2", "filed": "2025-07-20", "val": 90},
+            {"start": "2026-04-01", "end": "2026-06-30", "fp": "Q2", "form": "10-Q", "frame": "CY2026Q2", "filed": "2026-07-20", "val": 100},
+        ]
+        latest, prior = latest_and_comparable(rows)
+        self.assertEqual(latest["val"], 100)
+        self.assertEqual(prior["val"], 90)
+
+    def test_dart_account_prefers_exact_id_over_partial_name(self) -> None:
+        rows = [
+            {"sj_div": "BS", "account_id": "ifrs-full_EquityAndLiabilities", "account_nm": "자본및부채총계", "thstrm_amount": "1000"},
+            {"sj_div": "BS", "account_id": "ifrs-full_Liabilities", "account_nm": "부채총계", "thstrm_amount": "350"},
+            {"sj_div": "CIS", "account_id": "ifrs-full_BasicEarningsLossPerShare", "account_nm": "기본주당분기순이익", "thstrm_add_amount": "57175"},
+            {"sj_div": "CIS", "account_id": "ifrs-full_ProfitLoss", "account_nm": "분기순이익", "thstrm_add_amount": "40345909000000"},
+        ]
+        liabilities = dart_account(rows, ["ifrs-full_Liabilities"], ["부채총계"])
+        net_income = dart_account(rows, ["ifrs-full_ProfitLoss"], ["분기순이익"])
+        self.assertEqual(liabilities["value"], 350)
+        self.assertEqual(net_income["value"], 40345909000000)
+
+    @patch("data_connectors.fetch_json")
+    def test_economic_calendar_keeps_only_major_scheduled_releases(self, mocked_fetch) -> None:
+        mocked_fetch.return_value = {
+            "release_dates": [
+                {"date": "2026-08-12", "release_name": "Consumer Price Index", "release_id": 10},
+                {"date": "2026-08-12", "release_name": "Research Consumer Price Index", "release_id": 11},
+                {"date": "2026-08-12", "release_name": "FOMC Press Release", "release_id": 12},
+                {"date": "2026-09-01", "release_name": "Job Openings and Labor Turnover Survey", "release_id": 192},
+            ]
+        }
+        events = fred_release_calendar("test-key")
+        self.assertEqual([event["name"] for event in events], ["미국 소비자물가지수(CPI)", "미국 구인·이직보고서(JOLTS)"])
+        self.assertTrue(all("source_name" in event for event in events))
+
+    def test_korean_dashboard_renders_core_workflow(self) -> None:
+        html = app.render_dashboard()
+        for text in [
+            "현재 운용 판단",
+            "전체 정보 새로고침",
+            "시장·거시 모니터",
+            "섹터별 종합 판단",
+            "포트폴리오 위험 점검",
+            "API 키 저장",
+            "1. 핵심 전망 &amp; 시나리오",
+            "2. 유망 산업 &amp; 종목 전망",
+            "3. 실전 대응 &amp; 계산기",
+            "4. 핵심 뉴스 &amp; 설정",
+            "앞으로 가장 확률이 높은 미래 시나리오 TOP 4",
+            "전망을 좌우하는 6대 핵심 동력과 진짜 의미",
+            "3단계 분할매수 자동 플래너",
+            "선택한 종목 나란히 비교하기",
+            "초보자를 위한 쉬운 투자 용어 사전",
+        ]:
+            self.assertIn(text, html)
+        self.assertNotIn("공시 재무 ", html)
+
+    def test_forecast_engine_729_scenarios_and_stock_meanings(self) -> None:
+        from investment_engine import load_analysis
+
+        analysis = load_analysis()
+        forecast = analysis.get("forecast", {})
+        scen = forecast.get("scenarios", {})
+        self.assertEqual(scen.get("evaluated_combinations"), 729)
+        all_probs = [row["probability"] for row in scen.get("all_scenarios", [])]
+        self.assertEqual(len(all_probs), 10)
+        self.assertAlmostEqual(sum(all_probs), 100.0, places=1)
+        self.assertEqual(len(forecast.get("drivers", [])), 6)
+        for stock in analysis["research_desk"]["equity_research"]:
+            self.assertNotIn("가중 반영했습니다", stock["thesis"])
+            outlook = stock.get("outlook", {})
+            self.assertEqual(sum(s["prob"] for s in outlook.get("scenarios", [])), 100)
+
+    def test_csrf_local_request_guard(self) -> None:
+        self.assertTrue(app.is_trusted_local_request({"Host": "127.0.0.1:8765", "Origin": "http://127.0.0.1:8765"}))
+        self.assertTrue(app.is_trusted_local_request({"Host": "localhost:8765"}))
+        self.assertTrue(
+            app.is_trusted_local_request(
+                {"Host": "127.0.0.1:8765", "Origin": "null", "Sec-Fetch-Site": "same-origin"}
+            )
+        )
+        self.assertFalse(
+            app.is_trusted_local_request(
+                {"Host": "127.0.0.1:8765", "Origin": "null", "Sec-Fetch-Site": "cross-site"}
+            )
+        )
+        self.assertFalse(app.is_trusted_local_request({"Host": "127.0.0.1:8765", "Origin": "https://attacker.example"}))
+        self.assertFalse(app.is_trusted_local_request({"Host": "127.0.0.1:8765", "Origin": "null"}))
+        self.assertFalse(app.is_trusted_local_request({"Host": "evil.example:8765"}))
+
+    def test_opendart_candidates_include_prior_year_quarters(self) -> None:
+        from regulatory_data import latest_report_candidates
+
+        candidates = latest_report_candidates()
+        prior_year = datetime.now().date().year - 1
+        self.assertIn((prior_year, "11014"), candidates)
+        self.assertIn((prior_year, "11012"), candidates)
+
+    def test_thematic_news_synthesizer_clusters_duplicates_and_builds_opinions(self) -> None:
+        from news_synthesizer import build_thematic_news_synthesis
+
+        sample_digest = {
+            "items": [
+                {"title": "뉴욕 증시 쿠바 공습·반도체 수출 규제 우려에 일제히 하락", "summary": "S&P500과 나스닥이 반도체 규제와 지정학 긴장에 하락 마감했다.", "source": "매체A", "stance": "주의", "impact_score": 80, "url": "https://a.test/1"},
+                {"title": "[뉴욕 브리핑] 쿠바 공습·반도체 수출 규제에 미 증시 하락", "summary": "S&P500 지수와 나스닥 지수가 반도체 수출 규제 우려로 하락했다.", "source": "매체B", "stance": "주의", "impact_score": 76, "url": "https://b.test/2"},
+                {"title": "삼성전자·SK하이닉스 HBM 서버 메모리 수주 확대 전망", "summary": "AI 데이터센터 투자로 HBM과 기업용 SSD 실적이 급증하고 있다.", "source": "매체C", "stance": "우호", "impact_score": 82, "url": "https://c.test/3"},
+            ]
+        }
+        res = build_thematic_news_synthesis(sample_digest)
+        self.assertEqual(res["total_articles"], 3)
+        self.assertEqual(res["unique_issues"], 2)
+        self.assertEqual(res["duplicate_collapsed"], 1)
+        self.assertGreaterEqual(len(res["themes"]), 2)
+        self.assertTrue(all("종합 판단" in t["opinion_conclusion"] for t in res["themes"]))
+
+    def test_gemini_integration_registered_in_settings_and_diagnostics(self) -> None:
+        import api_diagnostics
+        from app_settings import DEFAULT_SETTINGS
+
+        self.assertIn("gemini", DEFAULT_SETTINGS["api_keys"])
+        ids = [item["id"] for item in api_diagnostics.INTEGRATIONS]
+        self.assertIn("gemini", ids)
+        html = app.render_dashboard()
+        self.assertIn("분야별 뉴스 전수 분석 &amp; 종합의견 브리핑", html)
+        self.assertIn("Google Gemini API Key", html)
+
+    def test_svg_sparkline_and_dday_helpers(self) -> None:
+        svg = app.svg_sparkline([100, 104, 102, 110, 108], "#0f766e", "test")
+        self.assertIn("<svg", svg)
+        self.assertIn("polyline", svg)
+        today_str = datetime.now().date().isoformat()
+        self.assertIn("오늘", app.dday_badge(today_str))
+
+    @patch("data_connectors.fetch_json")
+    def test_cftc_supports_multiple_contract_patterns(self, mocked_fetch) -> None:
+        from data_connectors import cftc_positioning
+
+        mocked_fetch.return_value = [
+            {
+                "market_and_exchange_names": "USD INDEX - ICE FUTURES U.S.",
+                "report_date_as_yyyy_mm_dd": "2026-12-22T00:00:00.000",
+                "asset_mgr_positions_long": "25000",
+                "asset_mgr_positions_short": "10000",
+                "lev_money_positions_long": "12000",
+                "lev_money_positions_short": "8000",
+                "open_interest_all": "50000",
+            }
+        ]
+        res = cftc_positioning(("USD INDEX", "U.S. DOLLAR INDEX"))
+        self.assertEqual(res["date"], "2026-12-22")
+        self.assertIn("USD INDEX", res["contract"])
+
+    def test_benchmark_visuals_and_mobile_pwa_elements(self) -> None:
+        dial_svg = app.svg_speedometer_dial(68.4, [{"market_score": 63.0}, {"market_score": 68.4}])
+        self.assertIn("<svg", dial_svg)
+        self.assertIn("+5.4점", dial_svg)
+
+        radar_svg = app.svg_snowflake_radar(
+            [
+                {"name": "사업 품질", "score": 78},
+                {"name": "성장성", "score": 72},
+                {"name": "재무 건전성", "score": 80},
+                {"name": "밸류에이션", "score": 61},
+                {"name": "가격 추세", "score": 74},
+            ]
+        )
+        self.assertIn("<svg", radar_svg)
+        self.assertIn("수익성", radar_svg)
+        self.assertIn("재무안전", radar_svg)
+
+        html = app.render_dashboard()
+        self.assertIn("speedometer-box", html)
+        self.assertIn("heat-tile", html)
+        self.assertIn("snowflake-split", html)
+        self.assertIn("mobile-bottom-nav", html)
+        self.assertIn("핸드폰으로 보기", html)
+
+    def test_mobile_exporter_creates_secret_free_standalone_and_cloud_pwa(self) -> None:
+        from pathlib import Path
+        from mobile_exporter import export_mobile_bundle
+
+        info = export_mobile_bundle()
+        self.assertEqual(info["status"], "완료")
+        single_path = Path(info["single_file"])
+        docs_dir = Path(info["docs_dir"])
+        self.assertTrue(single_path.exists())
+        self.assertTrue((docs_dir / "index.html").exists())
+        self.assertTrue((docs_dir / "industry.html").exists())
+        self.assertTrue((docs_dir / "manifest.webmanifest").exists())
+
+        single_html = single_path.read_text(encoding="utf-8")
+        self.assertIn('data-standalone="1"', single_html)
+        self.assertNotIn('action="/settings/api"', single_html)
+        self.assertNotIn("dpapi:", single_html)
+        self.assertNotIn("api_keys_encrypted", single_html)
+
+    def test_gemini_fallback_models_and_auto_upgrade(self) -> None:
+        import ai_analyzer
+        import api_diagnostics
+        from app_settings import DEFAULT_SETTINGS
+
+        self.assertEqual(DEFAULT_SETTINGS["analysis"]["gemini_model"], "gemini-3.5-flash-lite")
+        self.assertIn("gemini-3.5-flash-lite", api_diagnostics.GEMINI_FALLBACK_MODELS)
+        self.assertIn("gemini-3.5-flash-lite", ai_analyzer.GEMINI_FALLBACK_MODELS)
+
+    def test_correlated_scenario_coupling_and_zero_lookahead_backtest(self) -> None:
+        import backtest_engine
+        import forecast_engine
+
+        uniform_axes = [{-1: 1 / 3, 0: 1 / 3, 1: 1 / 3} for _ in range(6)]
+        coherent_stress = forecast_engine._correlated_joint_weight((-1, -1, -1, -1, -1, -1), uniform_axes)
+        contradictory = forecast_engine._correlated_joint_weight((-1, 1, 1, -1, 1, 1), uniform_axes)
+        self.assertGreater(coherent_stress, contradictory * 1.5)
+
+        # Prove strictly zero look-ahead bias in historical walk-forward backtest score
+        sp = [4000.0 + i * 12.0 for i in range(60)]
+        ks = [2500.0 + i * 4.0 for i in range(60)]
+        tnx = [4.1] * 60
+        vix = [17.5] * 60
+        hyg = [77.0] * 60
+        fx = [1360.0] * 60
+        score_before = backtest_engine._point_in_time_score(45, sp, ks, tnx, vix, hyg, fx)
+        # Mutate future weeks [46..59] drastically
+        for future_i in range(46, 60):
+            sp[future_i] = 900.0
+            vix[future_i] = 80.0
+        score_after = backtest_engine._point_in_time_score(45, sp, ks, tnx, vix, hyg, fx)
+        self.assertEqual(score_before, score_after)
+
+    def test_reversal_and_clickbait_context_news_scoring(self) -> None:
+        config = {
+            "keywords": {
+                "risk_on": ["상승", "호조"],
+                "risk_off": ["우려", "하락"],
+                "long_term_positive": ["투자"],
+            }
+        }
+        _, stance_bull_rev, _ = score_text("관세 우려에도 실적 호조로 주가 5.2% 상승", config, 4)
+        _, stance_bear_rev, _ = score_text("실적 호재에도 차익실현 매물에 하락", config, 4)
+        imp_clickbait, _, _ = score_text("충격! 경악! 초비상!", config, 3)
+        imp_quant, _, _ = score_text("영업이익 15.4% 상승 전망", config, 3)
+        self.assertEqual(stance_bull_rev, "우호")
+        self.assertEqual(stance_bear_rev, "주의")
+        self.assertGreater(imp_quant, imp_clickbait)
+
+    def test_kis_supply_integration_and_24_stock_discovery_universe(self) -> None:
+        from investment_engine import deep_metric_score
+        from stock_screener import DISCOVERY_UNIVERSE
+
+        self.assertEqual(len(DISCOVERY_UNIVERSE), 24)
+        kr_cnt = sum(1 for x in DISCOVERY_UNIVERSE if x["market"] == "Korea")
+        us_cnt = sum(1 for x in DISCOVERY_UNIVERSE if x["market"] == "US")
+        self.assertEqual((kr_cnt, us_cnt), (12, 12))
+
+        _, pos, risks, _ = deep_metric_score(
+            {
+                "forward_pe": 14.0,
+                "price_to_book": 1.4,
+                "profit_margin": 18.0,
+                "revenue_growth": 20.0,
+                "kis_supply": {"supply_score": 76.0, "major_20d_eok": 1850.0, "credit_loan_rate_pct": 0.45},
+            }
+        )
+        self.assertTrue(any("외인·기관 20일 순매수" in p for p in pos))
+        self.assertFalse(any("신용융자" in r for r in risks))
+
+    def test_multi_timezone_schedule_and_quick_refresh_ui(self) -> None:
+        from pathlib import Path
+        from app_settings import normalize_schedule_times
+        from daily_collector import _active_tracked_stocks
+        from scheduler_manager import _build_multi_trigger_task_xml
+
+        slots = normalize_schedule_times("07:30, 22:00, 16:10, 12:15, 07:30")
+        self.assertEqual(slots, ["07:30", "12:15", "16:10", "22:00"])
+
+        xml = _build_multi_trigger_task_xml(Path("C:/test/refresh_all_data.bat"), slots)
+        self.assertEqual(xml.count("<CalendarTrigger>"), 4)
+        self.assertIn("<StartWhenAvailable>true</StartWhenAvailable>", xml)
+
+        tracked = _active_tracked_stocks()
+        self.assertGreaterEqual(len(tracked), 3)
+        self.assertTrue(all("ko_name" in row for row in tracked))
+
+        html = app.render_dashboard()
+        self.assertIn("시세·수급 5초 갱신", html)
+        self.assertIn("멀티 자동 수집 등록·저장", html)
+
+    def test_telegram_alert_engine_and_kis_account_parser(self) -> None:
+        import alert_notifier
+        import kis_connector
+        from investment_engine import DirectionResult
+
+        self.assertEqual(kis_connector.parse_kis_account_no("12345678-01"), ("12345678", "01"))
+        self.assertEqual(kis_connector.parse_kis_account_no("8765432101"), ("87654321", "01"))
+        self.assertEqual(kis_connector.parse_kis_account_no("87654321"), ("87654321", "01"))
+
+        masked = alert_notifier._mask_token("Error at 123456789:ABCdefGHIjklMNOpqrSTUvwxYZ123456", "")
+        self.assertNotIn("ABCdefGHI", masked)
+        self.assertIn("[보호됨]", masked)
+
+        sample_analysis = {
+            "market": DirectionResult("방어적 대응", 43.5, "방어", 90, 95, 19, 20),
+            "decision_center": {"status": "의사결정 보조 사용 가능", "quality_score": 91.5},
+            "forecast": {
+                "scenarios": {
+                    "top_scenarios": [{"name": "방어 전환", "probability": 32.0, "cash_guide": "현금 60%"}],
+                    "tail_risk": {"probability": 16.5, "trigger_to_watch": "VIX 28 돌파"},
+                }
+            },
+            "portfolio_analysis": {
+                "total_value": 25000000,
+                "return_pct": -8.2,
+                "holdings": [
+                    {
+                        "ticker": "005930.KS",
+                        "name": "삼성전자",
+                        "current_price": 71000,
+                        "currency": "KRW",
+                        "return_pct": -8.5,
+                        "weight": 22.0,
+                        "invalidation": "손절 72,000원 이탈 시 점검",
+                    }
+                ],
+            },
+            "screener": {"items": [{"name": "기아", "discovery_score": 59.8}]},
+            "news_synthesis": {"overall_title": "금리 경계 속 선별 대응"},
+        }
+        alerts = alert_notifier.evaluate_alerts(sample_analysis, include_briefing=True)
+        keys = [a[0] for a in alerts]
+        self.assertTrue(any(k.startswith("crisis_score_") for k in keys))
+        self.assertTrue(any(k.startswith("tail_risk_") for k in keys))
+        self.assertTrue(any(k.startswith("stop_price_005930.KS_") for k in keys))
+        self.assertTrue(any(k.startswith("briefing_") for k in keys))
+
+
+if __name__ == "__main__":
+    unittest.main()
