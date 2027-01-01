@@ -19,6 +19,10 @@ def k(value: str) -> str:
     return value.encode("ascii").decode("unicode_escape")
 
 
+GOLDEN_TIME_SLOTS = ["00:30", "03:30", "07:30", "09:25", "12:15", "16:10"]
+LEGACY_FOUR_SLOTS = ["07:30", "12:15", "16:10", "22:00"]
+
+
 DEFAULT_SETTINGS: dict[str, Any] = {
     "api_keys": {
         "fred": "",
@@ -51,7 +55,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     },
     "scheduler": {
         "time": "07:30",
-        "times": ["07:30", "12:15", "16:10", "22:00"],
+        "times": list(GOLDEN_TIME_SLOTS),
         "auto_catchup": True,
         "catchup_max_age_hours": 6,
         "quick_quote_interval_minutes": 30,
@@ -144,6 +148,9 @@ def load_settings() -> dict[str, Any]:
     # Auto-upgrade deprecated 2.5 Gemini models to 3.5-flash-lite
     if merged.get("analysis", {}).get("gemini_model") in {"gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro", ""}:
         merged.setdefault("analysis", {})["gemini_model"] = "gemini-3.5-flash-lite"
+    # Auto-upgrade legacy 4-slot default schedule to 6-slot KR/US golden-time schedule
+    if merged.get("scheduler", {}).get("times") == LEGACY_FOUR_SLOTS:
+        merged.setdefault("scheduler", {})["times"] = list(GOLDEN_TIME_SLOTS)
     if any(plain.values()) and os.name == "nt":
         try:
             save_settings(merged)
@@ -242,7 +249,7 @@ def update_api_keys(
 def normalize_schedule_times(raw: str | list[str] | None) -> list[str]:
     import re as _re
 
-    default_slots = ["07:30", "12:15", "16:10", "22:00"]
+    default_slots = list(GOLDEN_TIME_SLOTS)
     if not raw:
         return default_slots
     tokens = raw if isinstance(raw, list) else _re.split(r"[,;\s]+", str(raw).strip())
@@ -256,7 +263,7 @@ def normalize_schedule_times(raw: str | list[str] | None) -> list[str]:
             slot = f"{hh:02d}:{mm:02d}"
             if slot not in valid:
                 valid.append(slot)
-    return sorted(valid)[:6] if valid else default_slots
+    return sorted(valid)[:8] if valid else default_slots
 
 
 def update_schedule_time(

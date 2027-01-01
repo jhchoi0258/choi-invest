@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -16,6 +17,11 @@ from app_settings import get_api_key, load_settings, update_api_keys
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 ALERT_HISTORY_PATH = DATA_DIR / "alert_history.json"
+SHARED_ALERT_DEDUP_PATH = DATA_DIR / "alert_dedup_state.json"
+
+
+def _hash_alert_key(key: str) -> str:
+    return hashlib.sha256(f"inv-dash-alert-v1:{key}".encode("utf-8")).hexdigest()[:20]
 
 
 def _esc(val: Any) -> str:
@@ -30,13 +36,21 @@ def _mask_token(text: str, token: str) -> str:
 
 
 def _load_history() -> dict[str, float]:
-    if not ALERT_HISTORY_PATH.exists():
-        return {}
-    try:
-        raw = json.loads(ALERT_HISTORY_PATH.read_text(encoding="utf-8"))
-        return {str(k): float(v) for k, v in raw.items()} if isinstance(raw, dict) else {}
-    except (OSError, ValueError, json.JSONDecodeError):
-        return {}
+    merged: dict[str, float] = {}
+    for path in (SHARED_ALERT_DEDUP_PATH, ALERT_HISTORY_PATH):
+        if not path.exists():
+            continue
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                for k, v in raw.items():
+                    ts = float(v)
+                    sk = str(k)
+                    if ts > merged.get(sk, 0.0):
+                        merged[sk] = ts
+        except (OSError, ValueError, json.JSONDecodeError):
+            continue
+    return merged
 
 
 def _save_history(history: dict[str, float]) -> None:
@@ -44,6 +58,14 @@ def _save_history(history: dict[str, float]) -> None:
     cutoff = time.time() - 7 * 86400
     pruned = {k: v for k, v in history.items() if v >= cutoff}
     ALERT_HISTORY_PATH.write_text(json.dumps(pruned, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Save privacy-safe hashed dedup state (zero plain tickers/secrets) for Cloud GitHub persistence
+    hashed_state: dict[str, float] = {}
+    for k, v in pruned.items():
+        hk = k if re.fullmatch(r"[0-9a-f]{20}", k) else _hash_alert_key(k)
+        rounded = round(float(v), 1)
+        if rounded > hashed_state.get(hk, 0.0):
+            hashed_state[hk] = rounded
+    SHARED_ALERT_DEDUP_PATH.write_text(json.dumps(hashed_state, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def discover_telegram_chat_id(bot_token: str) -> str:
@@ -235,12 +257,15 @@ def dispatch_alerts(analysis: dict[str, Any], *, include_briefing: bool = False)
     sent = 0
     last_resp: dict[str, Any] = {}
     for key, cooldown, html_msg in candidates:
-        if key in history and (now_ts - history[key]) < cooldown:
+        hkey = _hash_alert_key(key)
+        last_sent = max(history.get(key, 0.0), history.get(hkey, 0.0))
+        if last_sent > 0 and (now_ts - last_sent) < cooldown:
             continue
         resp = send_telegram_message(html_msg)
         last_resp = resp
         if resp.get("ok"):
             history[key] = now_ts
+            history[hkey] = now_ts
             sent += 1
     _save_history(history)
     return {"status": "완료" if sent > 0 else last_resp.get("status", "쿨다운 유지"), "sent": sent, "detail": last_resp.get("message", "")}

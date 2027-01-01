@@ -39,7 +39,8 @@ def _save_status(status: dict[str, Any]) -> None:
 
 def run_quick_quote_sync() -> dict[str, Any]:
     """
-    Fast ~5-second lightweight market, KIS foreign/institution supply, and portfolio quote refresh.
+    Fast ~5-8s lightweight market, KIS foreign/institution supply, portfolio quote,
+    and 24-leader auto-discovery screener parallel refresh.
     Uses ZERO NewsAPI / Alpha Vantage / Gemini quota so it can run every 15-30 minutes safely.
     """
     from concurrent.futures import ThreadPoolExecutor
@@ -47,17 +48,25 @@ def run_quick_quote_sync() -> dict[str, Any]:
     started_ts = time.perf_counter()
     started_at = datetime.now().astimezone().isoformat(timespec="seconds")
     errors: list[str] = []
-    counts: dict[str, int] = {"market": 0, "watchlist": 0, "portfolio": 0}
+    counts: dict[str, int] = {"market": 0, "watchlist": 0, "portfolio": 0, "screener": 0}
 
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    prior_sectors: list[dict[str, Any]] | None = None
+    try:
+        prior_sectors = load_analysis().get("sector_analysis")
+    except Exception:
+        prior_sectors = None
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
         fut_ext = executor.submit(build_external_snapshot)
         fut_port = executor.submit(sync_portfolio_prices)
         fut_deep = executor.submit(collect_deep_research, 20, True)
+        fut_scr = executor.submit(run_stock_screener, prior_sectors)
 
         for key, fut, extractor in (
             ("market", fut_ext, lambda v: int(v.get("live_item_count", len(v.get("items", []))))),
             ("portfolio", fut_port, lambda v: int(v.get("updated", 0))),
             ("watchlist", fut_deep, lambda v: len(v.get("items", []))),
+            ("screener", fut_scr, lambda v: int(v.get("scanned_count", len(v.get("items", []))))),
         ):
             try:
                 res = fut.result()
@@ -199,7 +208,13 @@ def run_refresh_all() -> dict[str, Any]:
 
 
 def main() -> None:
-    print(json.dumps(run_refresh_all(), indent=2, ensure_ascii=False))
+    import argparse
+
+    parser = argparse.ArgumentParser(description="투자 전망판 전체 또는 경량 고속 데이터 동기화")
+    parser.add_argument("--quick", action="store_true", help="시세·수급·24대 주도주 스크리너 경량 고속 동기화만 실행")
+    args = parser.parse_args()
+    result = run_quick_quote_sync() if args.quick else run_refresh_all()
+    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 if __name__ == "__main__":

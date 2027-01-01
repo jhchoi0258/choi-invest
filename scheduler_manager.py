@@ -143,7 +143,7 @@ def _build_multi_trigger_task_xml(bat_path: Path, times: list[str]) -> str:
 </Task>"""
 
 
-def register_daily_task(schedule_time: str | list[str] = "07:30, 12:15, 16:10, 22:00") -> dict:
+def register_daily_task(schedule_time: str | list[str] = "00:30, 03:30, 07:30, 09:25, 12:15, 16:10") -> dict:
     from app_settings import normalize_schedule_times
 
     slots = normalize_schedule_times(schedule_time)

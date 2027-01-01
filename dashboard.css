@@ -275,6 +275,48 @@ input:focus, select:focus {
   transition: width 0.35s ease;
 }
 
+/* Live New-Data Arrival Toast Banner */
+.new-data-banner {
+  background: linear-gradient(90deg, var(--accent-soft) 0%, var(--blue-soft) 100%);
+  border-bottom: 2px solid var(--accent);
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.14);
+}
+.new-data-banner-inner {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0.58rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+.new-data-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.new-data-actions button {
+  padding: 0.36rem 0.78rem;
+  font-size: 0.84rem;
+}
+.auto-reload-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.auto-reload-toggle input {
+  width: auto;
+  margin: 0;
+}
+
 /* 4 Focused Main Tabs */
 .main-tabs-bar {
   position: sticky;

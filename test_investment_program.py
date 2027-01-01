@@ -664,6 +664,55 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertIn('data-temp-overlay="ks"', html)
         self.assertIn("시장 온도 과거 추세", html)
 
+    def test_golden_time_6slots_cloud_dedup_screener_quick_and_freshness_banner(self) -> None:
+        from pathlib import Path
+        from unittest.mock import patch
+        import alert_notifier
+        import refresh_all
+        from app_settings import GOLDEN_TIME_SLOTS, normalize_schedule_times
+        from scheduler_manager import _build_multi_trigger_task_xml
+
+        # 1. 6x KR/US Golden-Time schedule defaults & 6 CalendarTrigger XML
+        self.assertEqual(GOLDEN_TIME_SLOTS, ["00:30", "03:30", "07:30", "09:25", "12:15", "16:10"])
+        self.assertEqual(normalize_schedule_times(None), GOLDEN_TIME_SLOTS)
+        xml = _build_multi_trigger_task_xml(Path("C:/test/refresh_all_data.bat"), GOLDEN_TIME_SLOTS)
+        self.assertEqual(xml.count("<CalendarTrigger>"), 6)
+
+        # 2. Privacy-safe SHA-256 hashed alert dedup key (zero plain ticker exposure)
+        raw_key = "stop_price_005930.KS_2027-01-02"
+        hashed = alert_notifier._hash_alert_key(raw_key)
+        self.assertEqual(len(hashed), 20)
+        self.assertNotIn("005930", hashed)
+
+        # 3. Parallel 24-stock screener inside run_quick_quote_sync
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp_d:
+            with (
+                patch.object(refresh_all, "build_external_snapshot", return_value={"live_item_count": 29}),
+                patch.object(refresh_all, "sync_portfolio_prices", return_value={"updated": 2}),
+                patch.object(refresh_all, "collect_deep_research", return_value={"items": [1, 2, 3, 4]}),
+                patch.object(refresh_all, "run_stock_screener", return_value={"scanned_count": 24}) as mock_scr,
+                patch.object(refresh_all, "save_history_snapshot"),
+                patch.object(refresh_all, "dispatch_alerts"),
+                patch.object(refresh_all, "export_mobile_bundle"),
+                patch.object(refresh_all, "QUICK_STATUS_PATH", Path(tmp_d) / "quick.json"),
+            ):
+                q_res = refresh_all.run_quick_quote_sync()
+                mock_scr.assert_called_once()
+                self.assertEqual(q_res["counts"]["screener"], 24)
+                self.assertEqual(q_res["counts"]["market"], 29)
+
+        # 4. Live elapsed-time badge, version stamp, and new-data one-touch banner
+        stamp_meta = app.latest_data_stamp()
+        self.assertIn("stamp", stamp_meta)
+        self.assertIn("updated_hm", stamp_meta)
+        html = app.render_dashboard()
+        self.assertIn('id="js-elapsed-age"', html)
+        self.assertIn('id="new-data-banner"', html)
+        self.assertIn('id="new-data-reload-btn"', html)
+        self.assertIn("data-stamp=", html)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -16,6 +17,7 @@ BASE_DIR = Path(__file__).resolve().parent
 TOKEN_PATH = BASE_DIR / "data" / "kis_token.json"
 API_BASE = "https://openapi.koreainvestment.com:9443"
 _MEMORY_TOKEN: tuple[str, datetime | None] = ("", None)
+_TOKEN_LOCK = threading.Lock()
 
 
 def _request_json(
@@ -77,28 +79,32 @@ def get_access_token() -> str:
     token, expires_at = _load_token()
     if token and expires_at and datetime.now() < expires_at - timedelta(minutes=10):
         return token
-    app_key = get_api_key("kis_app_key")
-    app_secret = get_api_key("kis_app_secret")
-    if not app_key or not app_secret:
-        raise RuntimeError("한국투자 App Key와 App Secret이 필요합니다.")
-    payload = _request_json(
-        f"{API_BASE}/oauth2/tokenP",
-        body={"grant_type": "client_credentials", "appkey": app_key, "appsecret": app_secret},
-        timeout=20,
-    )
-    token = str(payload.get("access_token") or "")
-    if not token:
-        raise RuntimeError(str(payload.get("error_description") or payload.get("msg1") or "접근 토큰을 받지 못했습니다."))
-    expires_at = datetime.now() + timedelta(hours=23)
-    raw_expiry = str(payload.get("access_token_token_expired") or "")
-    for pattern in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"]:
-        try:
-            expires_at = datetime.strptime(raw_expiry, pattern)
-            break
-        except ValueError:
-            continue
-    _save_token(token, expires_at)
-    return token
+    with _TOKEN_LOCK:
+        token, expires_at = _load_token()
+        if token and expires_at and datetime.now() < expires_at - timedelta(minutes=10):
+            return token
+        app_key = get_api_key("kis_app_key")
+        app_secret = get_api_key("kis_app_secret")
+        if not app_key or not app_secret:
+            raise RuntimeError("한국투자 App Key와 App Secret이 필요합니다.")
+        payload = _request_json(
+            f"{API_BASE}/oauth2/tokenP",
+            body={"grant_type": "client_credentials", "appkey": app_key, "appsecret": app_secret},
+            timeout=20,
+        )
+        token = str(payload.get("access_token") or "")
+        if not token:
+            raise RuntimeError(str(payload.get("error_description") or payload.get("msg1") or "접근 토큰을 받지 못했습니다."))
+        expires_at = datetime.now() + timedelta(hours=23)
+        raw_expiry = str(payload.get("access_token_token_expired") or "")
+        for pattern in ["%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"]:
+            try:
+                expires_at = datetime.strptime(raw_expiry, pattern)
+                break
+            except ValueError:
+                continue
+        _save_token(token, expires_at)
+        return token
 
 
 def _auth_headers(tr_id: str) -> dict[str, str]:

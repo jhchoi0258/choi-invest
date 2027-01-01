@@ -1,12 +1,13 @@
 {
   "status": "고속 동기화 완료",
-  "started_at": "2027-01-01T23:31:47+09:00",
-  "finished_at": "2027-01-01T23:31:55+09:00",
-  "duration_ms": 8004,
+  "started_at": "2027-01-02T01:21:12+09:00",
+  "finished_at": "2027-01-02T01:21:24+09:00",
+  "duration_ms": 11700,
   "counts": {
     "market": 31,
     "watchlist": 5,
-    "portfolio": 0
+    "portfolio": 0,
+    "screener": 24
   },
   "market_score": 49.1,
   "errors": []

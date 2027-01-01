@@ -489,7 +489,7 @@
   document.querySelectorAll("[data-schedule-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const inp = document.getElementById("schedule-times-input");
-      if (inp) inp.value = btn.dataset.schedulePreset || "07:30, 12:15, 16:10, 22:00";
+      if (inp) inp.value = btn.dataset.schedulePreset || "00:30, 03:30, 07:30, 09:25, 12:15, 16:10";
     });
   });
 
@@ -1010,6 +1010,113 @@
   initMarketTempChart();
 
   const isStandalone = document.body.dataset.standalone === "1" || location.protocol === "file:";
+
+  // Live Elapsed-Time Counter & New-Data Arrival Watcher (PC & Cloud Smartphone PWA)
+  function initFreshnessAndAutoUpdate() {
+    const PREF_AUTORELOAD = "inv_dash_autoreload_v1";
+    const initialStamp = document.body.dataset.stamp || "";
+    const initialUpdatedIso = document.body.dataset.updatedAt || "";
+    const ageEl = document.getElementById("js-elapsed-age");
+    const bannerEl = document.getElementById("new-data-banner");
+    const bannerTextEl = document.getElementById("new-data-banner-text");
+    const reloadBtn = document.getElementById("new-data-reload-btn");
+    const dismissBtn = document.getElementById("new-data-dismiss-btn");
+    const autoCheck = document.getElementById("auto-reload-check");
+
+    let latestDetectedStamp = initialStamp;
+    let dismissedStamp = "";
+
+    if (autoCheck) {
+      autoCheck.checked = safeGet(PREF_AUTORELOAD, "0") === "1";
+      autoCheck.addEventListener("change", () => {
+        safeSet(PREF_AUTORELOAD, autoCheck.checked ? "1" : "0");
+      });
+    }
+
+    function formatElapsed(isoStr) {
+      if (!isoStr) return "최신 기준";
+      const ts = Date.parse(isoStr);
+      if (Number.isNaN(ts)) return "최신 기준";
+      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      if (diffSec < 90) return "방금 갱신됨";
+      const mins = Math.floor(diffSec / 60);
+      if (mins < 60) return `${mins}분 전 갱신`;
+      const hrs = Math.floor(mins / 60);
+      const remMins = mins % 60;
+      if (hrs < 24) return remMins > 0 ? `${hrs}시간 ${remMins}분 전 갱신` : `${hrs}시간 전 갱신`;
+      const days = Math.floor(hrs / 24);
+      return `${days}일 전 갱신`;
+    }
+
+    function updateAgeDisplay() {
+      if (ageEl && initialUpdatedIso) {
+        ageEl.textContent = formatElapsed(initialUpdatedIso);
+      }
+    }
+    updateAgeDisplay();
+    setInterval(updateAgeDisplay, 30000);
+
+    function triggerCleanReload(newStamp) {
+      const hash = location.hash || "";
+      if (isStandalone && location.protocol.startsWith("http")) {
+        const verTag = encodeURIComponent(String(newStamp || Date.now()).slice(0, 22));
+        location.replace(`${location.pathname}?v=${verTag}${hash}`);
+      } else {
+        location.reload();
+      }
+    }
+
+    reloadBtn?.addEventListener("click", () => triggerCleanReload(latestDetectedStamp));
+    dismissBtn?.addEventListener("click", () => {
+      dismissedStamp = latestDetectedStamp;
+      if (bannerEl) bannerEl.hidden = true;
+    });
+
+    function isUserTyping() {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = (el.tagName || "").toUpperCase();
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    }
+
+    async function checkRemoteFreshness() {
+      if (location.protocol === "file:") return;
+      const endpoint = isStandalone ? `./version.json?t=${Date.now()}` : `/api/freshness?t=${Date.now()}`;
+      try {
+        const resp = await fetch(endpoint, { cache: "no-store" });
+        if (!resp.ok) return;
+        const info = await resp.json();
+        if (!info || !info.stamp || info.running) return;
+        if (initialStamp && info.stamp !== initialStamp) {
+          latestDetectedStamp = info.stamp;
+          if (autoCheck?.checked && !isUserTyping()) {
+            triggerCleanReload(info.stamp);
+            return;
+          }
+          if (dismissedStamp === info.stamp) return;
+          if (bannerTextEl) {
+            const scorePart =
+              info.market_score !== null && info.market_score !== undefined
+                ? ` · 시장 온도 <strong>${Number(info.market_score).toFixed(1)}점</strong>`
+                : "";
+            const hmPart = info.updated_hm ? ` (${info.updated_hm} 기준)` : "";
+            bannerTextEl.innerHTML = `🔔 <strong>새 시장 데이터가 업데이트되었습니다!</strong>${hmPart}${scorePart} — 원터치로 최신 화면을 반영하세요.`;
+          }
+          if (bannerEl) bannerEl.hidden = false;
+        }
+      } catch {}
+    }
+
+    const pollIntervalMs = isStandalone ? 60000 : 45000;
+    setInterval(checkRemoteFreshness, pollIntervalMs);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        updateAgeDisplay();
+        checkRemoteFreshness();
+      }
+    });
+  }
+  initFreshnessAndAutoUpdate();
   if (isStandalone) {
     document.addEventListener("submit", (e) => {
       const form = e.target.closest("form");

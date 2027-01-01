@@ -2132,10 +2132,14 @@ def load_refresh_status() -> dict[str, Any]:
 
 
 def save_history_snapshot(analysis: dict[str, Any]) -> None:
+    import os as _os
+
     history = load_history()
-    today = datetime.now().strftime("%Y-%m-%d")
+    now_dt = datetime.now().astimezone()
+    today = now_dt.strftime("%Y-%m-%d")
     row = {
         "date": today,
+        "updated_at": now_dt.isoformat(timespec="seconds"),
         "market_score": analysis["market"].score,
         "market_label": analysis["market"].label,
         "top_stock": analysis["stocks"][0]["ticker"] if analysis["stocks"] else "",
@@ -2144,12 +2148,12 @@ def save_history_snapshot(analysis: dict[str, Any]) -> None:
         "data_quality": analysis.get("decision_center", {}).get("quality_score", 0),
         "market_coverage": analysis.get("market", DirectionResult("", 0, "")).coverage,
         "decision_status": analysis.get("decision_center", {}).get("status", "미평가"),
-        "portfolio_value": analysis.get("portfolio_analysis", {}).get("total_value", 0),
+        "portfolio_value": 0.0 if _os.environ.get("GITHUB_ACTIONS") == "true" else analysis.get("portfolio_analysis", {}).get("total_value", 0),
         "portfolio_base_currency": analysis.get("portfolio_analysis", {}).get("base_currency", "KRW"),
     }
     history = [item for item in history if item.get("date") != today]
     history.append(row)
-    save_json(HISTORY_PATH, history[-260:])
+    save_json(HISTORY_PATH, history[-365:])
 
 
 def analyze(data: dict[str, Any], config: dict[str, Any], persist_history: bool = False) -> dict[str, Any]:

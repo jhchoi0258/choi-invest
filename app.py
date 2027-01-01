@@ -31,7 +31,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.5"
+APP_VERSION = "2027.01.02.6"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -835,6 +835,80 @@ def read_refresh_status() -> dict[str, Any]:
         return json.loads(REFRESH_STATUS_PATH.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {"status": "상태 파일 확인 필요", "progress": 0, "steps": [], "errors": []}
+
+
+def latest_data_stamp(result: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Compute lightweight freshness metadata & deterministic version stamp for PC/Cloud live update detection."""
+    data_dir = BASE_DIR / "data"
+    candidates: list[datetime] = []
+
+    def _try_iso(val: Any) -> None:
+        if not val:
+            return
+        try:
+            dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.astimezone()
+            else:
+                dt = dt.astimezone()
+            candidates.append(dt)
+        except ValueError:
+            pass
+
+    for fname, keys in (
+        ("last_refresh.json", ("finished_at", "started_at")),
+        ("last_quick_refresh.json", ("finished_at", "started_at")),
+        ("external_snapshot.json", ("generated_at",)),
+        ("screener_snapshot.json", ("generated_at",)),
+        ("deep_research.json", ("generated_at",)),
+    ):
+        fpath = data_dir / fname
+        if fpath.exists():
+            try:
+                raw = json.loads(fpath.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    for k_name in keys:
+                        _try_iso(raw.get(k_name))
+            except (OSError, json.JSONDecodeError):
+                pass
+
+    digest_p = data_dir / "daily_digest.json"
+    if digest_p.exists():
+        try:
+            dg = json.loads(digest_p.read_text(encoding="utf-8"))
+            _try_iso((dg.get("summary") or {}).get("generated_at"))
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    best_dt = max(candidates) if candidates else datetime.now().astimezone()
+    iso_str = best_dt.isoformat(timespec="seconds")
+
+    m_score: float | None = None
+    m_label = ""
+    if result and result.get("market") is not None:
+        m_score = round(float(result["market"].score or 0.0), 1)
+        m_label = str(result["market"].label or "")
+    else:
+        hist_p = data_dir / "score_history.json"
+        if hist_p.exists():
+            try:
+                hist_rows = json.loads(hist_p.read_text(encoding="utf-8"))
+                if isinstance(hist_rows, list) and hist_rows:
+                    m_score = round(float(hist_rows[-1].get("market_score") or 0.0), 1)
+                    m_label = str(hist_rows[-1].get("market_label") or "")
+            except (OSError, ValueError, json.JSONDecodeError):
+                pass
+
+    score_tok = f"{m_score:.1f}" if m_score is not None else "-"
+    stamp = f"{iso_str}|{score_tok}|{APP_VERSION}"
+    return {
+        "stamp": stamp,
+        "updated_at": iso_str,
+        "updated_hm": best_dt.strftime("%m/%d %H:%M"),
+        "market_score": m_score,
+        "market_label": m_label,
+        "version": APP_VERSION,
+    }
 
 
 def refresh_running() -> bool:
@@ -2288,14 +2362,14 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
               <span class="tag {tone_class(scheduler.get('status', '-'))}">{esc(scheduler.get('status', '-'))}</span>
               <span style="color:var(--muted);margin-left:0.35rem">(다음 Windows 예약: {esc(scheduler.get('next_run', '-'))})</span>
               <p style="font-size:0.81rem;color:var(--muted);margin-top:0.2rem">
-                추천 4회 타임존: <b>07:30</b>(미장 마감·출근 전) · <b>12:15</b>(국장 점심) · <b>16:10</b>(국장 마감·외인/기관 확정수급·공시) · <b>22:00</b>(미장 개장 전·경제지표) — 무료 API 일일 한도의 20% 미만만 사용하여 안전합니다.
+                추천 6회 골든타임: <b>00:30</b>(미 본장 초반) · <b>03:30</b>(미 본장 중반·FOMC) · <b>07:30</b>(미장 마감·출근 전) · <b>09:25</b>(국장 개장 초반 수급) · <b>12:15</b>(국장 점심) · <b>16:10</b>(국장 마감·확정수급·공시) — 무료 API 일일 한도의 25% 미만만 사용하여 안전합니다.
               </p>
             </div>
-            <button type="button" class="chip" data-schedule-preset="07:30, 12:15, 16:10, 22:00">추천 4회 시각 자동채우기</button>
+            <button type="button" class="chip" data-schedule-preset="00:30, 03:30, 07:30, 09:25, 12:15, 16:10">추천 6회 골든타임 자동채우기</button>
           </div>
           <form style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" method="post" action="/scheduler/register">
             <input type="hidden" name="return_tab" value="news">
-            <input id="schedule-times-input" name="time" value="{esc(schedule_time)}" placeholder="예: 07:30, 12:15, 16:10, 22:00" style="width:240px;max-width:100%">
+            <input id="schedule-times-input" name="time" value="{esc(schedule_time)}" placeholder="예: 00:30, 03:30, 07:30, 09:25, 12:15, 16:10" style="width:295px;max-width:100%">
             <label style="font-size:0.83rem;display:flex;align-items:center;gap:0.3rem;cursor:pointer">
               <input type="checkbox" name="auto_catchup" value="1" style="width:auto" {'checked' if auto_catchup_on else ''}>
               PC 늦게 켜도 놓친 수집 자동 보충
@@ -2360,7 +2434,7 @@ def render_mobile_guide_modal() -> str:
           <strong>방법 2. PC가 365일 꺼져 있어도 매일 아침 자동 업데이트 (무료 클라우드 웹앱 · 추천!)</strong>
           <p>이 프로젝트에는 <b>GitHub Actions + GitHub Pages 자동 발행 워크플로</b>(<code>.github/workflows/daily_mobile_publish.yml</code>)와 모바일 웹앱 폴더(<code>docs/</code>)가 내장되어 있습니다.<br>
           1) GitHub 저장소에 프로젝트를 올리고 <code>Settings → Secrets</code>에 API 키를 등록한 뒤 <code>Pages</code>를 켜면,<br>
-          2) <b>집 PC가 꺼져 있어도 하루 4번(07:30 · 12:15 · 16:10 · 22:00) GitHub 무료 클라우드가 대신 한·미 뉴스·시세·수급·공시를 새로 수집</b>하여 내 전용 웹 주소(<code>https://아이디.github.io/저장소/</code>)를 자동 갱신합니다.<br>
+          2) <b>집 PC가 꺼져 있어도 하루 6번 한·미 골든타임(00:30 · 03:30 · 07:30 · 09:25 · 12:15 · 16:10) + 평일 장중 4회 경량 시세·스크리너 동기화로 GitHub 무료 클라우드가 자동 수집</b>하여 내 전용 웹 주소(<code>https://아이디.github.io/저장소/</code>)와 시장 온도 이력까지 끊김 없이 갱신합니다.<br>
           3) 아이폰(Safari)이나 갤럭시(Chrome)에서 해당 주소를 열고 <b>[홈 화면에 추가]</b>를 누르면 토스증권처럼 바탕화면 앱 아이콘과 하단 탭 바로 실행됩니다! (자세한 순서는 폴더 내 <code>MOBILE_CLOUD_GUIDE.md</code> 참고)</p>
         </div>
       </div>
@@ -2486,7 +2560,7 @@ def render_dashboard(
     quick_right = (
         '<span class="status-pill">📱 스마트폰 독립 열람판 (API 키 미포함 · 오프라인 안전)</span>'
         if mobile_standalone
-        else '<div style="display:flex;gap:0.45rem;flex-wrap:wrap"><button type="button" class="ghost trigger-quick-refresh-btn" id="quick-refresh-button" title="무료 API 한도 소모 없이 현재가·한투 외인/기관 수급·포트폴리오만 약 5초 만에 최신화합니다">⚡ 시세·수급 5초 갱신</button><button type="button" class="primary trigger-refresh-btn" id="refresh-button">🔄 전체 정보 새로고침</button><a class="button" href="/download/excel">📥 한글 엑셀</a><button type="button" class="open-mobile-guide">📱 핸드폰으로 보기</button></div>'
+        else '<div style="display:flex;gap:0.45rem;flex-wrap:wrap"><button type="button" class="ghost trigger-quick-refresh-btn" id="quick-refresh-button" title="무료 API 한도 소모 없이 현재가·외인/기관 수급·24대 주도주 발굴·포트폴리오를 약 5초 만에 동시 최신화합니다">⚡ 시세·수급 5초 갱신</button><button type="button" class="primary trigger-refresh-btn" id="refresh-button">🔄 전체 정보 새로고침</button><a class="button" href="/download/excel">📥 한글 엑셀</a><button type="button" class="open-mobile-guide">📱 핸드폰으로 보기</button></div>'
     )
 
     news_tab_html = render_news_and_settings_tab(result)
@@ -2499,6 +2573,7 @@ def render_dashboard(
         )
 
     standalone_attr = ' data-standalone="1"' if mobile_standalone else ""
+    fresh = latest_data_stamp(result)
 
     return f"""<!doctype html>
 <html lang="ko">
@@ -2513,7 +2588,7 @@ def render_dashboard(
   <title>장기 투자 방향 점검판 · 핵심 전망과 시나리오</title>
   <style>{css_text}</style>
 </head>
-<body data-font="md"{standalone_attr}>
+<body data-font="md" data-stamp="{esc(fresh['stamp'])}" data-updated-at="{esc(fresh['updated_at'])}"{standalone_attr}>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-box">
@@ -2543,11 +2618,23 @@ def render_dashboard(
         <span class="status-pill"><i class="dot {tone_class(decision_status)}"></i> 현재 운용 판단: <strong>{esc(decision_status)}</strong></span>
         <span class="status-pill">🌡️ 시장 온도 <strong>{fmt(market.score, 1)}점</strong> ({esc(market.label)})</span>
         <span class="status-pill">🛡️ 데이터 신뢰도 <strong>{fmt(center.get('quality_score'), 1)}점</strong></span>
+        <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">방금 갱신</strong> <small id="js-updated-hm" style="color:var(--muted)">({esc(fresh['updated_hm'])})</small></span>
         <span class="status-pill">🕒 <strong class="js-refresh-status">{esc(refresh.get('status', '-'))}</strong></span>
       </div>
       {quick_right}
     </div>
     <div class="progress"><i class="js-refresh-bar" id="refresh-progress" style="width:{progress}%"></i></div>
+  </div>
+
+  <div id="new-data-banner" class="new-data-banner" hidden role="status" aria-live="polite">
+    <div class="new-data-banner-inner">
+      <span id="new-data-banner-text">🔔 <strong>새 시장 데이터가 도착했습니다!</strong> 최신 시세·수급·온도를 바로 화면에 반영해 보세요.</span>
+      <div class="new-data-actions">
+        <label class="auto-reload-toggle"><input type="checkbox" id="auto-reload-check"> 자동 새로고침</label>
+        <button type="button" class="primary" id="new-data-reload-btn">🔄 원터치 새로고침</button>
+        <button type="button" class="ghost" id="new-data-dismiss-btn" aria-label="알림 닫기">✕</button>
+      </div>
+    </div>
   </div>
 
   <nav class="main-tabs-bar" aria-label="핵심 메뉴 탭">
@@ -2695,6 +2782,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/health":
             self.send_json({"status": "ok", "version": APP_VERSION, "port": PORT})
+            return
+        if path == "/api/freshness":
+            fresh_info = latest_data_stamp()
+            fresh_info["running"] = refresh_running() or quick_refresh_running()
+            self.send_json(fresh_info)
             return
         if path == "/api/analysis":
             self.send_json(load_analysis())
@@ -2995,7 +3087,7 @@ class Handler(BaseHTTPRequestHandler):
             self.redirect_home(return_tab or "news", query="saved=api")
             return
         elif path == "/scheduler/register":
-            schedule_time = values.get("time", "07:30, 12:15, 16:10, 22:00")
+            schedule_time = values.get("time", "00:30, 03:30, 07:30, 09:25, 12:15, 16:10")
             auto_catchup = values.get("auto_catchup") == "1"
             try:
                 quick_int = int(values.get("quick_interval", "30"))

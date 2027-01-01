@@ -71,6 +71,10 @@ def export_mobile_bundle() -> dict[str, Any]:
         json.dumps(build_pwa_manifest("./index.html"), indent=2, ensure_ascii=False),
         encoding="utf-8",
     )
+    (DOCS_DIR / "version.json").write_text(
+        json.dumps(app.latest_data_stamp(), indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
     # Build standalone industry.html with embedded snapshot JSON so /industry also works when PC is off!
