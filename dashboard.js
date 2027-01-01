@@ -9,6 +9,7 @@
   const SECTION_TO_TAB = {
     decision: "outlook",
     outlook: "outlook",
+    "temp-trend": "outlook",
     scenarios: "outlook",
     drivers: "outlook",
     market: "outlook",
@@ -677,6 +678,336 @@
       btn.disabled = false;
     }
   });
+
+  // Interactive Historical Market Temperature Trend Chart (1M / 3M / 6M / 1Y / 3Y / 10Y)
+  function initMarketTempChart() {
+    const jsonEl = document.getElementById("market-temp-json");
+    const stageEl = document.getElementById("temp-chart-stage");
+    const inspectorEl = document.getElementById("temp-chart-inspector");
+    if (!jsonEl || !stageEl) return;
+
+    let payload = null;
+    try {
+      payload = JSON.parse(jsonEl.textContent || "{}");
+    } catch {
+      return;
+    }
+    const daily = Array.isArray(payload.daily) ? payload.daily : [];
+    const weekly = Array.isArray(payload.weekly) ? payload.weekly : [];
+    const milestones = Array.isArray(payload.milestones) ? payload.milestones : [];
+    if (daily.length < 2 && weekly.length < 2) return;
+
+    let currentPeriod = "1Y";
+    let currentOverlay = "sp";
+
+    const PERIOD_META = {
+      "1M": { src: "daily", count: 22, label: "최근 1개월" },
+      "3M": { src: "daily", count: 65, label: "최근 3개월" },
+      "6M": { src: "daily", count: 130, label: "최근 6개월" },
+      "1Y": { src: "daily", count: 252, label: "최근 1년" },
+      "3Y": { src: "weekly", count: 156, label: "최근 3년" },
+      "10Y": { src: "weekly", count: 9999, label: "과거 10년 전체" },
+    };
+
+    const nf1 = new Intl.NumberFormat("ko-KR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const nf0 = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
+
+    function regimeInfo(sc) {
+      if (sc >= 60) return { name: "우호 구간", color: "#047857", dot: "#10b981", emoji: "🟢" };
+      if (sc >= 48) return { name: "중립·선별 구간", color: "#b45309", dot: "#f59e0b", emoji: "🟡" };
+      return { name: "방어·경계 구간", color: "#be123c", dot: "#f43f5e", emoji: "🔴" };
+    }
+
+    function escHtml(s) {
+      return String(s || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function updateInspector(pt, isLatest) {
+      if (!inspectorEl || !pt) return;
+      const sc = Number(pt.s || 50);
+      const rg = regimeInfo(sc);
+      const tagText = isLatest ? `현재 (${escHtml(pt.d)})` : `과거 시점 (${escHtml(pt.d)})`;
+      const spTxt = pt.sp ? nf1.format(pt.sp) : "-";
+      const ksTxt = pt.ks ? nf1.format(pt.ks) : "-";
+      const y10Txt = pt.y10 ? Number(pt.y10).toFixed(2) + "%" : "-";
+      const vixTxt = pt.vix ? nf1.format(pt.vix) : "-";
+      const fxTxt = pt.fx ? nf0.format(pt.fx) + "원" : "-";
+      inspectorEl.innerHTML =
+        `<span>📍 <strong>${tagText}</strong> · 시장 온도 <strong style="color:${rg.color}">${rg.emoji} ${sc.toFixed(1)}점 (${rg.name})</strong></span>` +
+        `<span>🇺🇸 S&amp;P500 <b>${spTxt}</b> · 🇰🇷 코스피 <b>${ksTxt}</b> · 미10년금리 <b>${y10Txt}</b> · VIX <b>${vixTxt}</b> · 환율 <b>${fxTxt}</b></span>`;
+    }
+
+    function renderChart() {
+      const meta = PERIOD_META[currentPeriod] || PERIOD_META["1Y"];
+      const base = meta.src === "weekly" && weekly.length >= 2 ? weekly : daily;
+      const rows = base.slice(-meta.count);
+      if (rows.length < 2) return;
+
+      const scores = rows.map((r) => Number(r.s || 50));
+      const curVal = scores[scores.length - 1];
+      const minVal = Math.min(...scores);
+      const maxVal = Math.max(...scores);
+      const avgVal = scores.reduce((a, b) => a + b, 0) / scores.length;
+      const diffAvg = curVal - avgVal;
+
+      const bullCnt = scores.filter((v) => v >= 60).length;
+      const defCnt = scores.filter((v) => v < 48).length;
+      const bullPct = Math.round((bullCnt / scores.length) * 100);
+      const defPct = Math.round((defCnt / scores.length) * 100);
+      const neuPct = Math.max(0, 100 - bullPct - defPct);
+
+      const titleRange = document.getElementById("temp-range-kpi-title");
+      const valRange = document.getElementById("temp-range-kpi-val");
+      const subRange = document.getElementById("temp-range-kpi-sub");
+      if (titleRange) titleRange.textContent = `${meta.label} 온도 범위`;
+      if (valRange) valRange.textContent = `${minVal.toFixed(1)}점 ~ ${maxVal.toFixed(1)}점`;
+      if (subRange) {
+        const signStr = diffAvg > 0 ? `+${diffAvg.toFixed(1)}점` : `${diffAvg.toFixed(1)}점`;
+        subRange.innerHTML = `기간 평균 <b>${avgVal.toFixed(1)}점</b> · 현재 평균 대비 ${signStr}`;
+      }
+
+      const titleZone = document.getElementById("temp-zone-kpi-title");
+      const barZone = document.getElementById("temp-zone-mini-bar");
+      const subZone = document.getElementById("temp-zone-kpi-sub");
+      if (titleZone) titleZone.textContent = `${meta.label} 구간별 체류 비중`;
+      if (barZone) {
+        barZone.innerHTML =
+          `<i style="width:${bullPct}%;background:#10b981"></i>` +
+          `<i style="width:${neuPct}%;background:#f59e0b"></i>` +
+          `<i style="width:${defPct}%;background:#f43f5e"></i>`;
+      }
+      if (subZone) {
+        subZone.textContent = `🟢 우호 ${bullPct}% · 🟡 중립 ${neuPct}% · 🔴 방어 ${defPct}%`;
+      }
+
+      const legOverlay = document.getElementById("temp-overlay-legend");
+      if (legOverlay) {
+        if (currentOverlay === "none") {
+          legOverlay.hidden = true;
+        } else {
+          legOverlay.hidden = false;
+          const firstIdxVal = Number(rows[0][currentOverlay] || 0);
+          const lastIdxVal = Number(rows[rows.length - 1][currentOverlay] || 0);
+          const chgPct = firstIdxVal > 0 ? (((lastIdxVal / firstIdxVal) - 1) * 100).toFixed(1) : "0.0";
+          const chgStr = Number(chgPct) >= 0 ? `+${chgPct}%` : `${chgPct}%`;
+          const idxName = currentOverlay === "ks" ? "코스피 지수" : "S&P 500 지수";
+          legOverlay.innerHTML = `<i class="leg-line idx"></i> ${idxName} 비교선 (${meta.label} ${chgStr})`;
+        }
+      }
+
+      const W = 860, H = 276, padL = 42, padR = 58, padT = 20, padB = 32;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const yMin = 15, yMax = 90;
+      const xOf = (i) => +(padL + (plotW * i) / Math.max(1, rows.length - 1)).toFixed(1);
+      const yOf = (sc) => {
+        const c = Math.max(yMin, Math.min(yMax, sc));
+        return +(padT + plotH * (1 - (c - yMin) / (yMax - yMin))).toFixed(1);
+      };
+
+      const y60 = yOf(60), y50 = yOf(50), y48 = yOf(48), yBot = +(padT + plotH).toFixed(1);
+      const pts = rows.map((r, i) => ({ x: xOf(i), y: yOf(Number(r.s || 50)), r, i }));
+      const poly = pts.map((p) => `${p.x},${p.y}`).join(" ");
+      const area = `${pts[0].x},${yBot} ${poly} ${pts[pts.length - 1].x},${yBot}`;
+
+      const maWin = Math.min(12, Math.max(3, Math.floor(rows.length / 12)));
+      const maPoly = pts
+        .map((p, i) => {
+          const sIdx = Math.max(0, i - maWin + 1);
+          let sum = 0;
+          for (let k = sIdx; k <= i; k++) sum += scores[k];
+          return `${p.x},${yOf(sum / (i - sIdx + 1))}`;
+        })
+        .join(" ");
+
+      let overlayLine = "";
+      if (currentOverlay === "sp" || currentOverlay === "ks") {
+        const vals = rows.map((r) => Number(r[currentOverlay] || 0));
+        if (vals.every((v) => v > 0)) {
+          const lo = Math.min(...vals), hi = Math.max(...vals);
+          const span = hi - lo || 1;
+          const oPts = vals
+            .map((v, i) => {
+              const oy = +(padT + 16 + (plotH - 32) * (1 - (v - lo) / span)).toFixed(1);
+              return `${xOf(i)},${oy}`;
+            })
+            .join(" ");
+          overlayLine = `<polyline points="${oPts}" fill="none" stroke="#64748b" stroke-opacity="0.58" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+        }
+      }
+
+      // Peak & Trough markers + Historical Milestones on 3Y / 10Y
+      let minIdx = 0, maxIdx = 0;
+      scores.forEach((v, i) => {
+        if (v < scores[minIdx]) minIdx = i;
+        if (v > scores[maxIdx]) maxIdx = i;
+      });
+      let annotations = "";
+      if (rows.length >= 15) {
+        const pMin = pts[minIdx], pMax = pts[maxIdx];
+        const minAnchor = pMin.x < 120 ? "start" : pMin.x > W - 130 ? "end" : "middle";
+        const maxAnchor = pMax.x < 120 ? "start" : pMax.x > W - 130 ? "end" : "middle";
+        annotations +=
+          `<circle cx="${pMin.x}" cy="${pMin.y}" r="3.4" fill="#e11d48"/>` +
+          `<text x="${pMin.x}" y="${Math.min(yBot - 3, pMin.y + 13)}" font-size="10" font-weight="700" fill="#be123c" text-anchor="${minAnchor}">최저 ${scores[minIdx].toFixed(1)}점</text>` +
+          `<circle cx="${pMax.x}" cy="${pMax.y}" r="3.4" fill="#047857"/>` +
+          `<text x="${pMax.x}" y="${Math.max(padT + 11, pMax.y - 7)}" font-size="10" font-weight="700" fill="#047857" text-anchor="${maxAnchor}">최고 ${scores[maxIdx].toFixed(1)}점</text>`;
+      }
+
+      if (meta.src === "weekly") {
+        const startD = String(rows[0].d || "");
+        const endD = String(rows[rows.length - 1].d || "");
+        milestones.forEach((ms) => {
+          if (ms.d >= startD && ms.d <= endD) {
+            let bestI = 0, bestDiff = 999999999;
+            const targetTs = Date.parse(ms.d);
+            rows.forEach((rw, idx) => {
+              const df = Math.abs(Date.parse(rw.d) - targetTs);
+              if (df < bestDiff) {
+                bestDiff = df;
+                bestI = idx;
+              }
+            });
+            if (Math.abs(bestI - minIdx) > 6 && Math.abs(bestI - maxIdx) > 6) {
+              const mp = pts[bestI];
+              const anc = mp.x < 130 ? "start" : mp.x > W - 140 ? "end" : "middle";
+              annotations +=
+                `<line x1="${mp.x}" y1="${padT}" x2="${mp.x}" y2="${yBot}" stroke="#94a3b8" stroke-opacity="0.32" stroke-dasharray="2 3"/>` +
+                `<circle cx="${mp.x}" cy="${mp.y}" r="3" fill="#6366f1"/>` +
+                `<text x="${mp.x}" y="${padT + 11}" font-size="9.5" fill="#64748b" text-anchor="${anc}">${escHtml(ms.label)}</text>`;
+            }
+          }
+        });
+      }
+
+      const tickSet = Array.from(
+        new Set([0, Math.floor(rows.length / 4), Math.floor(rows.length / 2), Math.floor((rows.length * 3) / 4), rows.length - 1])
+      ).sort((a, b) => a - b);
+      const xTicks = tickSet
+        .map((ti, idx) => {
+          const rawD = String(rows[ti].d || "");
+          const label = meta.src === "weekly" ? rawD.slice(0, 7).replace("-", ".") : rawD.slice(2).replace(/-/g, ".");
+          const anchor = idx === 0 ? "start" : idx === tickSet.length - 1 ? "end" : "middle";
+          return `<text x="${pts[ti].x}" y="${H - 8}" font-size="11" fill="#64748b" text-anchor="${anchor}">${escHtml(label)}</text>`;
+        })
+        .join("");
+
+      const lastPt = pts[pts.length - 1];
+      const endInfo = regimeInfo(curVal);
+
+      stageEl.innerHTML = `
+      <svg id="temp-trend-svg" viewBox="0 0 ${W} ${H}" class="temp-trend-svg" aria-label="시장 온도 과거 추세 차트">
+        <defs>
+          <linearGradient id="tempAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0f766e" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#0f766e" stop-opacity="0.02"/>
+          </linearGradient>
+        </defs>
+        <rect x="${padL}" y="${padT}" width="${plotW}" height="${+(y60 - padT).toFixed(1)}" fill="#10b981" fill-opacity="0.10"/>
+        <rect x="${padL}" y="${y60}" width="${plotW}" height="${+(y48 - y60).toFixed(1)}" fill="#f59e0b" fill-opacity="0.10"/>
+        <rect x="${padL}" y="${y48}" width="${plotW}" height="${+(yBot - y48).toFixed(1)}" fill="#f43f5e" fill-opacity="0.09"/>
+        <line x1="${padL}" y1="${y60}" x2="${W - padR}" y2="${y60}" stroke="#10b981" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
+        <line x1="${padL}" y1="${y50}" x2="${W - padR}" y2="${y50}" stroke="#94a3b8" stroke-opacity="0.45" stroke-dasharray="2 3" stroke-width="1"/>
+        <line x1="${padL}" y1="${y48}" x2="${W - padR}" y2="${y48}" stroke="#f43f5e" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
+        <text x="${padL - 6}" y="${padT + 9}" font-size="10.5" fill="#64748b" text-anchor="end">90</text>
+        <text x="${padL - 6}" y="${y60 + 4}" font-size="10.5" fill="#047857" font-weight="700" text-anchor="end">60</text>
+        <text x="${padL - 6}" y="${y48 + 4}" font-size="10.5" fill="#be123c" font-weight="700" text-anchor="end">48</text>
+        <text x="${padL - 6}" y="${yBot}" font-size="10.5" fill="#64748b" text-anchor="end">15</text>
+        <text x="${W - padR + 5}" y="${+((padT + y60) / 2 + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="#047857">우호</text>
+        <text x="${W - padR + 5}" y="${+((y60 + y48) / 2 + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="#b45309">중립</text>
+        <text x="${W - padR + 5}" y="${+((y48 + yBot) / 2 + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="#be123c">방어</text>
+        ${overlayLine}
+        <polygon points="${area}" fill="url(#tempAreaGrad)"/>
+        <polyline points="${maPoly}" fill="none" stroke="#d97706" stroke-opacity="0.75" stroke-width="1.5"/>
+        <polyline points="${poly}" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        ${annotations}
+        <circle cx="${lastPt.x}" cy="${lastPt.y}" r="7.5" fill="${endInfo.dot}" fill-opacity="0.24"/>
+        <circle cx="${lastPt.x}" cy="${lastPt.y}" r="4.3" fill="${endInfo.dot}" stroke="#ffffff" stroke-width="1.5"/>
+        <line id="temp-crosshair-line" x1="${lastPt.x}" y1="${padT}" x2="${lastPt.x}" y2="${yBot}" stroke="#0f172a" stroke-opacity="0.4" stroke-dasharray="3 3" stroke-width="1.2" visibility="hidden"/>
+        <circle id="temp-crosshair-dot" cx="${lastPt.x}" cy="${lastPt.y}" r="5.2" fill="#0f766e" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
+        ${xTicks}
+        <rect id="temp-hit-area" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair"/>
+      </svg>`;
+
+      updateInspector(rows[rows.length - 1], true);
+
+      const svgEl = document.getElementById("temp-trend-svg");
+      const hitEl = document.getElementById("temp-hit-area");
+      const chLine = document.getElementById("temp-crosshair-line");
+      const chDot = document.getElementById("temp-crosshair-dot");
+
+      function inspectClientX(clientX) {
+        if (!svgEl) return;
+        const rect = svgEl.getBoundingClientRect();
+        if (!rect.width) return;
+        const svgX = ((clientX - rect.left) / rect.width) * W;
+        const ratio = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+        const idx = Math.round(ratio * (rows.length - 1));
+        const p = pts[idx];
+        if (!p) return;
+        const rg = regimeInfo(Number(p.r.s || 50));
+        if (chLine && chDot) {
+          chLine.setAttribute("x1", p.x);
+          chLine.setAttribute("x2", p.x);
+          chLine.setAttribute("visibility", "visible");
+          chDot.setAttribute("cx", p.x);
+          chDot.setAttribute("cy", p.y);
+          chDot.setAttribute("fill", rg.dot);
+          chDot.setAttribute("visibility", "visible");
+        }
+        updateInspector(p.r, idx === rows.length - 1);
+      }
+
+      hitEl?.addEventListener("mousemove", (ev) => inspectClientX(ev.clientX));
+      hitEl?.addEventListener("click", (ev) => inspectClientX(ev.clientX));
+      hitEl?.addEventListener(
+        "touchstart",
+        (ev) => {
+          if (ev.touches && ev.touches[0]) inspectClientX(ev.touches[0].clientX);
+        },
+        { passive: true }
+      );
+      hitEl?.addEventListener(
+        "touchmove",
+        (ev) => {
+          if (ev.touches && ev.touches[0]) inspectClientX(ev.touches[0].clientX);
+        },
+        { passive: true }
+      );
+      hitEl?.addEventListener("mouseleave", () => {
+        chLine?.setAttribute("visibility", "hidden");
+        chDot?.setAttribute("visibility", "hidden");
+        updateInspector(rows[rows.length - 1], true);
+      });
+    }
+
+    document.querySelectorAll("[data-temp-period]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentPeriod = btn.dataset.tempPeriod || "1Y";
+        document.querySelectorAll("[data-temp-period]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.tempPeriod === currentPeriod)
+        );
+        renderChart();
+      });
+    });
+
+    document.querySelectorAll("[data-temp-overlay]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        currentOverlay = btn.dataset.tempOverlay || "sp";
+        document.querySelectorAll("[data-temp-overlay]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.tempOverlay === currentOverlay)
+        );
+        renderChart();
+      });
+    });
+
+    renderChart();
+  }
+  initMarketTempChart();
 
   const isStandalone = document.body.dataset.standalone === "1" || location.protocol === "file:";
   if (isStandalone) {

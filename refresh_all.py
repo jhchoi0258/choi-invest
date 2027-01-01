@@ -67,6 +67,10 @@ def run_quick_quote_sync() -> dict[str, Any]:
 
     analysis = load_analysis()
     try:
+        save_history_snapshot(analysis)
+    except Exception:
+        pass
+    try:
         dispatch_alerts(analysis, include_briefing=False)
     except Exception:
         pass
@@ -103,7 +107,12 @@ def _ensure_fresh_backtest() -> dict[str, Any]:
     existing = load_backtest_report()
     gen = str(existing.get("generated_at") or "")
     today_prefix = datetime.now().strftime("%Y-%m-%d")
-    if existing.get("status") == "검증 완료" and gen.startswith(today_prefix):
+    if (
+        existing.get("status") == "검증 완료"
+        and gen.startswith(today_prefix)
+        and existing.get("weekly_series")
+        and existing.get("daily_series")
+    ):
         return existing
     return run_historical_backtest()
 

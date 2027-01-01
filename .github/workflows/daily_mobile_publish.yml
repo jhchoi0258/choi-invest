@@ -61,6 +61,7 @@ jobs:
           python stock_screener.py
           python backtest_engine.py
           python ai_analyzer.py
+          python -c "from investment_engine import load_analysis, save_history_snapshot; save_history_snapshot(load_analysis())"
           python mobile_exporter.py
           python -c "from investment_engine import load_analysis; from alert_notifier import dispatch_alerts; print(dispatch_alerts(load_analysis(), include_briefing=True))"
 

@@ -31,7 +31,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.4"
+APP_VERSION = "2027.01.02.5"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -534,6 +534,300 @@ def svg_history_chart(history: list[dict[str, Any]]) -> str:
     """
 
 
+def _build_initial_temp_svg(series: list[dict[str, Any]]) -> str:
+    """Server-side initial 1Y Market Temperature SVG with 3-zone regime bands (hydrated interactively by JS)."""
+    rows = series[-252:] if len(series) > 252 else series
+    if len(rows) < 2:
+        return '<p style="color:var(--muted);padding:1.2rem 0">시장 온도 시계열 데이터를 준비 중입니다.</p>'
+    w, h = 860.0, 276.0
+    pad_l, pad_r, pad_t, pad_b = 42.0, 58.0, 20.0, 32.0
+    plot_w = w - pad_l - pad_r
+    plot_h = h - pad_t - pad_b
+    y_min, y_max = 15.0, 90.0
+
+    def x_of(idx: int) -> float:
+        return round(pad_l + plot_w * idx / max(1, len(rows) - 1), 1)
+
+    def y_of(sc: float) -> float:
+        clamped = max(y_min, min(y_max, float(sc)))
+        return round(pad_t + plot_h * (1.0 - (clamped - y_min) / (y_max - y_min)), 1)
+
+    y60 = y_of(60.0)
+    y50 = y_of(50.0)
+    y48 = y_of(48.0)
+    y_bot = round(pad_t + plot_h, 1)
+
+    pts = [(x_of(i), y_of(float(r.get("s") or 50.0)), float(r.get("s") or 50.0), str(r.get("d") or "")) for i, r in enumerate(rows)]
+    poly = " ".join(f"{px},{py}" for px, py, _, _ in pts)
+    area = f"{pts[0][0]},{y_bot} {poly} {pts[-1][0]},{y_bot}"
+
+    # 10-point moving average line
+    ma_pts = []
+    scores_only = [p[2] for p in pts]
+    win = min(10, max(3, len(scores_only) // 12))
+    for i in range(len(pts)):
+        s_idx = max(0, i - win + 1)
+        ma_val = sum(scores_only[s_idx : i + 1]) / (i - s_idx + 1)
+        ma_pts.append(f"{pts[i][0]},{y_of(ma_val)}")
+    ma_poly = " ".join(ma_pts)
+
+    # Optional S&P 500 normalized dashed line
+    sp_vals = [float(r.get("sp") or 0) for r in rows]
+    sp_line = ""
+    if all(v > 0 for v in sp_vals):
+        sp_lo, sp_hi = min(sp_vals), max(sp_vals)
+        sp_span = (sp_hi - sp_lo) or 1.0
+        sp_coords = []
+        for i, v in enumerate(sp_vals):
+            sy = round(pad_t + 16 + (plot_h - 32) * (1.0 - (v - sp_lo) / sp_span), 1)
+            sp_coords.append(f"{x_of(i)},{sy}")
+        sp_line = f'<polyline points="{" ".join(sp_coords)}" fill="none" stroke="#64748b" stroke-opacity="0.55" stroke-width="1.6" stroke-dasharray="4 3"/>'
+
+    # X-axis ticks (5 evenly spaced dates)
+    tick_indices = sorted({0, len(rows) // 4, len(rows) // 2, (len(rows) * 3) // 4, len(rows) - 1})
+    x_ticks = "".join(
+        f'<text x="{pts[ti][0]}" y="{h - 8}" font-size="11" fill="#64748b" text-anchor="{"start" if ti == 0 else ("end" if ti == len(rows) - 1 else "middle")}">{esc(pts[ti][3][2:].replace("-", "."))}</text>'
+        for ti in tick_indices
+    )
+    lx, ly, lv, _ = pts[-1]
+    end_col = "#047857" if lv >= 60 else ("#d97706" if lv >= 48 else "#e11d48")
+
+    return f"""
+    <svg id="temp-trend-svg" viewBox="0 0 {int(w)} {int(h)}" class="temp-trend-svg" aria-label="시장 온도 과거 추세 차트">
+      <defs>
+        <linearGradient id="tempAreaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0f766e" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#0f766e" stop-opacity="0.02"/>
+        </linearGradient>
+      </defs>
+      <rect x="{pad_l}" y="{pad_t}" width="{plot_w}" height="{round(y60 - pad_t, 1)}" fill="#10b981" fill-opacity="0.10"/>
+      <rect x="{pad_l}" y="{y60}" width="{plot_w}" height="{round(y48 - y60, 1)}" fill="#f59e0b" fill-opacity="0.10"/>
+      <rect x="{pad_l}" y="{y48}" width="{plot_w}" height="{round(y_bot - y48, 1)}" fill="#f43f5e" fill-opacity="0.09"/>
+      <line x1="{pad_l}" y1="{y60}" x2="{w - pad_r}" y2="{y60}" stroke="#10b981" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
+      <line x1="{pad_l}" y1="{y50}" x2="{w - pad_r}" y2="{y50}" stroke="#94a3b8" stroke-opacity="0.45" stroke-dasharray="2 3" stroke-width="1"/>
+      <line x1="{pad_l}" y1="{y48}" x2="{w - pad_r}" y2="{y48}" stroke="#f43f5e" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
+      <text x="{pad_l - 6}" y="{pad_t + 9}" font-size="10.5" fill="#64748b" text-anchor="end">90</text>
+      <text x="{pad_l - 6}" y="{y60 + 4}" font-size="10.5" fill="#047857" font-weight="700" text-anchor="end">60</text>
+      <text x="{pad_l - 6}" y="{y48 + 4}" font-size="10.5" fill="#be123c" font-weight="700" text-anchor="end">48</text>
+      <text x="{pad_l - 6}" y="{y_bot}" font-size="10.5" fill="#64748b" text-anchor="end">15</text>
+      <text x="{w - pad_r + 5}" y="{round((pad_t + y60) / 2 + 4, 1)}" font-size="10.5" font-weight="700" fill="#047857">우호</text>
+      <text x="{w - pad_r + 5}" y="{round((y60 + y48) / 2 + 4, 1)}" font-size="10.5" font-weight="700" fill="#b45309">중립</text>
+      <text x="{w - pad_r + 5}" y="{round((y48 + y_bot) / 2 + 4, 1)}" font-size="10.5" font-weight="700" fill="#be123c">방어</text>
+      {sp_line}
+      <polygon points="{area}" fill="url(#tempAreaGrad)"/>
+      <polyline points="{ma_poly}" fill="none" stroke="#d97706" stroke-opacity="0.72" stroke-width="1.5"/>
+      <polyline points="{poly}" fill="none" stroke="#0f766e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="{lx}" cy="{ly}" r="7" fill="{end_col}" fill-opacity="0.22"/>
+      <circle cx="{lx}" cy="{ly}" r="4.2" fill="{end_col}" stroke="#ffffff" stroke-width="1.5"/>
+      {x_ticks}
+    </svg>
+    """
+
+
+def render_temp_trend_section(result: dict[str, Any]) -> str:
+    """Interactive Historical Market Temperature Trend Chart (1M / 3M / 6M / 1Y Daily + 3Y / 10Y Weekly)."""
+    market = result["market"]
+    bt = result.get("backtest") or {}
+    history_rows = [r for r in (result.get("history") or []) if r.get("market_score") is not None]
+
+    cur_score = round(float(market.score or 50.0), 1)
+    cur_label = str(market.label or "중립")
+    cur_sp = round(float(find_regime_row(result, "S&P 500 Index").get("value") or 0), 1)
+    cur_ks = round(float(find_regime_row(result, "KOSPI Index").get("value") or 0), 1)
+    cur_fx = round(float(find_regime_row(result, "USD/KRW").get("value") or 0), 1)
+    cur_vix = round(float(find_regime_row(result, "VIX").get("value") or 0), 1)
+    cur_y10 = round(float(find_regime_row(result, "US 10Y Yield").get("value") or 0), 2)
+    today_str = datetime.now().strftime("%Y-%m-%d")
+
+    live_map = {str(r.get("date")): round(float(r.get("market_score") or 50.0), 1) for r in history_rows if r.get("date")}
+
+    daily_series: list[dict[str, Any]] = []
+    for row in bt.get("daily_series") or []:
+        d_key = str(row.get("d") or "")
+        if not d_key:
+            continue
+        item = dict(row)
+        if d_key in live_map:
+            item["s"] = live_map[d_key]
+            item["live"] = 1
+        daily_series.append(item)
+
+    if not daily_series:
+        for r in history_rows:
+            daily_series.append(
+                {
+                    "d": str(r.get("date") or today_str),
+                    "s": round(float(r.get("market_score") or cur_score), 1),
+                    "sp": cur_sp,
+                    "ks": cur_ks,
+                    "vix": cur_vix,
+                    "y10": cur_y10,
+                    "fx": cur_fx,
+                    "live": 1,
+                }
+            )
+
+    live_point = {
+        "d": today_str,
+        "s": cur_score,
+        "sp": cur_sp or (daily_series[-1].get("sp", 0) if daily_series else 0),
+        "ks": cur_ks or (daily_series[-1].get("ks", 0) if daily_series else 0),
+        "vix": cur_vix or (daily_series[-1].get("vix", 0) if daily_series else 0),
+        "y10": cur_y10 or (daily_series[-1].get("y10", 0) if daily_series else 0),
+        "fx": cur_fx or (daily_series[-1].get("fx", 0) if daily_series else 0),
+        "live": 1,
+    }
+    if daily_series and str(daily_series[-1].get("d", "")) >= today_str:
+        daily_series[-1] = live_point
+    else:
+        daily_series.append(live_point)
+
+    weekly_series: list[dict[str, Any]] = [dict(r) for r in (bt.get("weekly_series") or []) if r.get("d")]
+    if weekly_series:
+        if str(weekly_series[-1].get("d", "")) >= today_str:
+            weekly_series[-1] = {**weekly_series[-1], **live_point}
+        else:
+            weekly_series.append({**live_point, "w": "현재"})
+    else:
+        weekly_series = list(daily_series)
+
+    # Compute 10Y percentile & recent momentum for immediate plain-Korean diagnosis
+    w_scores = [float(r.get("s") or 50.0) for r in weekly_series]
+    avg_10y = round(sum(w_scores) / max(1, len(w_scores)), 1)
+    pct_10y = round(sum(1 for v in w_scores if v < cur_score) / max(1, len(w_scores)) * 100)
+
+    def delta_n(back_n: int) -> float:
+        if len(daily_series) <= back_n:
+            return round(cur_score - float(daily_series[0].get("s") or cur_score), 1)
+        return round(cur_score - float(daily_series[-1 - back_n].get("s") or cur_score), 1)
+
+    d_1w = delta_n(5)
+    d_1m = delta_n(21)
+    d_3m = delta_n(63)
+    if d_1m >= 2.5 and d_1w >= -0.5:
+        trend_badge, trend_tone = "📈 온기 회복(상승) 추세", "positive"
+        trend_desc = "한 달 전보다 시장 온도가 뚜렷이 올라오며 투자 심리와 여건이 개선되는 흐름입니다."
+    elif d_1m <= -2.5 and d_1w <= 0.5:
+        trend_badge, trend_tone = "📉 온도 하강(냉각) 추세", "negative"
+        trend_desc = "최근 한 달간 금리·변동성 부담 등으로 시장 온도가 식고 있어 추격 매수보다 현금·방어 비중 관리가 유리합니다."
+    elif d_1w >= 1.8:
+        trend_badge, trend_tone = "🌤️ 단기 반등 시도", "positive"
+        trend_desc = "최근 1주일 사이 단기 온기가 되살아나고 있습니다. 50~60점 안착 여부를 확인하며 분할 접근하세요."
+    elif d_1w <= -1.8:
+        trend_badge, trend_tone = "🌥️ 단기 숨고르기(둔화)", "caution"
+        trend_desc = "최근 1주일 사이 시장 온도가 빠르게 식었습니다. 급하게 비중을 늘리기보다 바닥 진정을 먼저 확인하세요."
+    else:
+        trend_badge, trend_tone = "➡️ 박스권 탐색 추세", "caution"
+        trend_desc = "시장 온도가 큰 추세 이탈 없이 좁은 범위에서 다음 경제지표·실적 분기점을 기다리고 있습니다."
+
+    one_year_rows = daily_series[-252:]
+    oy_scores = [float(r.get("s") or 50.0) for r in one_year_rows]
+    oy_min, oy_max = round(min(oy_scores), 1), round(max(oy_scores), 1)
+    oy_avg = round(sum(oy_scores) / max(1, len(oy_scores)), 1)
+    oy_n = max(1, len(oy_scores))
+    bull_pct = round(sum(1 for v in oy_scores if v >= 60.0) / oy_n * 100)
+    def_pct = round(sum(1 for v in oy_scores if v < 48.0) / oy_n * 100)
+    neu_pct = max(0, 100 - bull_pct - def_pct)
+
+    def fmt_signed(v: float) -> str:
+        return f"+{v:.1f}점" if v > 0 else f"{v:.1f}점"
+
+    chart_payload = {
+        "current": live_point,
+        "current_label": cur_label,
+        "avg_10y": avg_10y,
+        "pct_10y": pct_10y,
+        "daily": daily_series,
+        "weekly": weekly_series,
+        "milestones": [
+            {"d": "2018-12-21", "label": "미중 무역분쟁 저점"},
+            {"d": "2020-03-20", "label": "코로나19 팬데믹 충격"},
+            {"d": "2021-11-05", "label": "유동성 강세장 고점"},
+            {"d": "2022-10-14", "label": "고물가·금리인상 바닥"},
+            {"d": "2024-08-09", "label": "엔캐리 청산 발작"},
+        ],
+    }
+    safe_json = json.dumps(chart_payload, ensure_ascii=False).replace("</", "<\\/")
+
+    return f"""
+    <section class="partition temp-trend-section" id="temp-trend">
+      <div class="partition-head" style="margin-bottom:0.85rem">
+        <div>
+          <span class="eyebrow">🌡️ 과거 데이터 기반 시장 온도 추세 레이더 (미래 참조 0% · 실측 연동)</span>
+          <h2>시장 온도 과거 추세 &amp; 국면 변화 차트</h2>
+          <p>단기(1개월~1년 일별)부터 장기(3년~10년 주간)까지 시장 온도가 지금 오르는 중인지 식는 중인지, 과거 위기·상승장과 비교해 어디쯤인지 한눈에 확인합니다.</p>
+        </div>
+        <b class="tag {trend_tone}" id="temp-trend-verdict-badge">{trend_badge}</b>
+      </div>
+
+      <div class="temp-kpi-grid">
+        <div class="temp-kpi-card">
+          <span>현재 온도 &amp; 10년 내 위치</span>
+          <strong>{fmt(cur_score, 1)}점 <small>({esc(cur_label)})</small></strong>
+          <p>과거 10년 중 하위 <b>{pct_10y}%</b> 위치 · 10년 평균 {avg_10y}점</p>
+        </div>
+        <div class="temp-kpi-card">
+          <span>최근 온도 변화 속도</span>
+          <strong>1주 {fmt_signed(d_1w)} · 1개월 {fmt_signed(d_1m)}</strong>
+          <p>3개월 전 대비 <b>{fmt_signed(d_3m)}</b> · {esc(trend_badge.split(' ', 1)[-1])}</p>
+        </div>
+        <div class="temp-kpi-card">
+          <span id="temp-range-kpi-title">최근 1년 온도 범위</span>
+          <strong id="temp-range-kpi-val">{oy_min}점 ~ {oy_max}점</strong>
+          <p id="temp-range-kpi-sub">기간 평균 <b>{oy_avg}점</b> · 현재 평균 대비 {fmt_signed(round(cur_score - oy_avg, 1))}</p>
+        </div>
+        <div class="temp-kpi-card">
+          <span id="temp-zone-kpi-title">최근 1년 구간별 체류 비중</span>
+          <div class="temp-zone-mini-bar" id="temp-zone-mini-bar">
+            <i style="width:{bull_pct}%;background:#10b981" title="우호 {bull_pct}%"></i>
+            <i style="width:{neu_pct}%;background:#f59e0b" title="중립 {neu_pct}%"></i>
+            <i style="width:{def_pct}%;background:#f43f5e" title="방어 {def_pct}%"></i>
+          </div>
+          <p id="temp-zone-kpi-sub">🟢 우호 {bull_pct}% · 🟡 중립 {neu_pct}% · 🔴 방어 {def_pct}%</p>
+        </div>
+      </div>
+
+      <div class="temp-controls-bar">
+        <div class="temp-period-group" role="group" aria-label="차트 기간 선택">
+          <button type="button" class="temp-period-btn" data-temp-period="1M">1개월</button>
+          <button type="button" class="temp-period-btn" data-temp-period="3M">3개월</button>
+          <button type="button" class="temp-period-btn" data-temp-period="6M">6개월</button>
+          <button type="button" class="temp-period-btn active" data-temp-period="1Y">1년</button>
+          <button type="button" class="temp-period-btn" data-temp-period="3Y">3년</button>
+          <button type="button" class="temp-period-btn" data-temp-period="10Y">10년 전체</button>
+        </div>
+        <div class="temp-overlay-group" role="group" aria-label="지수 비교선 선택">
+          <button type="button" class="temp-overlay-btn active" data-temp-overlay="sp">🇺🇸 S&amp;P500 비교선</button>
+          <button type="button" class="temp-overlay-btn" data-temp-overlay="ks">🇰🇷 코스피 비교선</button>
+          <button type="button" class="temp-overlay-btn" data-temp-overlay="none">온도만 보기</button>
+        </div>
+      </div>
+
+      <div class="temp-inspector-bar" id="temp-chart-inspector">
+        <span>📍 <strong>현재 ({esc(today_str)})</strong> · 시장 온도 <strong style="color:var(--accent)">{fmt(cur_score, 1)}점 ({esc(cur_label)})</strong></span>
+        <span>🇺🇸 S&amp;P500 <b>{fmt(live_point['sp'], 1)}</b> · 🇰🇷 코스피 <b>{fmt(live_point['ks'], 1)}</b> · 미10년금리 <b>{fmt(live_point['y10'], 2)}%</b> · VIX <b>{fmt(live_point['vix'], 1)}</b> · 환율 <b>{fmt(live_point['fx'], 0)}원</b></span>
+      </div>
+
+      <div class="temp-chart-stage" id="temp-chart-stage">
+        {_build_initial_temp_svg(daily_series)}
+      </div>
+
+      <div class="temp-legend-row">
+        <span><i class="leg-line main"></i> 시장 온도 (0~100점)</span>
+        <span><i class="leg-line ma"></i> 추세 평균선 (단기 노이즈 제거)</span>
+        <span id="temp-overlay-legend"><i class="leg-line idx"></i> S&amp;P 500 지수 흐름 (비교용)</span>
+        <span>🟢 <b>60점↑</b> 우호(분할매수 유리) · 🟡 <b>48~59점</b> 중립(선별 대응) · 🔴 <b>48점↓</b> 방어(현금 확보)</span>
+      </div>
+
+      <div class="meaning-callout" style="margin-top:0.75rem">
+        <strong>💡 현재 추세 한 줄 해석:</strong> {esc(trend_desc)}
+        <span style="color:var(--muted);font-size:0.85rem"> (차트 위를 마우스나 손가락으로 터치하면 해당 날짜의 당시 시장 온도와 지수·금리·환율을 바로 볼 수 있습니다.)</span>
+      </div>
+      <script type="application/json" id="market-temp-json">{safe_json}</script>
+    </section>
+    """
+
+
 def read_refresh_status() -> dict[str, Any]:
     if not REFRESH_STATUS_PATH.exists():
         return {"status": "아직 새로고침 전", "progress": 0, "steps": [], "errors": []}
@@ -891,6 +1185,8 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
       <div class="takeaway-grid">{takeaway_html}</div>
     </section>
 
+    {render_temp_trend_section(result)}
+
     <section class="partition" id="scenarios">
       {section_heading('scenarios-head', f"앞으로 가장 확률이 높은 미래 시나리오 TOP 4 ({scen_data.get('evaluated_combinations', 729)}개 경로 · 거시 연쇄상관 보정)", "6대 핵심 동력(금리·물가·경기·신용·심리·환율)의 상태 확률에 6×6 거시 동조화·복합위기(Fat-Tail) 연쇄 계수를 결합해 가장 유력한 전개 시나리오를 도출했습니다.", 'scenarios')}
       <div class="prob-dist-bar">{''.join(dist_segs)}</div>
@@ -927,12 +1223,25 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
       <section class="partition" style="margin-bottom:0">
         <div class="partition-head">
           <div>
-            <h2>📈 최근 시장 온도 흐름</h2>
-            <p>시장 환경 점수가 개선 중인지 둔화 중인지 추세를 확인합니다.</p>
+            <h2>🧭 시장 온도 3단계 실전 행동 기준표</h2>
+            <p>현재 온도({fmt(market.score, 1)}점)에 맞춰 주식과 현금 비중의 큰 원칙을 지킵니다.</p>
           </div>
           <button type="button" class="primary" data-tab-target="stocks">🏆 유망 산업·종목 전망 보기 →</button>
         </div>
-        {svg_history_chart(result.get("history", []))}
+        <div style="display:flex;flex-direction:column;gap:0.55rem">
+          <div class="scenario-box" style="{'border:2px solid var(--good);background:var(--good-bg)' if float(market.score or 0) >= 60 else ''}">
+            <strong>🟢 우호 구간 (60 ~ 100점) {'· 📍 현재 구간' if float(market.score or 0) >= 60 else ''}</strong>
+            권장 비중: 우량주·주도주 <b>70~75%</b> / 현금 <b>25~30%</b> — 눌림목 시 분할매수 승률이 가장 높은 구간입니다.
+          </div>
+          <div class="scenario-box" style="{'border:2px solid var(--warn);background:var(--warn-bg)' if 48 <= float(market.score or 0) < 60 else ''}">
+            <strong>🟡 중립·선별 구간 (48 ~ 59점) {'· 📍 현재 구간' if 48 <= float(market.score or 0) < 60 else ''}</strong>
+            권장 비중: 실적 우량주 <b>50~55%</b> / 현금·단기채 <b>45~50%</b> — 급등 추격은 피하고 목표가 분할 진입만 허용합니다.
+          </div>
+          <div class="scenario-box" style="{'border:2px solid var(--bad);background:var(--bad-bg)' if float(market.score or 0) < 48 else ''}">
+            <strong>🔴 방어·경계 구간 (48점 미만) {'· 📍 현재 구간' if float(market.score or 0) < 48 else ''}</strong>
+            권장 비중: 핵심 방어주 <b>30~40%</b> / 현금·안전대기자금 <b>60~70%</b> — 계좌 생존을 최우선으로 두고 바닥 다지기를 기다립니다.
+          </div>
+        </div>
       </section>
     </div>
     """

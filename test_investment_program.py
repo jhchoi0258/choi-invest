@@ -655,6 +655,15 @@ class InvestmentProgramTests(unittest.TestCase):
             self.assertEqual(len(m_items), 2)
             self.assertTrue(all("한 달 전 기사" not in it.title for it in m_items))
 
+    def test_market_temperature_historical_trend_chart_rendering(self) -> None:
+        html = app.render_dashboard()
+        self.assertIn('id="temp-trend"', html)
+        self.assertIn('id="market-temp-json"', html)
+        self.assertIn('data-temp-period="1M"', html)
+        self.assertIn('data-temp-period="10Y"', html)
+        self.assertIn('data-temp-overlay="ks"', html)
+        self.assertIn("시장 온도 과거 추세", html)
+
 
 if __name__ == "__main__":
     unittest.main()

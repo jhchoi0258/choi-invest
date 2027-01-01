@@ -5,7 +5,7 @@ import math
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -47,11 +47,45 @@ def _fetch_weekly_series(symbol: str, years: str = "10y") -> dict[str, float]:
         # CBOE ^TNX quotes 10x yield% (e.g. 45.2 = 4.52%)
         if symbol == "^TNX" and val > 15.0:
             val = val / 10.0
-        dt = datetime.utcfromtimestamp(int(ts))
+        dt = datetime.fromtimestamp(int(ts), tz=timezone.utc)
         iso_y, iso_w, _ = dt.isocalendar()
         week_key = f"{iso_y:04d}-W{iso_w:02d}"
         out[week_key] = val
     return out
+
+
+def _fetch_daily_series(symbol: str, years: str = "2y") -> dict[str, float]:
+    encoded = urllib.parse.quote(symbol, safe="")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range={years}&interval=1d"
+    req = urllib.request.Request(url, headers={"User-Agent": "InvestmentDirectionDashboard/2027"})
+    with urllib.request.urlopen(req, timeout=14) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    result = (payload.get("chart", {}).get("result") or [{}])[0]
+    timestamps = result.get("timestamp") or []
+    closes = ((result.get("indicators", {}).get("quote") or [{}])[0]).get("close") or []
+    out: dict[str, float] = {}
+    for idx, ts in enumerate(timestamps):
+        if idx >= len(closes) or closes[idx] is None:
+            continue
+        val = float(closes[idx])
+        if math.isnan(val) or val <= 0:
+            continue
+        if symbol == "^TNX" and val > 15.0:
+            val = val / 10.0
+        day_key = datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%Y-%m-%d")
+        out[day_key] = val
+    return out
+
+
+def _week_key_to_date(week_key: str) -> str:
+    try:
+        y_str, w_str = week_key.split("-W")
+        dt = datetime.fromisocalendar(int(y_str), int(w_str), 5)
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        d_str = dt.strftime("%Y-%m-%d")
+        return today_str if d_str > today_str else d_str
+    except Exception:
+        return week_key
 
 
 def _point_in_time_score(
@@ -62,13 +96,16 @@ def _point_in_time_score(
     vix: list[float],
     hyg: list[float],
     fx: list[float],
+    *,
+    ma_window: int = 40,
+    mom_window: int = 12,
 ) -> float:
     """
     Strictly point-in-time (zero look-ahead) historical Market Temperature Score (0..100)
     using only observations [0 .. idx], mirroring the 6-driver live regime logic.
     """
-    w40 = max(0, idx - 39)
-    w12 = max(0, idx - 12)
+    w40 = max(0, idx - (ma_window - 1))
+    w12 = max(0, idx - mom_window)
 
     sp_ma40 = sum(sp[w40 : idx + 1]) / (idx - w40 + 1)
     ks_ma40 = sum(ks[w40 : idx + 1]) / (idx - w40 + 1)
@@ -309,6 +346,72 @@ def run_historical_backtest() -> dict[str, Any]:
         f"{bh_stats['mdd_pct']}% → {strat_stats['mdd_pct']}%로 {mdd_reduction_pct}%p 방어하고 위험 대비 효율(샤프 {bh_stats['sharpe']} → {strat_stats['sharpe']}, 칼마 {bh_stats['calmar']} → {strat_stats['calmar']})을 개선했습니다."
     )
 
+    weekly_series = [
+        {
+            "d": _week_key_to_date(aligned_weeks[i]),
+            "w": aligned_weeks[i],
+            "s": scores[i],
+            "sp": round(sp[i], 1),
+            "ks": round(ks[i], 1),
+            "vix": round(vix[i], 1),
+            "y10": round(tnx[i], 2),
+            "fx": round(fx[i], 1),
+        }
+        for i in range(warmup, n)
+    ]
+
+    # 3. Build 1-Year+ Daily Point-in-Time Market Temperature Series (for 1M / 3M / 6M / 1Y views)
+    daily_series: list[dict[str, Any]] = []
+    try:
+        raw_daily: dict[str, dict[str, float]] = {}
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            d_futs = {executor.submit(_fetch_daily_series, sym, "2y"): key for key, sym in SERIES_SPECS.items()}
+            for fut in as_completed(d_futs):
+                k_name = d_futs[fut]
+                raw_daily[k_name] = fut.result()
+        if len(raw_daily) == len(SERIES_SPECS):
+            all_days = sorted(set(raw_daily["sp500"].keys()) | set(raw_daily["kospi"].keys()))
+            d_dates: list[str] = []
+            d_sp, d_ks, d_tnx, d_vix, d_hyg, d_fx = [], [], [], [], [], []
+            d_last: dict[str, float] = {}
+            for day_k in all_days:
+                ok_d = True
+                cur_d: dict[str, float] = {}
+                for k_name in SERIES_SPECS:
+                    v = raw_daily[k_name].get(day_k) or d_last.get(k_name)
+                    if v is None:
+                        ok_d = False
+                        break
+                    cur_d[k_name] = v
+                if not ok_d:
+                    continue
+                d_last.update(cur_d)
+                d_dates.append(day_k)
+                d_sp.append(cur_d["sp500"])
+                d_ks.append(cur_d["kospi"])
+                d_tnx.append(cur_d["us10y"])
+                d_vix.append(cur_d["vix"])
+                d_hyg.append(cur_d["hyg"])
+                d_fx.append(cur_d["usdkrw"])
+            warmup_d = min(200, max(60, len(d_dates) // 3))
+            for i in range(warmup_d, len(d_dates)):
+                sc_d = _point_in_time_score(
+                    i, d_sp, d_ks, d_tnx, d_vix, d_hyg, d_fx, ma_window=200, mom_window=60
+                )
+                daily_series.append(
+                    {
+                        "d": d_dates[i],
+                        "s": sc_d,
+                        "sp": round(d_sp[i], 1),
+                        "ks": round(d_ks[i], 1),
+                        "vix": round(d_vix[i], 1),
+                        "y10": round(d_tnx[i], 2),
+                        "fx": round(d_fx[i], 1),
+                    }
+                )
+    except Exception:
+        daily_series = []
+
     payload = {
         "status": "검증 완료",
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -326,6 +429,8 @@ def run_historical_backtest() -> dict[str, Any]:
         "regime_spread_3m_pct": regime_spread_3m,
         "crisis_defense_weeks": crisis_defense_weeks,
         "summary_ko": summary_ko,
+        "weekly_series": weekly_series,
+        "daily_series": daily_series,
     }
     DATA_DIR.mkdir(exist_ok=True)
     tmp = BACKTEST_PATH.with_suffix(".json.tmp")
