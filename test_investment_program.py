@@ -777,6 +777,181 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertFalse(any("냙폭" in r for r in risks))
         self.assertTrue(any("순이익률: 25.0%" in p for p in pos))
 
+    def test_deep_formula_parameter_and_threshold_calibration(self) -> None:
+        from datetime import datetime, timedelta
+        from unittest.mock import patch
+        import data_connectors as dconn
+        import stock_screener as sscr
+        import ticker_lookup as tlook
+        from investment_engine import (
+            SECTOR_MACRO_PROFILES,
+            build_data_quality,
+            build_reference_indicators,
+            build_risk_alerts,
+            market_score,
+            sector_macro_score,
+            sector_news_score,
+        )
+
+        # 1. sector_news_score must NOT penalize high article volume (110 articles vs 10 articles)
+        ten_articles = [{"title": f"AI 반도체 호조 {i}", "stance": "우호", "impact_score": 60, "credibility": 4} for i in range(10)]
+        hundred_ten_articles = [{"title": f"AI 반도체 호조 {i}", "stance": "우호", "impact_score": 60, "credibility": 4} for i in range(110)]
+        sc_10, _ = sector_news_score(ten_articles)
+        sc_110, _ = sector_news_score(hundred_ten_articles)
+        self.assertAlmostEqual(sc_10, sc_110, places=2)
+        self.assertGreater(sc_110, 75.0)
+
+        # 2. sector_macro_score normalized around profile["base"] on neutral (50.0) inputs
+        for sec_name, prof in SECTOR_MACRO_PROFILES.items():
+            m_sc, _ = sector_macro_score(sec_name, {}, 50.0)
+            self.assertAlmostEqual(m_sc, float(prof["base"]), places=1)
+
+        # 3. Domain-specific macro trend scorers (lower oil = inflation relief, higher bond = rate relief)
+        oil_contained_sc, _ = dconn.score_oil_trend(0.91)
+        oil_spike_sc, _ = dconn.score_oil_trend(1.18)
+        self.assertGreater(oil_contained_sc, oil_spike_sc)
+        bond_up_sc, _ = dconn.score_bond_trend(1.04)
+        bond_down_sc, _ = dconn.score_bond_trend(0.87)
+        self.assertGreater(bond_up_sc, bond_down_sc)
+
+        # 4. _source_item preserves official name even when payload has its own "name" key
+        fsc_item = dconn._source_item(
+            "공공데이터포털",
+            "005930 Official Close",
+            {"symbol": "005930", "name": "삼성전자", "value": 74500, "date": "2027-01-02"},
+            None,
+            "KRW",
+            "교차 검증",
+            "https://www.data.go.kr/",
+        )
+        self.assertEqual(fsc_item["name"], "005930 Official Close")
+        self.assertEqual(fsc_item["item_label"], "삼성전자")
+
+        # 5. CFTC positioning isolates primary liquid contract instead of mixing sub-contracts
+        cftc_rows = [
+            {
+                "market_and_exchange_names": "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
+                "report_date_as_yyyy_mm_dd": "2026-12-29T00:00:00.000",
+                "asset_mgr_positions_long": "1000",
+                "asset_mgr_positions_short": "500",
+                "lev_money_positions_long": "200",
+                "lev_money_positions_short": "200",
+                "open_interest_all": "2000",
+            },
+            {
+                "market_and_exchange_names": "MICRO E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
+                "report_date_as_yyyy_mm_dd": "2026-12-29T00:00:00.000",
+                "asset_mgr_positions_long": "10",
+                "asset_mgr_positions_short": "90",
+                "lev_money_positions_long": "0",
+                "lev_money_positions_short": "0",
+                "open_interest_all": "200",
+            },
+            {
+                "market_and_exchange_names": "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
+                "report_date_as_yyyy_mm_dd": "2026-12-22T00:00:00.000",
+                "asset_mgr_positions_long": "1200",
+                "asset_mgr_positions_short": "400",
+                "lev_money_positions_long": "200",
+                "lev_money_positions_short": "200",
+                "open_interest_all": "2000",
+            },
+        ]
+        with patch.object(dconn, "fetch_json", return_value=cftc_rows):
+            c_res = dconn.cftc_positioning("E-MINI S&P 500")
+            self.assertEqual(c_res["contract"], "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE")
+            self.assertEqual(c_res["percentile"], 50.0)
+
+        # 6. Unified 48 / 60 Market Temperature thresholds
+        neutral_data = {"market_regime": {"macro": [{"name": "US 10Y Yield", "score": 49.1, "usable": True, "official": True}]}}
+        res_49 = market_score(neutral_data, {"macro": 1.0})
+        self.assertIn("중립", res_49.label)
+        bull_data = {"market_regime": {"macro": [{"name": "US 10Y Yield", "score": 61.0, "usable": True, "official": True}]}}
+        res_61 = market_score(bull_data, {"macro": 1.0})
+        self.assertIn("우호", res_61.label)
+
+        # 7. Screener sector alias resolution covers all discovery categories
+        engine_sec_map = {
+            "반도체/AI": 66.0,
+            "빅테크/클라우드": 63.0,
+            "방산/우주": 61.0,
+            "자동차/2차전지": 55.0,
+            "금융": 58.0,
+            "헬스케어/바이오": 57.0,
+            "에너지/원자재": 49.0,
+        }
+        for cand in sscr.DISCOVERY_UNIVERSE:
+            resolved = sscr._resolve_sector_score(cand["sector"], engine_sec_map, -1.0)
+            self.assertGreater(resolved, 0.0)
+
+        # 8. Crumb-free Yahoo v8 chart quote lookup
+        fake_chart = {
+            "chart": {
+                "result": [
+                    {
+                        "meta": {
+                            "symbol": "MSFT",
+                            "longName": "Microsoft Corporation",
+                            "currency": "USD",
+                            "fullExchangeName": "NasdaqGS",
+                            "regularMarketPrice": 448.25,
+                            "chartPreviousClose": 444.10,
+                        },
+                        "indicators": {"quote": [{"close": [444.10, 448.25]}]},
+                    }
+                ]
+            }
+        }
+        with patch.object(tlook, "fetch_json", return_value=fake_chart):
+            yq = tlook.yahoo_quote("MSFT")
+            self.assertEqual(yq["price"], 448.25)
+            self.assertEqual(yq["currency"], "USD")
+
+        # 9. Typo-free risk alerts, dynamic USD/KRW band label, and <24h fresh cache silence
+        now_iso = datetime.now().isoformat(timespec="seconds")
+        seed = {
+            "market": res_49,
+            "stocks": [{"ticker": "MSFT", "risk": 62}],
+            "market_regime": {
+                "macro": [
+                    {"name": "US 10Y Yield", "value": 5.05, "score": 28, "usable": True},
+                    {"name": "USD/KRW", "value": 1326.8, "score": 60, "usable": True},
+                ],
+                "cross_asset": [
+                    {"name": "Gold 200D Trend", "value": 0.90, "score": 38, "usable": True},
+                ],
+            },
+            "daily_digest": {"summary": {"supportive_count": 5, "caution_count": 3}, "items": []},
+        }
+        alerts = build_risk_alerts(seed)
+        self.assertTrue(all("봄니다" not in a["message"] for a in alerts))
+        self.assertTrue(all("Gold 200D Trend" not in a["source"] for a in alerts))
+        self.assertTrue(any("미 10년물 금리" in a["source"] for a in alerts))
+
+        refs = build_reference_indicators(seed)
+        self.assertEqual(refs["fx_sensitivity"][0]["name"], "원/달러 환율 (1300원대)")
+
+        fresh_cache_analysis = {
+            "stocks": [{"ticker": "MSFT"}],
+            "market_regime": {g: [{"name": "X", "value": 1, "score": 55, "usable": True, "last_updated": now_iso}] for g in ["macro", "liquidity", "crypto", "breadth", "risk"]},
+            "external_snapshot": {"generated_at": now_iso, "live_item_count": 12, "errors": []},
+            "daily_digest": {"summary": {"generated_at": now_iso, "usable_item_count": 40, "source_coverage": 95, "collection_errors": []}},
+            "deep_research": {
+                "generated_at": now_iso,
+                "items": [{
+                    "ticker": "MSFT", "price": 448.0, "forward_pe": 29.0, "profit_margin": 35.0,
+                    "technicals": {"distance_sma200": 4.0},
+                    "cached_fields": ["forward_pe"],
+                    "cached_fields_as_of": (datetime.now() - timedelta(hours=2)).isoformat(timespec="seconds"),
+                }],
+                "errors": [],
+            },
+            "regulatory_snapshot": {"generated_at": now_iso, "items": [{"ticker": "MSFT", "revenue": 1000}], "errors": []},
+            "ai_analysis": {"status": "완료"},
+        }
+        dq = build_data_quality(fresh_cache_analysis)
+        self.assertEqual(dq["warnings"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -153,35 +153,36 @@ def fetch_json(url: str, timeout: int = 8) -> dict[str, Any]:
 
 def yahoo_quote(symbol: str) -> dict[str, Any]:
     encoded = urllib.parse.quote(symbol, safe="")
-    quote_url = f"https://query1.finance.yahoo.com/v7/finance/quote?symbols={encoded}"
-    quote_payload = fetch_json(quote_url)
-    quote = (quote_payload.get("quoteResponse", {}).get("result") or [{}])[0]
-    if not quote:
-        raise ValueError("Yahoo quote empty")
+    chart_url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range=5d&interval=1d"
+    chart_payload = fetch_json(chart_url)
+    result = ((chart_payload.get("chart") or {}).get("result") or [{}])[0]
+    meta = result.get("meta") or {}
+    closes = [
+        float(v)
+        for v in (((result.get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
+        if v is not None
+    ]
+    price = meta.get("regularMarketPrice")
+    if price in (None, "", 0) and closes:
+        price = closes[-1]
+    if price in (None, "", 0):
+        raise ValueError("Yahoo chart quote empty")
 
-    sector = ""
-    try:
-        summary_url = f"https://query2.finance.yahoo.com/v10/finance/quoteSummary/{encoded}?modules=assetProfile"
-        summary_payload = fetch_json(summary_url)
-        result = (summary_payload.get("quoteSummary", {}).get("result") or [{}])[0]
-        sector = normalize_sector((result.get("assetProfile") or {}).get("sector") or "", symbol)
-    except Exception:
-        sector = ""
-
-    exchange = quote.get("fullExchangeName") or quote.get("exchange") or ""
+    exchange = str(meta.get("fullExchangeName") or meta.get("exchangeName") or "")
     market = market_from_symbol(symbol, exchange)
-    currency = quote.get("currency") or currency_from_market(market)
-    price = quote.get("regularMarketPrice") or quote.get("postMarketPrice") or quote.get("preMarketPrice") or ""
+    currency = str(meta.get("currency") or currency_from_market(market))
+    prev_close = meta.get("chartPreviousClose") or meta.get("previousClose") or (closes[-2] if len(closes) >= 2 else None)
     return {
-        "ticker": quote.get("symbol") or symbol,
-        "name": quote.get("longName") or quote.get("shortName") or symbol,
+        "ticker": str(meta.get("symbol") or symbol),
+        "name": str(meta.get("longName") or meta.get("shortName") or TICKER_NAMES.get(symbol, symbol)),
         "market": market,
-        "exchange": exchange,
-        "sector": sector,
+        "exchange": exchange or TICKER_EXCHANGES.get(symbol, ""),
+        "sector": TICKER_SECTORS.get(symbol, ""),
         "currency": currency,
-        "price": price,
+        "price": round(float(price), 2 if currency != "KRW" else 0),
+        "previous_close": prev_close,
         "source": "Yahoo Finance",
-        "updated_at": datetime.now().isoformat(timespec="seconds"),
+        "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
 
 
@@ -231,40 +232,6 @@ def alpha_vantage_quote(symbol: str, api_key: str) -> dict[str, Any]:
         "source": "Alpha Vantage",
         "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
     }
-
-
-def lookup_ticker(ticker: str, use_network: bool = True) -> dict[str, Any]:
-    symbol = normalize_ticker(ticker)
-    if not symbol:
-        return {"error": k("\\ud2f0\\ucee4\\ub97c \\uc785\\ub825\\ud574 \\uc8fc\\uc138\\uc694.")}
-
-    fallback = fallback_lookup(symbol)
-    if not use_network:
-        return fallback
-
-    try:
-        info = yahoo_quote(symbol)
-        merged = {**fallback, **{key: value for key, value in info.items() if value not in ("", None)}}
-        if symbol.endswith((".KS", ".KQ")):
-            official_key = get_api_key("data_go_kr")
-            if official_key:
-                try:
-                    official = data_go_kr_stock_latest(official_key, symbol.split(".")[0])
-                    merged["official_close"] = official.get("value")
-                    merged["official_date"] = official.get("date")
-                    merged["official_source"] = "금융위원회 주식시세정보"
-                    if not merged.get("name"):
-                        merged["name"] = official.get("name")
-                except Exception as exc:
-                    merged["official_warning"] = str(exc)
-        cache = load_json(CACHE_PATH, {})
-        cache[symbol] = merged
-        cache[symbol.replace(".KS", "").replace(".KQ", "")] = merged
-        save_cache(cache)
-        return merged
-    except Exception as exc:
-        fallback["warning"] = f"Yahoo Finance: {exc}"
-        return fallback
 
 
 def lookup_ticker(ticker: str, use_network: bool = True) -> dict[str, Any]:

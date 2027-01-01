@@ -45,6 +45,28 @@ DISCOVERY_UNIVERSE: list[dict[str, str]] = [
 ]
 
 
+# Bidirectional mapping between Screener discovery categories and 10 Engine SECTOR_DEFINITIONS
+SCREENER_SECTOR_ALIASES: dict[str, tuple[str, ...]] = {
+    "AI/반도체": ("반도체/AI",),
+    "빅테크/클라우드": ("빅테크/클라우드",),
+    "방산/우주": ("방산/우주",),
+    "자동차/모빌리티": ("자동차/2차전지",),
+    "2차전지/전력": ("자동차/2차전지",),
+    "금융/자본시장": ("금융",),
+    "바이오/헬스케어": ("헬스케어/바이오",),
+    "전력/인프라": ("반도체/AI", "에너지/원자재"),
+    "산업재/인프라": ("방산/우주", "에너지/원자재"),
+}
+
+
+def _resolve_sector_score(sector_label: str, sector_scores: dict[str, float], default: float = 52.0) -> float:
+    if sector_label in sector_scores:
+        return float(sector_scores[sector_label])
+    targets = SCREENER_SECTOR_ALIASES.get(sector_label, ())
+    matched = [float(sector_scores[t]) for t in targets if t in sector_scores]
+    return round(sum(matched) / len(matched), 1) if matched else default
+
+
 def _clamp(v: float, lo: float = 0.0, hi: float = 100.0) -> float:
     return max(lo, min(hi, v))
 
@@ -141,8 +163,8 @@ def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str,
         # Pullback attractiveness from 52W range & RSI sweet spot (42~64)
         val_score = _clamp(74.0 - abs(pos_52w - 58.0) * 0.45, 34.0, 82.0)
 
-    # 3. Sector Tailwind Score
-    sec_score = float(sector_scores.get(candidate["sector"], 52.0))
+    # 3. Sector Tailwind Score (mapped cleanly from 10 Engine SECTOR_DEFINITIONS)
+    sec_score = _resolve_sector_score(candidate["sector"], sector_scores, 52.0)
 
     discovery_score = round(
         trend_score * 0.32

@@ -6,7 +6,7 @@ import re
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -273,7 +273,7 @@ def stablecoin_supply_snapshot() -> dict[str, Any]:
     prior = min(parsed, key=lambda row: abs(row["timestamp"] - target))
     change = (latest["value"] / prior["value"] - 1) * 100 if prior["value"] else 0
     return {
-        "date": datetime.utcfromtimestamp(latest["timestamp"]).strftime("%Y-%m-%d"),
+        "date": datetime.fromtimestamp(latest["timestamp"], tz=timezone.utc).strftime("%Y-%m-%d"),
         "value": round(change, 2),
         "level": round(latest["value"] / 1_000_000_000, 2),
         "unit": "% 30D",
@@ -301,7 +301,7 @@ def cftc_positioning(contract_pattern: str | tuple[str, ...]) -> dict[str, Any]:
             "$select": fields,
             "$where": where_clause,
             "$order": "report_date_as_yyyy_mm_dd DESC",
-            "$limit": 60,
+            "$limit": 200,
         }
     )
     url = f"https://publicreporting.cftc.gov/resource/gpe5-46if.json?{params}"
@@ -310,22 +310,30 @@ def cftc_positioning(contract_pattern: str | tuple[str, ...]) -> dict[str, Any]:
     for row in rows if isinstance(rows, list) else []:
         try:
             open_interest = float(row.get("open_interest_all") or 0)
+            if open_interest <= 0:
+                continue
             asset_net = float(row.get("asset_mgr_positions_long") or 0) - float(row.get("asset_mgr_positions_short") or 0)
             leveraged_net = float(row.get("lev_money_positions_long") or 0) - float(row.get("lev_money_positions_short") or 0)
             values.append(
                 {
                     "date": str(row.get("report_date_as_yyyy_mm_dd", ""))[:10],
-                    "asset_net_pct": asset_net / open_interest * 100 if open_interest else 0,
-                    "leveraged_net_pct": leveraged_net / open_interest * 100 if open_interest else 0,
-                    "name": row.get("market_and_exchange_names", contract_pattern),
+                    "asset_net_pct": asset_net / open_interest * 100,
+                    "leveraged_net_pct": leveraged_net / open_interest * 100,
+                    "open_interest": open_interest,
+                    "name": str(row.get("market_and_exchange_names", contract_pattern)).strip(),
                 }
             )
         except (TypeError, ValueError):
             continue
     if not values:
         raise RuntimeError(f"CFTC {contract_pattern} 포지션을 찾지 못했습니다.")
-    latest = values[0]
-    historical = sorted(row["asset_net_pct"] for row in values)
+    latest_date = values[0]["date"]
+    latest_day_rows = [row for row in values if row["date"] == latest_date]
+    # Pick the primary liquid contract (highest open interest) on the latest report date,
+    # and compute the ~1-year percentile strictly within that exact contract series.
+    latest = max(latest_day_rows, key=lambda row: row["open_interest"])
+    same_contract = [row["asset_net_pct"] for row in values if row["name"] == latest["name"]][:52]
+    historical = sorted(same_contract or [row["asset_net_pct"] for row in values])
     rank = sum(1 for value in historical if value <= latest["asset_net_pct"]) / len(historical) * 100
     return {
         "date": latest["date"],
@@ -447,6 +455,49 @@ def score_btc_ratio(value: float) -> tuple[int, str]:
     if value >= 0.95:
         return 52, "Mixed"
     return 38, "Risk appetite weak"
+
+
+def score_equity_trend(value: float) -> tuple[int, str]:
+    if value >= 1.04:
+        return 66, "Uptrend intact"
+    if value >= 0.99:
+        return 56, "Trend neutral"
+    if value >= 0.93:
+        return 45, "Below long-term trend"
+    return 35, "Downtrend caution"
+
+
+def score_oil_trend(value: float) -> tuple[int, str]:
+    # 원유는 비용 인플레이션·수요의 양면 지표: 완만한 안정(0.85~1.03)이 증시 전반의 마진·물가에 가장 우호적
+    if 0.85 <= value <= 1.03:
+        return 60, "Oil cost contained"
+    if 1.03 < value <= 1.12:
+        return 46, "Oil cost firming"
+    if value > 1.12:
+        return 34, "Oil inflation shock"
+    return 46, "Demand slowdown watch"
+
+
+def score_gold_trend(value: float) -> tuple[int, str]:
+    # 금은 안전자산 선호 교차지표: 급격한 쏠림(>1.16)만 위험회피 경계로 해석
+    if 0.88 <= value <= 1.08:
+        return 54, "Safe-haven neutral"
+    if 1.08 < value <= 1.16:
+        return 48, "Safe-haven bid"
+    if value > 1.16:
+        return 43, "Safe-haven crowding"
+    return 52, "Safe-haven calm"
+
+
+def score_bond_trend(value: float) -> tuple[int, str]:
+    # 미국 장기채 ETF(TLT) 200일선 비율: 높을수록 장기금리 하향 안정, 낮을수록 금리 상승(채권 약세) 압력
+    if value >= 1.02:
+        return 62, "Duration supportive"
+    if value >= 0.95:
+        return 50, "Rate pressure moderate"
+    if value >= 0.89:
+        return 42, "Long-bond pressure"
+    return 35, "Long-bond selloff"
 
 
 def score_ten_year_yield(value: float) -> tuple[int, str]:
@@ -665,246 +716,6 @@ def data_go_kr_stock_latest(api_key: str, ticker: str = "005930") -> dict[str, A
     raise RuntimeError(str(header.get("resultMsg") or "조회 결과 없음"))
 
 
-def update_sample_data(snapshot: dict[str, Any]) -> None:
-    if not SAMPLE_DATA_PATH.exists():
-        return
-    data = json.loads(SAMPLE_DATA_PATH.read_text(encoding="utf-8"))
-    values = {item.get("name"): item for item in snapshot.get("items", [])}
-
-    mapping = {
-        "US 10Y Yield": ("^TNX", None),
-        "US CPI Trend": ("US CPI Trend", score_cpi_yoy),
-        "Korea Base Rate": ("Korea Base Rate", score_korea_rate),
-        "USD/KRW": ("KRW=X", score_usdkrw),
-        "Dollar Index Trend": ("DX-Y.NYB", score_dollar_index),
-        "Bitcoin 200D Trend": ("BTC-USD ratio", score_btc_ratio),
-        "Stablecoin Supply Trend": ("Stablecoin Supply 30D", score_change),
-    }
-    for group_items in data.get("market_regime", {}).values():
-        for row in group_items:
-            mapped = mapping.get(row.get("name"))
-            if not mapped:
-                continue
-            source_key, scorer = mapped
-            item = values.get(source_key)
-            if not item:
-                if row.get("name") == "US 10Y Yield":
-                    item = values.get("DGS10")
-            if not item:
-                if not row.get("data_status"):
-                    row["data_status"] = "캐시" if row.get("last_updated") else "샘플"
-                continue
-            try:
-                value = round(float(item["value"]), 3)
-                if row.get("name") == "US 10Y Yield":
-                    value = round(normalize_tnx(value), 3)
-                row["value"] = value
-                row["last_updated"] = item.get("date") or item.get("time") or snapshot.get("generated_at")
-                if item.get("score") is not None:
-                    row["score"] = item["score"]
-                    row["signal"] = item.get("signal", row.get("signal", ""))
-                elif scorer:
-                    row["score"], row["signal"] = scorer(value)
-                row["source"] = item.get("source", "")
-                row["source_url"] = item.get("source_url", "")
-                row["official"] = bool(item.get("official", False))
-                row["data_status"] = "캐시" if snapshot.get("cache_retained") else "최신"
-            except (TypeError, ValueError):
-                continue
-
-    dynamic_groups = {
-        "macro": [
-            "US Real Yield",
-            "US Yield Curve",
-            "US Unemployment Rate",
-            "US Payroll 1M Change",
-        ],
-        "liquidity": [
-            "US Net Liquidity 4W",
-            "US HY OAS",
-            "US Financial Conditions",
-            "Treasury Cash 20D Change",
-        ],
-        "risk": ["VIX"],
-        "positioning": ["CFTC S&P Asset Manager Positioning", "CFTC Dollar Asset Manager Positioning"],
-    }
-    for group, names in dynamic_groups.items():
-        rows = data.setdefault("market_regime", {}).setdefault(group, [])
-        existing = {row.get("name"): row for row in rows}
-        for name in names:
-            item = values.get(name)
-            if not item:
-                continue
-            row = existing.get(name, {"name": name})
-            row.update(
-                {
-                    "value": item.get("value"),
-                    "unit": item.get("unit", ""),
-                    "score": item.get("score", 50),
-                    "signal": item.get("signal", "확인 필요"),
-                    "last_updated": item.get("date") or item.get("time") or snapshot.get("generated_at"),
-                    "source": item.get("source", ""),
-                    "source_url": item.get("source_url", ""),
-                    "official": bool(item.get("official", False)),
-                    "data_status": "캐시" if snapshot.get("cache_retained") else "최신",
-                    "purpose": item.get("purpose", ""),
-                }
-            )
-            if name not in existing:
-                rows.append(row)
-
-    index_rows = []
-    for name, source_key, unit in [
-        ("S&P 500 Index", "^GSPC", "index"),
-        ("KOSPI Index", "^KS11", "index"),
-    ]:
-        item = values.get("KRX KOSPI Official") if source_key == "^KS11" else values.get(source_key)
-        if not item:
-            item = values.get(source_key)
-        if not item:
-            continue
-        try:
-            value = round(float(item["value"]), 3)
-        except (TypeError, ValueError):
-            continue
-        score, signal = score_index_level(value)
-        index_rows.append(
-            {
-                "name": name,
-                "value": value,
-                "unit": unit,
-                "score": score,
-                "signal": signal,
-                "last_updated": item.get("date") or item.get("time") or snapshot.get("generated_at"),
-                "source": item.get("source", ""),
-                "source_url": item.get("source_url", ""),
-                "official": bool(item.get("official", False)),
-                "data_status": "캐시" if snapshot.get("cache_retained") else "최신",
-            }
-        )
-    if index_rows:
-        data.setdefault("market_regime", {})["indices"] = index_rows
-    data["as_of"] = datetime.now().strftime("%Y-%m-%d")
-    SAMPLE_DATA_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-
-
-def build_external_snapshot() -> dict[str, Any]:
-    previous = {}
-    if SNAPSHOT_PATH.exists():
-        try:
-            previous = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            previous = {}
-    snapshot: dict[str, Any] = {
-        "generated_at": datetime.now().isoformat(timespec="seconds"),
-        "status": k("\\uc218\\uc9d1 \\uc2dc\\ub3c4"),
-        "items": [],
-        "errors": [],
-        "notices": [],
-    }
-
-    fred_key = get_api_key("fred")
-    if fred_key:
-        for series in ["DGS10", "DTWEXBGS"]:
-            try:
-                latest = fred_latest(series, fred_key)
-                snapshot["items"].append({"source": "FRED", "name": series, **latest})
-            except Exception as exc:
-                snapshot["errors"].append(f"FRED {series}: {exc}")
-        try:
-            snapshot["items"].append({"source": "FRED", "name": "US CPI Trend", **fred_cpi_yoy(fred_key)})
-        except Exception as exc:
-            snapshot["errors"].append(f"FRED CPI YoY: {exc}")
-    else:
-        snapshot["errors"].append(k("FRED_API_KEY\\uac00 \\uc5c6\\uc5b4 FRED \\uc9c0\\ud45c\\ub294 \\uac74\\ub108\\ub6f0\\uc5c8\\uc2b5\\ub2c8\\ub2e4."))
-
-    ecos_key = get_api_key("ecos")
-    if ecos_key:
-        try:
-            snapshot["items"].append({"source": "ECOS", "name": "Korea Base Rate", **ecos_base_rate(ecos_key)})
-        except Exception as exc:
-            snapshot["errors"].append(f"ECOS 한국 기준금리: {exc}")
-    else:
-        snapshot["notices"].append(k("ECOS API \\ud0a4\\ub97c \\uc800\\uc7a5\\ud558\\uba74 \\ud55c\\uad6d\\uc740\\ud589 \\uae30\\uc900\\uae08\\ub9ac\\ub97c \\uacf5\\uc2dd \\ud1b5\\uacc4\\ub85c \\uac31\\uc2e0\\ud569\\ub2c8\\ub2e4."))
-
-    try:
-        snapshot["items"].append({"source": "CoinGecko", "data": coingecko_simple()})
-    except Exception as exc:
-        snapshot["errors"].append(f"CoinGecko: {exc}")
-
-    for symbol in ["^TNX", "KRW=X", "DX-Y.NYB", "^GSPC", "^KS11"]:
-        try:
-            snapshot["items"].append({"source": "Yahoo Finance", "name": symbol, **yahoo_last(symbol)})
-        except Exception as exc:
-            snapshot["errors"].append(f"Yahoo {symbol}: {exc}")
-
-    try:
-        snapshot["items"].append({"source": "Yahoo Finance", "name": "BTC-USD ratio", **yahoo_price_to_sma("BTC-USD")})
-    except Exception as exc:
-        snapshot["errors"].append(f"Yahoo BTC-USD ratio: {exc}")
-
-    krx_key = get_api_key("krx")
-    if krx_key:
-        try:
-            snapshot["items"].append({"source": "KRX Open API", "name": "KRX KOSPI Official", **krx_kospi_latest(krx_key)})
-        except Exception as exc:
-            snapshot["errors"].append(f"KRX KOSPI: {exc}")
-    else:
-        snapshot["notices"].append("KRX API 키를 저장하면 한국 지수를 공식 종가로 교차검증합니다.")
-
-    data_go_key = get_api_key("data_go_kr")
-    if data_go_key:
-        try:
-            snapshot["items"].append({"source": "공공데이터포털", "name": "005930 Official Close", **data_go_kr_stock_latest(data_go_key)})
-        except Exception as exc:
-            snapshot["errors"].append(f"공공데이터포털 005930: {exc}")
-    else:
-        snapshot["notices"].append("공공데이터포털 키를 저장하면 한국 종목 종가를 공식 데이터로 교차검증합니다.")
-
-    if not snapshot["items"] and not previous.get("items") and SAMPLE_DATA_PATH.exists():
-        try:
-            cached_sample = json.loads(SAMPLE_DATA_PATH.read_text(encoding="utf-8"))
-            cached_items = []
-            cached_times = []
-            for rows in cached_sample.get("market_regime", {}).values():
-                for row in rows:
-                    updated = row.get("last_updated")
-                    if updated:
-                        cached_times.append(str(updated))
-                        cached_items.append(
-                            {
-                                "source": k("\\ub85c\\uceec \\uc815\\uc0c1 \\uce90\\uc2dc"),
-                                "name": row.get("name"),
-                                "value": row.get("value"),
-                                "date": updated,
-                            }
-                        )
-            if cached_items:
-                previous = {
-                    "generated_at": max(cached_times),
-                    "status": k("\\uc9c1\\uc804 \\uce90\\uc2dc \\uc720\\uc9c0"),
-                    "items": cached_items,
-                    "errors": [],
-                    "notices": [k("\\uc678\\ubd80 \\uc5f0\\uacb0 \\uc2e4\\ud328\\ub85c \\uc0d8\\ud50c \\ub370\\uc774\\ud130\\uc758 \\uc9c1\\uc804 \\uc815\\uc0c1\\uac12\\uc744 \\uc720\\uc9c0\\ud569\\ub2c8\\ub2e4.")],
-                }
-        except (OSError, json.JSONDecodeError, TypeError):
-            pass
-    if not snapshot["items"] and previous.get("items"):
-        retained = dict(previous)
-        retained["errors"] = snapshot["errors"]
-        retained["notices"] = snapshot["notices"]
-        retained["refresh_attempted_at"] = snapshot["generated_at"]
-        retained["cache_retained"] = True
-        retained["status"] = k("\\uc9c1\\uc804 \\uce90\\uc2dc \\uc720\\uc9c0")
-        snapshot = retained
-    else:
-        snapshot["status"] = k("\\uc644\\ub8cc") if snapshot["items"] else k("\\ud655\\uc778 \\ud544\\uc694")
-    DATA_DIR.mkdir(exist_ok=True)
-    SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
-    update_sample_data(snapshot)
-    return snapshot
-
-
 def _source_item(
     source: str,
     name: str,
@@ -917,10 +728,14 @@ def _source_item(
 ) -> dict[str, Any]:
     value = float(payload["value"])
     score, signal = scorer(value) if scorer else (50, "수준 확인")
+    extra: dict[str, Any] = {}
+    if payload.get("name") and payload.get("name") != name:
+        extra["item_label"] = payload["name"]
     return {
+        **payload,
+        **extra,
         "source": source,
         "name": name,
-        **payload,
         "value": round(value, 4),
         "unit": payload.get("unit") or unit,
         "score": score,
@@ -1122,13 +937,13 @@ def _yahoo_item(symbol: str, name: str | None = None, scorer: Any | None = None,
     )
 
 
-def _yahoo_trend_item(symbol: str, name: str, purpose: str) -> dict[str, Any]:
+def _yahoo_trend_item(symbol: str, name: str, purpose: str, scorer: Any = score_equity_trend) -> dict[str, Any]:
     payload = yahoo_price_to_sma(symbol)
     return _source_item(
         "Yahoo Finance",
         name,
         payload,
-        score_btc_ratio,
+        scorer,
         "현재가/200일선",
         purpose,
         payload["source_url"],
@@ -1318,18 +1133,18 @@ def build_external_snapshot() -> dict[str, Any]:
     for label, symbol, name, scorer, unit in yahoo_levels:
         jobs[label] = lambda sy=symbol, n=name, sc=scorer, u=unit: _yahoo_item(sy, n, sc, u)
     yahoo_trends = [
-        ("Yahoo 비트코인", "BTC-USD", "Bitcoin 200D Trend", "비트코인의 장기 추세로 위험선호를 보조 확인합니다."),
-        ("Yahoo S&P 추세", "^GSPC", "S&P 500 200D Trend", "대형주 지수의 장기 추세를 확인합니다."),
-        ("Yahoo 러셀 추세", "^RUT", "Russell 2000 200D Trend", "중소형주의 참여도를 확인하는 보조 지표입니다."),
-        ("Yahoo 반도체 추세", "SOXX", "Semiconductor 200D Trend", "반도체 업종의 장기 상대 추세를 확인합니다."),
-        ("Yahoo 하이일드 추세", "HYG", "High Yield ETF 200D Trend", "하이일드 채권 가격 추세로 신용 위험을 교차 확인합니다."),
-        ("Yahoo 장기채 추세", "TLT", "Long Treasury 200D Trend", "미국 장기채 가격 추세로 금리 방향을 교차 확인합니다."),
-        ("Yahoo 구리 추세", "HG=F", "Copper 200D Trend", "구리 가격의 장기 추세로 제조업 경기 민감도를 봅니다."),
-        ("Yahoo 금 추세", "GC=F", "Gold 200D Trend", "금 가격의 장기 추세로 안전자산 선호를 봅니다."),
-        ("Yahoo 유가 추세", "CL=F", "Oil 200D Trend", "원유 가격의 장기 추세로 물가와 에너지 업종을 봅니다."),
+        ("Yahoo 비트코인", "BTC-USD", "Bitcoin 200D Trend", "비트코인의 장기 추세로 위험선호를 보조 확인합니다.", score_btc_ratio),
+        ("Yahoo S&P 추세", "^GSPC", "S&P 500 200D Trend", "대형주 지수의 장기 추세를 확인합니다.", score_equity_trend),
+        ("Yahoo 러셀 추세", "^RUT", "Russell 2000 200D Trend", "중소형주의 참여도를 확인하는 보조 지표입니다.", score_equity_trend),
+        ("Yahoo 반도체 추세", "SOXX", "Semiconductor 200D Trend", "반도체 업종의 장기 상대 추세를 확인합니다.", score_equity_trend),
+        ("Yahoo 하이일드 추세", "HYG", "High Yield ETF 200D Trend", "하이일드 채권 가격 추세로 신용 위험을 교차 확인합니다.", score_equity_trend),
+        ("Yahoo 장기채 추세", "TLT", "Long Treasury 200D Trend", "미국 장기채 가격 추세로 금리 방향을 교차 확인합니다.", score_bond_trend),
+        ("Yahoo 구리 추세", "HG=F", "Copper 200D Trend", "구리 가격의 장기 추세로 제조업 경기 민감도를 봅니다.", score_equity_trend),
+        ("Yahoo 금 추세", "GC=F", "Gold 200D Trend", "금 가격의 장기 추세로 안전자산 선호를 봅니다.", score_gold_trend),
+        ("Yahoo 유가 추세", "CL=F", "Oil 200D Trend", "원유 가격의 장기 추세로 물가와 에너지 업종을 봅니다.", score_oil_trend),
     ]
-    for label, symbol, name, purpose in yahoo_trends:
-        jobs[label] = lambda sy=symbol, n=name, p=purpose: _yahoo_trend_item(sy, n, p)
+    for label, symbol, name, purpose, scorer in yahoo_trends:
+        jobs[label] = lambda sy=symbol, n=name, p=purpose, sc=scorer: _yahoo_trend_item(sy, n, p, sc)
 
     ecos_key = get_api_key("ecos")
     if ecos_key:

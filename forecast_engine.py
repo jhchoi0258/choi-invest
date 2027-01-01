@@ -70,7 +70,7 @@ def _state_probabilities(score: float) -> dict[int, float]:
 def _axis_badge(score: float) -> tuple[str, str]:
     if score >= 60:
         return "순풍 (우호적)", "positive"
-    if score < 46:
+    if score < 48:
         return "역풍 (부담 구간)", "negative"
     return "중립 (혼조세)", "caution"
 
@@ -112,10 +112,16 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
     oil_ratio = _usable_val(lookup, "Oil 200D Trend")
     infl_score = _avg_scores(lookup, ["US CPI Trend", "Oil 200D Trend"], 50.0)
     if cpi is not None and cpi >= 3.2:
-        infl_meaning = (
-            f"미국 소비자물가({cpi:.1f}%)가 목표치(2%)보다 아직 높아 금리가 쉽게 내려가지 못하는 '끈적한 물가' 상태입니다. "
-            "가격 결정력이 있는 독점적 기업이 원가 상승을 이겨냅니다."
-        )
+        if oil_ratio is not None and oil_ratio <= 0.97:
+            infl_meaning = (
+                f"미국 소비자물가({cpi:.1f}%)는 목표치(2%)보다 아직 높지만, 국제유가({oil_ratio:.2f}배)가 장기 평균 아래로 안정되어 추가 원가 인플레이션 충격은 제한적입니다. "
+                "가격 결정력이 높은 우량 기업이 유리합니다."
+            )
+        else:
+            infl_meaning = (
+                f"미국 소비자물가({cpi:.1f}%)가 목표치(2%)보다 아직 높아 금리가 쉽게 내려가지 못하는 '끈적한 물가' 상태입니다. "
+                "가격 결정력이 있는 독점적 기업이 원가 상승을 이겨냅니다."
+            )
     elif cpi is not None:
         infl_meaning = f"물가 상승률({cpi:.1f}%)이 안정권에 가까워져 중앙은행이 시장에 우호적으로 대응할 여지가 넓어졌습니다."
     else:
@@ -578,8 +584,9 @@ def simulate_scenarios(drivers: list[dict[str, Any]], analysis: dict[str, Any]) 
 def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     desk = analysis.get("research_desk") or {}
     rows = desk.get("equity_research") or []
+    lookup = _regime_map(analysis.get("market_regime", {}))
+    usdkrw_live = _usable_val(lookup, "USD/KRW")
     driver_map = {d["id"]: d for d in drivers}
-    fx_score = driver_map.get("fx", {}).get("score", 50.0)
     rates_score = driver_map.get("rates", {}).get("score", 50.0)
 
     outlooks: dict[str, dict[str, Any]] = {}
@@ -631,7 +638,7 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
         supply_score = _num(kis_supply.get("supply_score"))
         if kis_supply.get("summary_ko"):
             parts.append(str(kis_supply["summary_ko"]))
-        elif is_kr_export and fx_score < 48:
+        elif is_kr_export and usdkrw_live is not None and usdkrw_live >= 1400:
             parts.append("현재 고환율(원화 약세) 환경은 달러 매출 비중이 큰 이 기업의 원화 환산 실적에 긍정적 방어막이 됩니다.")
         elif rates_score < 45 and f_pe is not None and f_pe >= 32:
             parts.append(f"예상 PER({f_pe:.1f}배)이 높은 편이라 금리가 튈 때 주가가 흔들릴 수 있으므로 분할 접근이 필수입니다.")
@@ -737,13 +744,13 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
         },
         {
             "badge": "가장 큰 걸림돌",
-            "tone": "negative" if weakest["score"] < 46 else "caution",
+            "tone": "negative" if weakest["score"] < 48 else "caution",
             "title": f"{weakest['title'][2:]} ({weakest['key_figure']})",
             "meaning": weakest["meaning"],
         },
         {
             "badge": "실전 행동 결론",
-            "tone": "caution" if m_score < 63 else "positive",
+            "tone": "caution" if m_score < 60 else "positive",
             "title": top1["cash_guide"],
             "meaning": f"{top1['action_plan']}" + (f" (현재 상대 우위 업종: {', '.join(lead_sectors)})" if lead_sectors else ""),
         },

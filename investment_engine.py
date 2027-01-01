@@ -250,9 +250,9 @@ def market_score(data: dict[str, Any], weights: dict[str, float]) -> DirectionRe
             total_count,
         )
     score = weighted_score(group_scores, active_weights)
-    if score >= 65:
+    if score >= 60:
         label, explanation = KO["risk_on"], KO["risk_on_exp"]
-    elif score >= 50:
+    elif score >= 48:
         label, explanation = KO["neutral"], KO["neutral_exp"]
     else:
         label, explanation = KO["defensive"], KO["defensive_exp"]
@@ -312,27 +312,33 @@ def remove_watch_stock(ticker: str) -> None:
 
 def build_risk_alerts(analysis: dict[str, Any]) -> list[dict[str, Any]]:
     alerts: list[dict[str, Any]] = []
+    non_alert_items = {"Gold 200D Trend", "Treasury Cash Balance", "S&P 500 Index", "KOSPI Index"}
     for group, items in analysis["market_regime"].items():
+        if group == "indices":
+            continue
         for item in items:
-            if not item.get("usable") or item.get("score") is None:
+            if not item.get("usable") or item.get("score") is None or item.get("name") in non_alert_items:
                 continue
             score = float(item["score"])
             if score <= 45:
+                raw_name = str(item.get("name") or "")
+                ko_label = macro_label(raw_name)
+                source_display = f"{ko_label} ({raw_name})" if ko_label != raw_name else raw_name
                 alerts.append(
                     {
                         "level": KO["high"] if score <= 40 else KO["medium"],
-                        "source": item["name"],
-                        "message": k("\\uc810\\uc218\\uac00 \\ub0ae\\uc544 \\uc2dc\\uc7a5 \\ubd80\\ub2f4 \\uc2e0\\ud638\\ub85c \\ubd04\\ub2c8\\ub2e4."),
+                        "source": source_display,
+                        "message": "점수가 낮아 시장 부담 신호로 봅니다.",
                         "score": score,
                     }
                 )
     for stock in analysis["stocks"]:
-        if stock["risk"] < 50:
+        if safe_float(stock.get("risk", 55)) < 48:
             alerts.append(
                 {
                     "level": KO["medium"],
                     "source": stock["ticker"],
-                    "message": k("\\ub9ac\\uc2a4\\ud06c \\uc810\\uc218\\uac00 \\ub0ae\\uc544 \\ubcc0\\ub3d9\\uc131 \\uad00\\ub9ac\\uac00 \\ud544\\uc694\\ud569\\ub2c8\\ub2e4."),
+                    "message": "재무·변동성 안전 점수가 낮아 비중 및 변동성 관리가 필요합니다.",
                     "score": stock["risk"],
                 }
             )
@@ -341,8 +347,8 @@ def build_risk_alerts(analysis: dict[str, Any]) -> list[dict[str, Any]]:
         alerts.append(
             {
                 "level": KO["medium"],
-                "source": k("\\ub274\\uc2a4/\\uacf5\\uc2dc"),
-                "message": k("\\uc8fc\\uc758 \\uc2e0\\ud638\\uac00 \\uc6b0\\ud638 \\uc2e0\\ud638\\ubcf4\\ub2e4 \\ub9ce\\uc2b5\\ub2c8\\ub2e4."),
+                "source": "뉴스/공시",
+                "message": "주의 신호가 우호 신호보다 많습니다.",
                 "score": 0,
             }
         )
@@ -495,10 +501,42 @@ def sector_item_matches(item: dict[str, Any], keywords: list[str]) -> bool:
     return False
 
 
+SECTOR_LEADER_TICKERS: dict[str, tuple[str, ...]] = {
+    "반도체/AI": ("NVDA", "AVGO", "TSM", "005930.KS", "000660.KS", "042700.KS"),
+    "빅테크/클라우드": ("MSFT", "GOOGL", "AMZN", "META", "AAPL", "035420.KS"),
+    "플랫폼/인터넷": ("035420.KS", "GOOGL", "META"),
+    "자동차/2차전지": ("005380.KS", "000270.KS", "373220.KS"),
+    "금융": ("105560.KS", "JPM"),
+    "헬스케어/바이오": ("207940.KS", "LLY"),
+    "에너지/원자재": ("267260.KS", "ETN"),
+    "방산/우주": ("012450.KS", "009540.KS"),
+    "코인/블록체인": (),
+    "소비/유통": ("AMZN",),
+}
+
+
+def _sector_leader_momentum(sector_name: str, screener_by_ticker: dict[str, dict[str, Any]]) -> float | None:
+    tickers = SECTOR_LEADER_TICKERS.get(sector_name, ())
+    if not tickers or not screener_by_ticker:
+        return None
+    scores = []
+    for tkr in tickers:
+        row = screener_by_ticker.get(tkr)
+        if not row:
+            continue
+        disc = safe_float(row.get("discovery_score"))
+        sup = safe_float(row.get("supply_score"))
+        if disc > 0:
+            scores.append(disc * 0.60 + (sup if sup > 0 else disc) * 0.40)
+    return round(sum(scores) / len(scores), 1) if scores else None
+
+
 def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     items = digest.get("items", [])
     market_regime = (analysis_seed or {}).get("market_regime", {})
     market_score_value = safe_float(getattr((analysis_seed or {}).get("market"), "score", 50))
+    screener_items = (((analysis_seed or {}).get("screener") or {}).get("items")) or []
+    screener_by_ticker = {str(r.get("ticker", "")).upper(): r for r in screener_items if r.get("ticker")}
     sectors: list[dict[str, Any]] = []
     for sector in SECTOR_DEFINITIONS:
         keywords = [keyword.lower() for keyword in sector["keywords"]]
@@ -507,15 +545,19 @@ def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] 
             if safe_float(item.get("impact_score")) > 0 and sector_item_matches(item, keywords):
                 matched.append(item)
         macro_score, macro_factors = sector_macro_score(sector["name"], market_regime, market_score_value)
+        leader_score = _sector_leader_momentum(sector["name"], screener_by_ticker)
+        if leader_score is not None:
+            macro_factors = list(macro_factors) + [f"대장주 수급·추세 {leader_score:.1f}"]
         if not matched:
-            action, action_reason = sector_action(macro_score, 0, 0, 0)
-            thesis, positives, risks, checkpoints = sector_professional_view(sector["name"], [], macro_factors, macro_score)
+            base_no_news = macro_score * 0.78 + leader_score * 0.22 if leader_score is not None else macro_score
+            action, action_reason = sector_action(base_no_news, 0, 0, 0)
+            thesis, positives, risks, checkpoints = sector_professional_view(sector["name"], [], macro_factors, base_no_news)
             sectors.append(
                 {
                     "name": sector["name"],
-                    "score": round(macro_score, 1),
-                    "percentile": f"{round(macro_score, 1)}%",
-                    "view": sector_view(macro_score),
+                    "score": round(base_no_news, 1),
+                    "percentile": f"{round(base_no_news, 1)}%",
+                    "view": sector_view(base_no_news),
                     "action": action,
                     "action_reason": action_reason,
                     "news_count": 0,
@@ -523,6 +565,7 @@ def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] 
                     "caution_count": 0,
                     "news_score": 50.0,
                     "macro_score": round(macro_score, 1),
+                    "leader_score": leader_score,
                     "market_score": round(market_score_value, 1),
                     "confidence": 20.0,
                     "unique_source_count": 0,
@@ -543,7 +586,10 @@ def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] 
         directional_count = supportive + caution
         confidence = min(95.0, 25 + min(len(matched), 20) * 1.5 + min(source_count, 8) * 4 + min(directional_count, 10) * 1.2)
         adjusted_news_score = 50 + (news_score - 50) * confidence / 100
-        score = max(0, min(100, adjusted_news_score * 0.50 + macro_score * 0.40 + market_score_value * 0.10))
+        if leader_score is not None:
+            score = max(0.0, min(100.0, adjusted_news_score * 0.40 + macro_score * 0.35 + leader_score * 0.15 + market_score_value * 0.10))
+        else:
+            score = max(0.0, min(100.0, adjusted_news_score * 0.48 + macro_score * 0.42 + market_score_value * 0.10))
         view = sector_view(score)
         action, action_reason = sector_action(score, supportive, caution, len(matched))
         thesis, positives, risks, checkpoints = sector_professional_view(sector["name"], news_factors + macro_factors, macro_factors, score)
@@ -561,6 +607,7 @@ def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] 
                 "news_score": round(news_score, 1),
                 "adjusted_news_score": round(adjusted_news_score, 1),
                 "macro_score": round(macro_score, 1),
+                "leader_score": leader_score,
                 "market_score": round(market_score_value, 1),
                 "confidence": round(confidence, 1),
                 "unique_source_count": source_count,
@@ -574,22 +621,25 @@ def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] 
                 "top_titles": [item.get("title", "") for item in sorted(matched, key=lambda row: row.get("impact_score", 0), reverse=True)[:3]],
             }
         )
-    sectors.sort(key=lambda row: (row["score"], row["news_count"]), reverse=True)
+    sectors.sort(key=lambda row: (row["score"], row.get("macro_score", 50), row["news_count"]), reverse=True)
     total = max(1, len(sectors) - 1)
     for index, row in enumerate(sectors):
         absolute_score = safe_float(row.get("score"))
-        relative_score = 82 - (index * 64 / total if total else 0)
+        # Preserve 75% true fundamental/macro/news/leader score with 25% gentle rank spread (68..32),
+        # eliminating the artificial 82->18 forced staircase distortion.
+        rank_anchor = 68.0 - (index * 36.0 / total if total else 0.0)
+        blended_score = max(0.0, min(100.0, absolute_score * 0.75 + rank_anchor * 0.25))
         if absolute_score < 35:
-            relative_score = min(relative_score, 35)
-        elif absolute_score < 45:
-            relative_score = min(relative_score, 55)
+            blended_score = min(blended_score, 36.0)
+        elif absolute_score < 42:
+            blended_score = min(blended_score, 48.0)
         row["absolute_score"] = round(absolute_score, 1)
-        row["score"] = round(relative_score, 1)
-        row["percentile"] = f"{round(relative_score, 1)}%"
-        row["view"] = sector_view(relative_score)
+        row["score"] = round(blended_score, 1)
+        row["percentile"] = f"{round(blended_score, 1)}%"
+        row["view"] = sector_view(blended_score)
         row["action"], row["action_reason"] = sector_rank_action(
             absolute_score,
-            relative_score,
+            blended_score,
             int(row.get("supportive_count", 0)),
             int(row.get("caution_count", 0)),
             int(row.get("news_count", 0)),
@@ -607,71 +657,111 @@ def sector_news_score(matched: list[dict[str, Any]]) -> tuple[float, list[str]]:
     for item in matched:
         impact = safe_float(item.get("impact_score"))
         credibility = max(1.0, safe_float(item.get("credibility")) or 3.0)
+        weight = credibility * (1.0 + min(1.2, impact / 70.0))
         stance = item.get("stance")
         if stance == k("\\uc6b0\\ud638"):
-            stance_score = 72 + min(18, impact * 0.25)
+            stance_score = 72 + min(16, impact * 0.22)
         elif stance == k("\\uc8fc\\uc758"):
-            stance_score = 28 - min(12, impact * 0.10)
+            stance_score = 28 - min(12, impact * 0.12)
         else:
-            stance_score = 50 + min(8, impact * 0.08)
-        weighted += stance_score * credibility
-        total_weight += credibility
+            stance_score = 50 + min(4, impact * 0.04)
+        weighted += stance_score * weight
+        total_weight += weight
     for item in top_rows:
         title = str(item.get("title", ""))[:54]
         stance = str(item.get("stance", ""))
         if title:
             factors.append(f"{stance}: {title}")
-    concentration_penalty = max(0, len(matched) - 30) * 0.25
-    return max(0, min(100, weighted / max(total_weight, 1) - concentration_penalty)), factors
+    return max(0.0, min(100.0, weighted / max(total_weight, 1.0))), factors
 
 
 def sector_macro_score(name: str, market_regime: dict[str, Any], market_score_value: float) -> tuple[float, list[str]]:
     profile = SECTOR_MACRO_PROFILES.get(name, {"base": 50, "tailwinds": [], "headwinds": []})
-    score = safe_float(profile.get("base", 50)) * 0.35 + market_score_value * 0.20
+    base = safe_float(profile.get("base", 50))
     factors: list[str] = []
+    tailwind_scores: list[float] = []
     for item_name in profile.get("tailwinds", []):
-        item_score = regime_item_score(market_regime, item_name, 50)
-        score += item_score * 0.12
+        if name == k("\\uc5d0\\ub108\\uc9c0/\\uc6d0\\uc790\\uc7ac") and item_name == "Oil 200D Trend":
+            oil_ratio = regime_item_value(market_regime, "Oil 200D Trend", 0.0)
+            if oil_ratio <= 0:
+                item_score = 50.0
+            elif oil_ratio >= 1.04:
+                item_score = 62.0
+            elif oil_ratio >= 0.97:
+                item_score = 50.0
+            else:
+                item_score = 43.0
+        else:
+            item_score = regime_item_score(market_regime, item_name, 50.0)
+        tailwind_scores.append(item_score)
         factors.append(f"{macro_label(item_name)} {round(item_score, 1)}")
+    headwind_scores: list[float] = []
     for item_name in profile.get("headwinds", []):
-        item_score = regime_item_score(market_regime, item_name, 50)
-        score += (100 - item_score) * -0.07 + item_score * 0.04
+        item_score = regime_item_score(market_regime, item_name, 50.0)
+        headwind_scores.append(item_score)
         factors.append(f"{macro_label(item_name)} {round(item_score, 1)}")
+
+    tailwind_avg = sum(tailwind_scores) / len(tailwind_scores) if tailwind_scores else 50.0
+    headwind_avg = sum(headwind_scores) / len(headwind_scores) if headwind_scores else 50.0
+    # Normalized centering: when all inputs are neutral (50.0), score equals profile base (~45..58).
+    score = (
+        base
+        + (market_score_value - 50.0) * 0.25
+        + (tailwind_avg - 50.0) * 0.42
+        + (headwind_avg - 50.0) * 0.33
+    )
+
     usdkrw = regime_item_value(market_regime, "USD/KRW", 0)
-    if profile.get("fx") == "export" and usdkrw >= 1450:
-        score += 5
-        factors.append(k("\\uc6d0/\\ub2ec\\ub7ec \\ud658\\uc728 \\uc218\\ucd9c\\uc8fc \\uc6b0\\ud638"))
-    if profile.get("fx") == "import" and usdkrw >= 1450:
-        score -= 7
-        factors.append(k("\\uc6d0/\\ub2ec\\ub7ec \\ud658\\uc728 \\ub0b4\\uc218/\\uc218\\uc785\\uc8fc \\ubd80\\ub2f4"))
-    if profile.get("style") == "growth" and regime_item_score(market_regime, "US 10Y Yield", 50) < 50:
-        score -= 4
-        factors.append(k("\\ubbf8\\uad6d \\uc7a5\\uae30\\uae08\\ub9ac \\uc131\\uc7a5\\uc8fc \\ubc38\\ub958\\uc5d0\\uc774\\uc158 \\ubd80\\ub2f4"))
+    if profile.get("fx") == "export" and usdkrw >= 1420:
+        score += 4
+        factors.append("원/달러 고환율 수출주 방어")
+    elif profile.get("fx") == "import" and usdkrw >= 1420:
+        score -= 6
+        factors.append("원/달러 고환율 내수·수입주 부담")
+    elif profile.get("fx") == "import" and 900 <= usdkrw <= 1340:
+        score += 3
+        factors.append("원화 환율 안정 내수·플랫폼 우호")
+    if profile.get("style") == "growth" and regime_item_score(market_regime, "US 10Y Yield", 50) < 45:
+        score -= 3.5
+        factors.append("미국 장기금리 성장주 밸류에이션 부담")
     if profile.get("style") == "risk" and regime_item_score(market_regime, "Bitcoin 200D Trend", 50) < 45:
-        score -= 10
-        factors.append(k("\\ube44\\ud2b8\\ucf54\\uc778 \\uc7a5\\uae30\\ucd94\\uc138 \\ud558\\ud68c"))
-    return max(0, min(100, score)), factors[:6]
+        score -= 9
+        factors.append("비트코인 장기추세 하회")
+    return max(0.0, min(100.0, score)), factors[:6]
 
 
 def macro_label(item_name: str) -> str:
     labels = {
-        "US 10Y Yield": k("\\ubbf8 10\\ub144\\ubb3c"),
-        "US CPI Trend": k("\\ubbf8 CPI"),
-        "USD/KRW": k("\\uc6d0/\\ub2ec\\ub7ec"),
-        "Global Liquidity Proxy": k("\\uae00\\ub85c\\ubc8c \\uc720\\ub3d9\\uc131"),
-        "Credit Spread Proxy": k("\\uc2e0\\uc6a9\\uc2a4\\ud504\\ub808\\ub4dc"),
-        "Dollar Index Trend": k("\\ub2ec\\ub7ec\\uc778\\ub371\\uc2a4"),
-        "Bitcoin 200D Trend": k("\\ube44\\ud2b8\\ucf54\\uc778 200D"),
-        "Stablecoin Supply Trend": k("\\uc2a4\\ud14c\\uc774\\ube14\\ucf54\\uc778"),
-        "S&P 500 Breadth": k("S&P500 \\uc2dc\\uc7a5\\ud3ed"),
-        "KOSPI Breadth": k("\\ucf54\\uc2a4\\ud53c \\uc2dc\\uc7a5\\ud3ed"),
+        "US 10Y Yield": "미 10년물 금리",
+        "US Real Yield": "미 10년 실질금리",
+        "US Yield Curve": "미 장단기금리차",
+        "US CPI Trend": "미 소비자물가(CPI)",
+        "US Unemployment Rate": "미 실업률",
+        "US Payroll 1M Change": "미 비농업 고용",
+        "Korea Base Rate": "한국 기준금리",
+        "USD/KRW": "원/달러 환율",
+        "Global Liquidity Proxy": "글로벌 유동성",
+        "Credit Spread Proxy": "신용스프레드",
+        "Dollar Index Trend": "달러인덱스",
+        "Bitcoin 200D Trend": "비트코인 200일 추세",
+        "Stablecoin Supply Trend": "스테이블코인 공급",
+        "S&P 500 Breadth": "S&P500 시장폭",
+        "KOSPI Breadth": "코스피 시장폭",
         "US Net Liquidity 4W": "미국 순유동성 4주 변화",
         "US HY OAS": "미국 하이일드 스프레드",
         "US Financial Conditions": "미국 금융여건",
+        "Treasury Cash 20D Change": "미 재무부 현금(TGA) 변화",
         "US Trade Weighted Dollar 4W": "무역가중 달러 4주 변화",
         "S&P 500 200D Trend": "S&P 500 장기 추세",
         "Russell 2000 200D Trend": "러셀 2000 장기 추세",
         "Semiconductor 200D Trend": "반도체 장기 추세",
+        "VIX": "VIX 변동성지수",
+        "High Yield ETF 200D Trend": "하이일드 ETF 장기 추세",
+        "Long Treasury 200D Trend": "미 장기국채 ETF 추세",
+        "CFTC S&P Asset Manager Positioning": "CFTC S&P 기관 선물 포지션",
+        "CFTC Dollar Asset Manager Positioning": "CFTC 달러 기관 선물 포지션",
+        "Copper 200D Trend": "구리 장기 추세",
+        "Gold 200D Trend": "금 장기 추세",
         "Oil 200D Trend": "유가 장기 추세",
     }
     return labels.get(item_name, item_name)
@@ -695,22 +785,22 @@ def sector_rank_action(absolute_score: float, relative_score: float, supportive:
             k("\\uc815\\ubcf4 \\ubd80\\uc871, \\uad00\\ub9dd"),
             k("\\uac70\\uc2dc \\ubc30\\uacbd\\ub9cc\\uc73c\\ub85c\\ub294 \\ud655\\uc2e0\\ud558\\uae30 \\uc5b4\\ub835\\uc2b5\\ub2c8\\ub2e4. \\uad00\\ub828 \\ub274\\uc2a4\\uc640 \\uc2e4\\uc801 \\uac00\\uc774\\ub358\\uc2a4 \\ud655\\uc778 \\uc804\\uae4c\\uc9c0 \\uad00\\ub9dd\\uc774 \\ud569\\ub9ac\\uc801\\uc785\\ub2c8\\ub2e4."),
         )
-    if relative_score >= 72 and absolute_score >= 58 and supportive >= caution:
+    if relative_score >= 62 and absolute_score >= 56 and supportive >= caution:
         return (
             k("\\uc0c1\\ub300 \\uc6b0\\uc704, \\ubd84\\ud560 \\uad00\\uc2ec"),
             k("\\uc804\\uccb4 \\uc2dc\\uc7a5\\uc740 \\uc911\\ub9bd\\uc5d0 \\uac00\\uae5d\\uc9c0\\ub9cc, \\ud574\\ub2f9 \\uc139\\ud130\\ub294 \\ub274\\uc2a4 \\ubaa8\\uba58\\ud140\\uacfc \\uac70\\uc2dc \\uc9c0\\ud45c \\uc870\\ud569\\uc774 \\uc0c1\\ub300\\uc801\\uc73c\\ub85c \\uc591\\ud638\\ud569\\ub2c8\\ub2e4. \\ub300\\uc7a5\\uc8fc \\uc870\\uc815 \\uc2dc \\ubd84\\ud560 \\uad00\\uc2ec\\uc774 \\uac00\\ub2a5\\ud569\\ub2c8\\ub2e4."),
         )
-    if relative_score >= 72 and absolute_score >= 49:
+    if relative_score >= 56 and absolute_score >= 50:
         return (
             "중립권 내 상대 우위",
-            "추적 섹터 중 순위는 높지만 절대점수는 중립권입니다. 매수 확대보다 실적·수급 확인과 대장주 조정 관찰이 우선입니다.",
+            "추적 섹터 중 순위가 높고 거시·수급 여건이 비교적 양호합니다. 추격매수보다 실적·수급이 검증된 대장주 분할 접근이 우선입니다.",
         )
-    if relative_score >= 60:
+    if relative_score >= 52:
         return (
             k("\\uc120\\ubcc4 \\uad00\\uc2ec"),
             k("\\uc139\\ud130 \\uc804\\uccb4 \\ubca0\\ud305\\ubcf4\\ub2e4 \\uc774\\uc775 \\uac00\\uc2dc\\uc131\\uc774 \\ub192\\uc740 \\ub300\\uc7a5\\uc8fc \\uc911\\uc2ec\\uc73c\\ub85c \\uc555\\ucd95\\ud574 \\ubcf4\\ub294 \\uad6c\\uac04\\uc785\\ub2c8\\ub2e4."),
         )
-    if relative_score >= 45:
+    if relative_score >= 44:
         return (
             k("\\uc911\\ub9bd/\\ud655\\uc778 \\ud544\\uc694"),
             k("\\uc0c1\\ub300 \\uc21c\\uc704\\ub294 \\uc911\\uac04\\uad8c\\uc774\\uc9c0\\ub9cc \\ud638\\uc7ac\\uc640 \\ub9ac\\uc2a4\\ud06c\\uac00 \\ud63c\\uc7ac\\ub429\\ub2c8\\ub2e4. \\uc2e4\\uc801 \\ubc1c\\ud45c, \\uc218\\uae09, \\ud658\\uc728 \\ubcc0\\ud654\\ub97c \\ud655\\uc778\\ud55c \\ud6c4 \\uc811\\uadfc\\ud558\\ub294 \\ud3b8\\uc774 \\uc88b\\uc2b5\\ub2c8\\ub2e4."),
@@ -869,16 +959,30 @@ def build_reference_indicators(analysis_seed: dict[str, Any]) -> dict[str, Any]:
     crypto_score = regime_item_score(market_regime, "Bitcoin 200D Trend")
 
     def count_keywords(words: list[str]) -> int:
-        lowered = " ".join(str(item.get("title", "")).lower() for item in items)
-        return sum(lowered.count(word.lower()) for word in words)
+        matched_articles = 0
+        for item in items:
+            title = str(item.get("title", "")).lower()
+            if title and any(sector_keyword_matches(title, word) for word in words):
+                matched_articles += 1
+        return matched_articles
 
-    earnings_hits = count_keywords(["earnings", "guidance", "eps", "revenue", "profit", "실적", "가이던스"])
+    earnings_hits = count_keywords(["earnings", "guidance", "eps", "revenue", "profit", "실적", "가이던스", "영업이익"])
     valuation_hits = count_keywords(["valuation", "per", "pbr", "multiple", "expensive", "cheap", "밸류", "고평가", "저평가"])
-    revision_hits = count_keywords(["upgrade", "downgrade", "estimate", "forecast", "raised", "cut", "상향", "하향", "전망"])
-    flow_hits = count_keywords(["foreign", "inflow", "outflow", "etf", "fund", "기관", "외국인", "순매수", "순매도", "자금"])
+    revision_hits = count_keywords(["upgrade", "downgrade", "estimate", "forecast", "raised", "상향", "하향", "목표주가"])
+    flow_hits = count_keywords(["foreign", "inflow", "outflow", "etf", "기관", "외국인", "순매수", "순매도", "수급"])
+
+    deep_rows = (analysis_seed.get("deep_research") or {}).get("items") or []
+    forward_pes = sorted(safe_float(r.get("forward_pe")) for r in deep_rows if 0 < safe_float(r.get("forward_pe")) < 120)
+    if forward_pes:
+        median_pe = forward_pes[len(forward_pes) // 2]
+        pe_base_score = clamp_score(78.0 - max(0.0, median_pe - 12.0) * 1.15 - min(valuation_hits, 8) * 1.0)
+        pe_raw = f"중앙 PER {median_pe:.1f}배 · 뉴스 {valuation_hits}건"
+    else:
+        pe_base_score = max(35.0, 62.0 - min(valuation_hits, 12) * 1.5)
+        pe_raw = f"{valuation_hits}{k('\\uac74 \\uac10\\uc9c0')}"
 
     valuation = [
-        pct_metric("PER/PBR/PSR/EV-EBITDA", max(35, 65 - valuation_hits * 2), k("\\ubc38\\ub958\\uc5d0\\uc774\\uc158 \\ubd80\\ub2f4 \\ub274\\uc2a4\\uac00 \\ub9ce\\uc744\\uc218\\ub85d \\uc810\\uc218\\ub97c \\ub0ae\\uac8c \\ubd05\\ub2c8\\ub2e4."), f"{valuation_hits}{k('\\uac74 \\uac10\\uc9c0')}"),
+        pct_metric("PER/PBR/PSR/EV-EBITDA", pe_base_score, "추적 종목 예상 PER 중앙값과 밸류에이션 뉴스 빈도를 함께 반영합니다.", pe_raw),
         pct_metric("FCF Yield", 55 + min(valuation_hits, 5), k("\\ud604\\uae08\\ucc3d\\ucd9c\\ub825\\uc740 \\uc7a5\\uae30 \\ud22c\\uc790 \\uc9c8\\uc744 \\ubcf4\\ub294 \\ud575\\uc2ec \\uc9c0\\ud45c\\uc785\\ub2c8\\ub2e4."), k("\\ub300\\uc6a9 \\ud310\\ub2e8")),
     ]
     earnings = [
@@ -913,8 +1017,10 @@ def build_reference_indicators(analysis_seed: dict[str, Any]) -> dict[str, Any]:
         pct_metric(row["name"], safe_float(row.get("score")), row["summary"], f"{row.get('news_count', 0)}{k('\\uac74')}")
         for row in sectors[:5]
     ]
+    usdkrw_val = regime_item_value(market_regime, "USD/KRW")
+    fx_band_label = f"원/달러 환율 ({int(usdkrw_val // 100) * 100}원대)" if usdkrw_val >= 900 else "원/달러 환율 여건"
     fx = [
-        pct_metric(k("\\uc6d0/\\ub2ec\\ub7ec 1500\\uc6d0\\ub300"), regime_item_score(market_regime, "USD/KRW"), k("\\uc218\\ucd9c\\uc8fc\\ub294 \\uc77c\\ubd80 \\uc218\\ud61c, \\ub0b4\\uc218/\\uc218\\uc785 \\ube44\\uc911 \\uae30\\uc5c5\\uc740 \\ubd80\\ub2f4\\uc73c\\ub85c \\ud310\\ub2e8\\ud569\\ub2c8\\ub2e4."), f"{regime_item_value(market_regime, 'USD/KRW')} KRW"),
+        pct_metric(fx_band_label, regime_item_score(market_regime, "USD/KRW"), k("\\uc218\\ucd9c\\uc8fc\\ub294 \\uc77c\\ubd80 \\uc218\\ud61c, \\ub0b4\\uc218/\\uc218\\uc785 \\ube44\\uc911 \\uae30\\uc5c5\\uc740 \\ubd80\\ub2f4\\uc73c\\ub85c \\ud310\\ub2e8\\ud569\\ub2c8\\ub2e4."), f"{usdkrw_val} KRW"),
         pct_metric(k("\\ub2ec\\ub7ec \\uac15\\uc138"), regime_item_score(market_regime, "US Trade Weighted Dollar 4W"), "무역가중 달러의 4주 강세가 완화되는지 확인합니다.", f"{regime_item_value(market_regime, 'US Trade Weighted Dollar 4W')}%"),
         pct_metric(k("\\ube45\\ud14c\\ud06c \\ud658\\uc728 \\ubbfc\\uac10\\ub3c4"), safe_float(bigtech.get("score", 50)), k("\\ud574\\uc678 \\ub9e4\\ucd9c \\ube44\\uc911\\uc774 \\ub192\\uc544 \\ud658\\uc728\\uacfc \\ub9c8\\uc9c4 \\uc601\\ud5a5\\uc744 \\ud568\\uaed8 \\ubd10\\uc57c \\ud569\\ub2c8\\ub2e4."), f"{bigtech.get('news_count',0)}{k('\\uac74')}"),
     ]
@@ -1424,7 +1530,7 @@ def build_ai_research_brief(analysis: dict[str, Any]) -> dict[str, Any]:
     weak_sectors = sectors[-3:]
     market = analysis["market"]
     tone = "공격적 확대보다는 선별 압축"
-    if safe_float(market.score) >= 65:
+    if safe_float(market.score) >= 60:
         tone = "우량 성장주와 주도 섹터 중심의 분할 확대"
     elif safe_float(market.score) < 48:
         tone = "현금 비중과 방어적 리스크 관리 우선"
@@ -1446,7 +1552,7 @@ def build_ai_research_brief(analysis: dict[str, Any]) -> dict[str, Any]:
         ],
         "confidence": 35,
         "drivers": [],
-        "limitations": ["OpenAI API 키가 없어 규칙 기반 점수와 키워드 빈도로 작성했습니다."],
+        "limitations": ["AI API(Gemini/OpenAI) 응답이 없어 내장 규칙 기반 점수와 키워드 빈도로 작성했습니다."],
         "method": "규칙 기반 대체 분석",
         "generated_at": digest_summary.get("generated_at"),
     }
@@ -1541,6 +1647,7 @@ def build_data_quality(analysis: dict[str, Any]) -> dict[str, Any]:
                 "coverage": coverage,
                 "valuation": valuation_ok,
                 "cached_fields": detail.get("cached_fields", []),
+                "cached_fields_as_of": detail.get("cached_fields_as_of"),
             }
         )
     usable_research = [row for row in research_rows if row["ready"]]
@@ -1635,9 +1742,16 @@ def build_data_quality(analysis: dict[str, Any]) -> dict[str, Any]:
     missing_valuation = [row["ticker"] for row in research_rows if not row["valuation"]]
     if missing_valuation:
         warnings.append(f"밸류에이션 원자료 미수집: {', '.join(missing_valuation[:8])}")
-    cached_research = [row["ticker"] for row in research_rows if row.get("cached_fields")]
-    if cached_research:
-        warnings.append(f"직전 상세 캐시 일부 사용: {', '.join(cached_research[:8])}")
+    stale_cached_research = []
+    for row in research_rows:
+        if not row.get("cached_fields"):
+            continue
+        as_of_dt = parse_timestamp(row.get("cached_fields_as_of"))
+        age_h = (datetime.now() - as_of_dt).total_seconds() / 3600.0 if as_of_dt else 999.0
+        if age_h > 24.0:
+            stale_cached_research.append(row["ticker"])
+    if stale_cached_research:
+        warnings.append(f"24시간 경과 상세 캐시 일부 사용: {', '.join(stale_cached_research[:8])}")
     ai_available = ai_snapshot.get("status") == "완료"
     return {
         "score": score,
@@ -2204,6 +2318,7 @@ def analyze(data: dict[str, Any], config: dict[str, Any], persist_history: bool 
         "api_key_status": api_key_status(),
         "scheduler_status": load_scheduler_status(),
         "trade_journal": load_journal(),
+        "screener": load_screener_snapshot(),
     }
     result["sector_analysis"] = build_sector_analysis(result["daily_digest"], result)
     result["risk_alerts"] = build_risk_alerts(result)
@@ -2213,10 +2328,47 @@ def analyze(data: dict[str, Any], config: dict[str, Any], persist_history: bool 
     result["decision_center"] = build_decision_center(quality, market)
     result["research_desk"] = build_research_desk(result)
     result["research_desk"]["data_quality"] = quality
+
+    # Sync legacy watchlist stock rows with live fundamental/regulatory/technical equity_research scores
+    eq_by_ticker = {
+        str(row.get("ticker", "")).upper(): row
+        for row in result["research_desk"].get("equity_research", [])
+    }
+    synced_any = False
+    for stock in result["stocks"]:
+        eq_row = eq_by_ticker.get(str(stock.get("ticker", "")).upper())
+        if not eq_row or not (eq_row.get("deep_data") or eq_row.get("regulatory_data")):
+            continue
+        comp_map = {str(c.get("name")): safe_float(c.get("score")) for c in eq_row.get("components", [])}
+        tech = (eq_row.get("deep_data") or {}).get("technicals") or {}
+        vol_20d = safe_float(tech.get("volatility_20d")) or 28.0
+        vol_safety = clamp_score(84.0 - max(0.0, vol_20d - 16.0) * 1.15)
+        fin_safety = comp_map.get("재무 건전성", safe_float(stock.get("risk", 55)))
+        live_val = round(comp_map.get("밸류에이션", safe_float(stock.get("valuation", 55))), 1)
+        live_qual = round(comp_map.get("사업 품질", safe_float(stock.get("quality", 55))), 1)
+        live_trend = round(comp_map.get("가격 추세", safe_float(stock.get("trend", 55))), 1)
+        live_risk = round(clamp_score(fin_safety * 0.65 + vol_safety * 0.35), 1)
+        stock.update(
+            {
+                "valuation": live_val,
+                "quality": live_qual,
+                "trend": live_trend,
+                "risk": live_risk,
+                "score": round(safe_float(eq_row.get("score", stock["score"])), 1),
+                "direction": str(eq_row.get("opinion") or stock["direction"]),
+            }
+        )
+        stock["explanation"] = explain_stock(stock)
+        eq_row.update({"valuation": live_val, "quality": live_qual, "trend": live_trend, "risk": live_risk})
+        synced_any = True
+    if synced_any:
+        result["stocks"].sort(key=lambda item: item["score"], reverse=True)
+        result["risk_alerts"] = build_risk_alerts(result)
+        result["reference_indicators"] = build_reference_indicators(result)
+
     apply_decision_gate(result)
     result["forecast"] = build_forecast_report(result)
     result["backtest"] = load_backtest_report()
-    result["screener"] = load_screener_snapshot()
     result["news_synthesis"] = build_thematic_news_synthesis(result.get("daily_digest", {}), result.get("ai_analysis", {}))
     stock_outlooks = result["forecast"].get("stock_outlooks", {})
     for row in result["research_desk"].get("equity_research", []):

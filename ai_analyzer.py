@@ -245,7 +245,7 @@ def collect_ai_analysis() -> dict[str, Any]:
     settings = load_settings()
     analysis_cfg = settings.get("analysis", {})
     provider_pref = str(analysis_cfg.get("ai_provider") or "auto").lower()
-    gemini_model = str(analysis_cfg.get("gemini_model") or "gemini-2.5-flash")
+    gemini_model = str(analysis_cfg.get("gemini_model") or "gemini-3.5-flash-lite")
     openai_model = str(analysis_cfg.get("openai_model") or "gpt-5.6-terra")
     gemini_key = get_api_key("gemini")
     openai_key = get_api_key("openai")

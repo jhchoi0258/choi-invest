@@ -31,7 +31,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.7"
+APP_VERSION = "2027.01.02.8"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -198,6 +198,22 @@ SIGNAL_LABELS = {
     "Payroll contraction": "일자리 감소 경고",
     "Risk appetite positive": "위험선호 심리 양호",
     "Risk appetite weak": "위험선호 심리 위축",
+    "Uptrend intact": "장기 상승 추세 유지",
+    "Trend neutral": "장기 추세선 부근 중립",
+    "Below long-term trend": "200일선 소폭 하회",
+    "Downtrend caution": "장기 추세 약화 주의",
+    "Oil cost contained": "유가 원가 부담 안정",
+    "Oil cost firming": "유가 원가 완만한 상승",
+    "Oil inflation shock": "유가 급등·물가 부담",
+    "Demand slowdown watch": "유가 급락·수요 둔화 관찰",
+    "Safe-haven neutral": "안전자산 선호 중립",
+    "Safe-haven bid": "안전자산 선호 유입",
+    "Safe-haven crowding": "안전자산 과열 쏠림",
+    "Safe-haven calm": "안전자산 쏠림 완화",
+    "Duration supportive": "장기채 강세·금리 완화",
+    "Rate pressure moderate": "장기채 중립·금리 보통",
+    "Long-bond pressure": "장기채 약세·금리 부담",
+    "Long-bond selloff": "장기채 급락·고금리 압박",
     "Positioning balanced": "포지션 균형",
     "Crowded long": "매수 포지션 과열",
     "Crowded short": "매도 포지션 과열",
@@ -348,7 +364,7 @@ def score_tone(score: Any) -> str:
         val = float(score)
     except (TypeError, ValueError):
         return "neutral"
-    return "positive" if val >= 60 else ("negative" if val < 46 else "caution")
+    return "positive" if val >= 60 else ("negative" if val < 48 else "caution")
 
 
 def dday_badge(date_text: Any) -> str:
@@ -2319,7 +2335,7 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
         <summary>🔑 Google Gemini · 한투 계좌 · 텔레그램 알림 암호화 저장 · ⏰ 자동 수집 예약</summary>
         <div style="background:var(--accent-soft);border:1px solid var(--good-line);border-radius:10px;padding:0.85rem 1rem;margin-bottom:0.9rem;font-size:0.88rem">
           <strong>💡 OpenAI 대신 Google Gemini 연결 안내:</strong>
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"><strong>Google AI Studio (키 발급 바로가기 ↗)</strong></a>에 구글 계정으로 로그인해 <b>Create API key</b>를 누르면 <b>별도 크레딧 결제 없이 무료 티어(Free Tier)</b>로 <code>gemini-2.5-flash</code> 모델을 바로 사용할 수 있습니다. 발급받은 키를 아래 첫 번째 칸에 붙여넣고 [API 키 저장]을 눌러주세요.
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer"><strong>Google AI Studio (키 발급 바로가기 ↗)</strong></a>에 구글 계정으로 로그인해 <b>Create API key</b>를 누르면 <b>별도 크레딧 결제 없이 무료 티어(Free Tier)</b>로 <code>gemini-3.5-flash-lite</code> 모델을 바로 사용할 수 있습니다. 발급받은 키를 아래 첫 번째 칸에 붙여넣고 [API 키 저장]을 눌러주세요.
         </div>
         <form method="post" action="/settings/api" style="margin-bottom:1.1rem">
           <input type="hidden" name="return_tab" value="news">
