@@ -31,7 +31,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.2"
+APP_VERSION = "2027.01.02.3"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -1416,13 +1416,13 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
 
       <form class="filter-bar auto-ticker-form" method="post" action="/watchlist/add" style="background:var(--soft);padding:0.85rem 1rem;border-radius:12px;border:1px solid var(--line)">
         <input type="hidden" name="return_tab" value="stocks">
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;flex:1;align-items:center">
-          <div class="lookup" style="min-width:210px;flex:1">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;flex:1;min-width:0;align-items:center">
+          <div class="lookup" style="min-width:min(210px,100%);flex:1">
             <input name="ticker" data-autofill="ticker" placeholder="새 관심종목 티커 입력 (예: 005380.KS, AAPL)">
             <button class="lookup-button" type="button">자동 조회</button>
           </div>
-          <input name="name" data-autofill="name" placeholder="종목명" style="flex:1;min-width:140px">
-          <input name="market" data-autofill="market" placeholder="시장 (Korea/US)" style="max-width:140px">
+          <input name="name" data-autofill="name" placeholder="종목명" style="flex:1 1 130px;min-width:0">
+          <input name="market" data-autofill="market" placeholder="시장 (Korea/US)" style="flex:0 1 135px;min-width:0">
           <button class="primary" type="submit">+ 관심종목 추가</button>
         </div>
       </form>
@@ -1433,9 +1433,9 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
           <button type="button" class="chip" data-stock-filter="KR">🇰🇷 한국 주식</button>
           <button type="button" class="chip" data-stock-filter="US">🇺🇸 미국 주식</button>
         </div>
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
-          <input type="search" id="stock-search" placeholder="종목 검색..." style="width:170px">
-          <select id="stock-sort" style="width:175px" aria-label="정렬">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;flex:1 1 240px;justify-content:flex-end">
+          <input type="search" id="stock-search" placeholder="종목 검색..." style="flex:1 1 135px;max-width:100%">
+          <select id="stock-sort" style="flex:1 1 145px;max-width:100%" aria-label="정렬">
             <option value="score">체력 점수 높은 순</option>
             <option value="ret1m">1개월 수익률 순</option>
           </select>
@@ -1899,9 +1899,9 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
           <button type="button" class="chip on" data-theme-filter="ALL">전체 분야 ({len(themes)})</button>
           {theme_chips}
         </div>
-        <div style="display:flex;align-items:center;gap:0.5rem">
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;max-width:100%">
           <small id="news-visible-count" style="color:var(--muted);font-weight:700">{len(themes)}개 분류 브리핑 표시 중</small>
-          <input type="search" id="news-search" placeholder="주제·종목 키워드 검색..." style="width:210px">
+          <input type="search" id="news-search" placeholder="주제·종목 키워드 검색..." style="width:210px;max-width:100%">
         </div>
       </div>
 
@@ -1986,7 +1986,7 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
           </div>
           <form style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center" method="post" action="/scheduler/register">
             <input type="hidden" name="return_tab" value="news">
-            <input id="schedule-times-input" name="time" value="{esc(schedule_time)}" placeholder="예: 07:30, 12:15, 16:10, 22:00" style="width:240px">
+            <input id="schedule-times-input" name="time" value="{esc(schedule_time)}" placeholder="예: 07:30, 12:15, 16:10, 22:00" style="width:240px;max-width:100%">
             <label style="font-size:0.83rem;display:flex;align-items:center;gap:0.3rem;cursor:pointer">
               <input type="checkbox" name="auto_catchup" value="1" style="width:auto" {'checked' if auto_catchup_on else ''}>
               PC 늦게 켜도 놓친 수집 자동 보충
@@ -2195,7 +2195,7 @@ def render_dashboard(
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#0f766e">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2362,7 +2362,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(500)
                 return
             body = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
             <title>산업·기업 연구실 · 쉽게 배우는 산업과 실적</title><style>{style}</style>
             <body data-font="md"><header><nav>
             <a class="back-pill" href="/">← 메인 전망판으로</a>

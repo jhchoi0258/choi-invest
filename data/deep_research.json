@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T23:01:47+09:00",
+  "generated_at": "2027-01-01T23:31:48+09:00",
   "items": [
     {
       "ticker": "MSFT",
@@ -2029,7 +2029,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-01T23:01:50+09:00",
+      "updated_at": "2027-01-01T23:31:51+09:00",
       "source": "Yahoo Finance chart + 직전 상세 캐시",
       "field_coverage": 100,
       "market_cap": 3432164335957.0,
@@ -2083,7 +2083,7 @@
         "recommendation",
         "analyst_digest"
       ],
-      "cached_fields_as_of": "2027-01-01T22:55:28+09:00"
+      "cached_fields_as_of": "2027-01-01T23:01:50+09:00"
     },
     {
       "ticker": "NVDA",
@@ -4113,7 +4113,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-01T23:01:50+09:00",
+      "updated_at": "2027-01-01T23:31:50+09:00",
       "source": "Yahoo Finance chart + 직전 상세 캐시",
       "field_coverage": 100,
       "market_cap": 3280079956055.0,
@@ -4167,7 +4167,7 @@
         "recommendation",
         "analyst_digest"
       ],
-      "cached_fields_as_of": "2027-01-01T22:55:29+09:00"
+      "cached_fields_as_of": "2027-01-01T23:01:50+09:00"
     },
     {
       "price": 176500.0,
@@ -6171,7 +6171,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-01T23:01:48+09:00",
+      "updated_at": "2027-01-01T23:31:49+09:00",
       "source": "한국투자증권 Open API(시세·외인/기관수급) + Yahoo Finance chart",
       "field_coverage": 30
     },
@@ -8177,7 +8177,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-01T23:01:48+09:00",
+      "updated_at": "2027-01-01T23:31:49+09:00",
       "source": "한국투자증권 Open API(시세·외인/기관수급) + Yahoo Finance chart",
       "field_coverage": 30
     },
@@ -10183,7 +10183,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-01T23:01:48+09:00",
+      "updated_at": "2027-01-01T23:31:49+09:00",
       "source": "한국투자증권 Open API(시세·외인/기관수급) + Yahoo Finance chart",
       "field_coverage": 30
     }

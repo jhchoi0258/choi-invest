@@ -39,10 +39,23 @@ body[data-font="xl"] { --base-size: 19.5px; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { font-size: var(--base-size); scroll-behavior: smooth; }
+html {
+  font-size: var(--base-size);
+  scroll-behavior: smooth;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  -webkit-text-size-adjust: 100%;
+}
 
 body {
   margin: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
   background: var(--bg);
   color: var(--ink);
   font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -54,6 +67,7 @@ body {
 
 a { color: var(--blue); text-decoration: none; }
 a:hover { text-decoration: underline; }
+input[type="range"], dialog, .table-wrap { touch-action: auto; }
 
 header {
   background: #132238;

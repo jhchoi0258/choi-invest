@@ -177,7 +177,7 @@
     "crypto": [
       {
         "name": "Bitcoin 200D Trend",
-        "value": 0.7287,
+        "value": 0.723,
         "unit": "현재가/200일선",
         "score": 38,
         "signal": "Risk appetite weak",
@@ -190,7 +190,7 @@
       },
       {
         "name": "Stablecoin Supply Trend",
-        "value": -0.63,
+        "value": -0.62,
         "unit": "% 30D",
         "score": 46,
         "signal": "Slightly weakening",

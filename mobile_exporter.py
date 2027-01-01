@@ -89,7 +89,7 @@ def export_mobile_bundle() -> dict[str, Any]:
             .replace('href="/#', 'href="index.html#')
         )
         industry_static = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
         <title>산업·기업 연구실 · 모바일 클라우드판</title><style>{style}</style>
         <body data-font="md"><header><nav>
         <a class="back-pill" href="index.html">← 메인 전망판으로</a>

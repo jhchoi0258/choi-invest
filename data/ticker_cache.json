@@ -6,9 +6,9 @@
     "exchange": "NASDAQ NMS - GLOBAL MARKET",
     "sector": "빅테크/클라우드",
     "currency": "USD",
-    "price": 457.31,
+    "price": 457.35,
     "source": "Finnhub",
-    "updated_at": "2027-01-01T23:01:50+09:00",
+    "updated_at": "2027-01-01T23:31:51+09:00",
     "previous_close": 462.17,
     "day_high": 462.6,
     "day_low": 452.97
@@ -20,9 +20,9 @@
     "exchange": "NASDAQ NMS - GLOBAL MARKET",
     "sector": "반도체/AI",
     "currency": "USD",
-    "price": 134.85,
+    "price": 134.88,
     "source": "Finnhub",
-    "updated_at": "2027-01-01T23:01:50+09:00",
+    "updated_at": "2027-01-01T23:31:50+09:00",
     "previous_close": 136.67,
     "day_high": 136.64,
     "day_low": 133.91
