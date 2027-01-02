@@ -216,7 +216,7 @@
     "crypto": [
       {
         "name": "Bitcoin 200D Trend",
-        "value": 0.6954,
+        "value": 0.6944,
         "unit": "현재가/200일선",
         "score": 38,
         "signal": "Risk appetite weak",
