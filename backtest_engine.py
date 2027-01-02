@@ -64,11 +64,10 @@ def _to_exchange_date(timestamp: int, symbol: str, meta_tz: str = "") -> str:
     return (dt_utc + timedelta(hours=offset_h)).strftime("%Y-%m-%d")
 
 
-def _fetch_daily_bars(symbol: str, years: str = "10y") -> dict[str, dict[str, float]]:
+def _fetch_daily_bars(symbol: str, years: str = "10y") -> dict[str, dict[str, float | None]]:
     """
     Fetch daily OHLC bars directly and map each bar to its native exchange trading date.
-    Weekly points are resampled from these daily closes (<= Friday), completely eliminating
-    Yahoo Finance `interval=1wk` week-start timestamp shifts (+1 week look-ahead).
+    Missing opens remain `None` (never silently substituted with same-day close).
     """
     encoded = urllib.parse.quote(symbol, safe="")
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range={years}&interval=1d"
@@ -81,19 +80,22 @@ def _fetch_daily_bars(symbol: str, years: str = "10y") -> dict[str, dict[str, fl
     quote = (result.get("indicators", {}).get("quote") or [{}])[0]
     closes = quote.get("close") or []
     opens = quote.get("open") or []
-    out: dict[str, dict[str, float]] = {}
+    out: dict[str, dict[str, float | None]] = {}
     for idx, ts in enumerate(timestamps):
         if idx >= len(closes) or closes[idx] is None:
             continue
         c_val = float(closes[idx])
         if math.isnan(c_val) or c_val <= 0:
             continue
-        o_raw = opens[idx] if idx < len(opens) and opens[idx] is not None else c_val
-        o_val = float(o_raw) if (o_raw is not None and not math.isnan(float(o_raw)) and float(o_raw) > 0) else c_val
+        o_val: float | None = None
+        if idx < len(opens) and opens[idx] is not None:
+            cand_o = float(opens[idx])
+            if not math.isnan(cand_o) and cand_o > 0:
+                o_val = cand_o
         if symbol == "^TNX":
             if c_val > 15.0:
                 c_val = c_val / 10.0
-            if o_val > 15.0:
+            if o_val is not None and o_val > 15.0:
                 o_val = o_val / 10.0
         day_key = _to_exchange_date(int(ts), symbol, meta_tz)
         out[day_key] = {"open": o_val, "close": c_val}
@@ -212,16 +214,17 @@ def _annualized_stats(weekly_returns: list[float], equity_curve: list[float], rf
 
 
 def align_daily_and_weekly_series(
-    raw_daily: dict[str, dict[str, dict[str, float]]],
+    raw_daily: dict[str, dict[str, dict[str, float | None]]],
     max_ffill_days: int = MAX_HOLIDAY_FFILL_DAYS,
 ) -> tuple[list[dict[str, Any]], list[int]]:
     """
-    Build a unified daily table across all 6 market series with bounded holiday forward-fill
-    (<= max_ffill_days calendar days) and extract each ISO week's last trading day (<= Friday).
+    Build a unified daily *observation* table across all 6 market series with bounded holiday
+    forward-fill (<= max_ffill_days calendar days) of closing observations ONLY for regime scoring.
+    Execution prices are NEVER read from forward-filled rows; see `find_next_market_execution`.
     """
     equity_days = sorted(set(raw_daily["sp500"].keys()) | set(raw_daily["kospi"].keys()))
     daily_rows: list[dict[str, Any]] = []
-    last_seen: dict[str, tuple[date, dict[str, float]]] = {}
+    last_seen: dict[str, tuple[date, float]] = {}
 
     for day_k in equity_days:
         try:
@@ -230,16 +233,19 @@ def align_daily_and_weekly_series(
             continue
         if cur_dt.weekday() > 4:
             continue
-        cur_vals: dict[str, dict[str, float]] = {}
+        cur_closes: dict[str, float] = {}
+        obs_dates: dict[str, str] = {}
         ok = True
         for key in SERIES_SPECS:
             bar = raw_daily[key].get(day_k)
-            if bar is not None:
-                cur_vals[key] = bar
-                last_seen[key] = (cur_dt, bar)
+            if bar is not None and bar.get("close") is not None:
+                c_val = float(bar["close"])
+                cur_closes[key] = c_val
+                obs_dates[key] = day_k
+                last_seen[key] = (cur_dt, c_val)
             elif key in last_seen and (cur_dt - last_seen[key][0]).days <= max_ffill_days:
-                prev_close = last_seen[key][1]["close"]
-                cur_vals[key] = {"open": prev_close, "close": prev_close}
+                cur_closes[key] = last_seen[key][1]
+                obs_dates[key] = last_seen[key][0].isoformat()
             else:
                 ok = False
                 break
@@ -249,14 +255,13 @@ def align_daily_and_weekly_series(
             {
                 "date": day_k,
                 "iso_week": f"{cur_dt.isocalendar()[0]:04d}-W{cur_dt.isocalendar()[1]:02d}",
-                "sp500": cur_vals["sp500"]["close"],
-                "sp500_open": cur_vals["sp500"]["open"],
-                "kospi": cur_vals["kospi"]["close"],
-                "kospi_open": cur_vals["kospi"]["open"],
-                "us10y": cur_vals["us10y"]["close"],
-                "vix": cur_vals["vix"]["close"],
-                "hyg": cur_vals["hyg"]["close"],
-                "usdkrw": cur_vals["usdkrw"]["close"],
+                "sp500": cur_closes["sp500"],
+                "kospi": cur_closes["kospi"],
+                "us10y": cur_closes["us10y"],
+                "vix": cur_closes["vix"],
+                "hyg": cur_closes["hyg"],
+                "usdkrw": cur_closes["usdkrw"],
+                "obs_dates": obs_dates,
             }
         )
 
@@ -265,6 +270,86 @@ def align_daily_and_weekly_series(
         week_to_last_idx[row["iso_week"]] = idx
     week_end_indices = [week_to_last_idx[wk] for wk in sorted(week_to_last_idx)]
     return daily_rows, week_end_indices
+
+
+def find_next_market_execution(
+    market_bars: dict[str, dict[str, float | None]],
+    after_date: str,
+    max_delay_days: int = 14,
+    sorted_dates: list[str] | None = None,
+) -> dict[str, Any] | None:
+    """
+    Locate the next actual trading day strictly after `after_date` in a single market
+    and return its genuine opening price. Holiday carries and missing-open bars are NEVER
+    used as fill prices.
+    """
+    from bisect import bisect_right
+
+    dates_list = sorted_dates if sorted_dates is not None else sorted(market_bars.keys())
+    start_pos = bisect_right(dates_list, after_date)
+    try:
+        anchor_dt = date.fromisoformat(after_date)
+    except ValueError:
+        return None
+    skipped_missing_open = 0
+    for pos in range(start_pos, len(dates_list)):
+        d_key = dates_list[pos]
+        try:
+            d_dt = date.fromisoformat(d_key)
+        except ValueError:
+            continue
+        if (d_dt - anchor_dt).days > max_delay_days:
+            return None
+        bar = market_bars.get(d_key)
+        if not bar:
+            continue
+        o_val = bar.get("open")
+        if o_val is not None and not math.isnan(float(o_val)) and float(o_val) > 0:
+            return {
+                "date": d_key,
+                "price": float(o_val),
+                "basis": "open",
+                "skipped_missing_open": skipped_missing_open,
+            }
+        skipped_missing_open += 1
+    return None
+
+
+def simulate_three_sleeve_week(
+    target_eq_w: float,
+    r_sp: float,
+    r_ks: float,
+    rf_weekly: float,
+    tx_cost_rate: float,
+    drifted_sleeves: tuple[float, float] | None,
+) -> dict[str, Any]:
+    """
+    Simulate one weekly holding step for a 3-sleeve portfolio (50% S&P 500 of equity,
+    50% KOSPI of equity, remainder Cash), charging `tx_cost_rate` on actual traded notional
+    across BOTH sleeves (`|target_sp - prev_sp| + |target_ks - prev_ks|`).
+    """
+    target_sp = 0.5 * target_eq_w
+    target_ks = 0.5 * target_eq_w
+    target_cash = 1.0 - target_eq_w
+    if drifted_sleeves is None:
+        prev_sp, prev_ks = 0.0, 0.0
+    else:
+        prev_sp, prev_ks = drifted_sleeves
+    turnover = abs(target_sp - prev_sp) + abs(target_ks - prev_ks)
+    fee_drag = turnover * tx_cost_rate
+    gross = target_sp * (1.0 + r_sp) + target_ks * (1.0 + r_ks) + target_cash * (1.0 + rf_weekly)
+    net_ret = (gross - 1.0) - fee_drag
+    if gross > 0:
+        next_drifted = (target_sp * (1.0 + r_sp) / gross, target_ks * (1.0 + r_ks) / gross)
+    else:
+        next_drifted = (target_sp, target_ks)
+    return {
+        "turnover": turnover,
+        "fee_drag": fee_drag,
+        "gross": gross,
+        "net_ret": net_ret,
+        "next_drifted": next_drifted,
+    }
 
 
 def run_historical_backtest() -> dict[str, Any]:
@@ -305,25 +390,42 @@ def run_historical_backtest() -> dict[str, Any]:
     for i in range(warmup, n):
         scores[i] = _point_in_time_score(i, sp, ks, tnx, vix, hyg, fx, ma_window=40, mom_window=12)
 
-    # Tradable execution index for signal computed after week i's Friday global close:
-    # next week's first trading day open (strictly after both Korea & US Friday closes!).
-    exec_indices: list[int | None] = [
-        (w_idx + 1) if (w_idx + 1) < len(daily_rows) else None
-        for w_idx in week_end_indices
-    ]
+    # Per-market actual tradable execution lookup strictly after week i's Friday signal date:
+    # US executes on US's next real trading day open; Korea executes on Korea's next real trading day open.
+    sp_sorted_dates = sorted(raw_daily["sp500"].keys())
+    ks_sorted_dates = sorted(raw_daily["kospi"].keys())
+    week_executions: list[dict[str, Any] | None] = []
+    missing_open_skips_total = 0
+    for i in range(n):
+        sig_date = aligned_dates[i]
+        us_ex = find_next_market_execution(raw_daily["sp500"], sig_date, sorted_dates=sp_sorted_dates)
+        kr_ex = find_next_market_execution(raw_daily["kospi"], sig_date, sorted_dates=ks_sorted_dates)
+        if us_ex is None or kr_ex is None:
+            week_executions.append(None)
+        else:
+            missing_open_skips_total += int(us_ex.get("skipped_missing_open", 0)) + int(kr_ex.get("skipped_missing_open", 0))
+            week_executions.append(
+                {
+                    "sp500_date": us_ex["date"],
+                    "sp500_open": float(us_ex["price"]),
+                    "sp500_basis": us_ex["basis"],
+                    "kospi_date": kr_ex["date"],
+                    "kospi_open": float(kr_ex["price"]),
+                    "kospi_basis": kr_ex["basis"],
+                }
+            )
 
     def _exec_prices(week_pos: int) -> tuple[float, float] | None:
-        e_idx = exec_indices[week_pos]
-        if e_idx is None:
+        ex = week_executions[week_pos]
+        if ex is None:
             return None
-        row = daily_rows[e_idx]
-        return float(row["sp500_open"]), float(row["kospi_open"])
+        return float(ex["sp500_open"]), float(ex["kospi_open"])
 
-    # 1. Regime Bucket Forward Return Analysis (4W = 1M, 13W = 3M, executed from next-week open!)
+    # 1. Regime Bucket Forward Return Analysis (4W = 1M, 13W = 3M, executed from per-market next real trading open!)
     bucket_defs = [
-        ("bull", "우호 구간 (60점 이상)", 60.0, 101.0, "주식 75% · 현금 25%"),
-        ("neutral", "중립·선별 구간 (48~59점)", 48.0, 60.0, "주식 55% · 현금 45%"),
-        ("defensive", "방어·경계 구간 (48점 미만)", 0.0, 48.0, "주식 30% · 현금 70%"),
+        ("bull", "우호 구간 (60점 이상)", 60.0, 101.0, "모형 가정: 주식 75% · 현금 25%"),
+        ("neutral", "중립·선별 구간 (48~59점)", 48.0, 60.0, "모형 가정: 주식 55% · 현금 45%"),
+        ("defensive", "방어·경계 구간 (48점 미만)", 0.0, 48.0, "모형 가정: 주식 30% · 현금 70%"),
     ]
     buckets_out: list[dict[str, Any]] = []
     forward_eligible_total = 0
@@ -381,8 +483,8 @@ def run_historical_backtest() -> dict[str, Any]:
             }
         )
 
-    # 2. Walk-Forward Strategy Simulation (50% S&P 500 + 50% KOSPI, local-currency equal sleeve)
-    # Signal at week t Friday close -> executed at week t+1 Monday open -> held until week t+2 Monday open.
+    # 2. Walk-Forward Strategy Simulation (3-sleeve: 50% S&P 500 of equity + 50% KOSPI of equity + Cash)
+    # Identical 3-sleeve turnover cost (including cross-index drift rebalancing) applied to all 3 portfolios!
     tx_cost_rate = 0.0015
     rf_weekly = 0.024 / 52.0
     bh_curve = [1.0]
@@ -400,22 +502,29 @@ def run_historical_backtest() -> dict[str, Any]:
     crisis_avoided_loss_sum = 0.0
     rebalance_count = 0
     cumulative_fee_pct = 0.0
-    drifted_eq_w: float | None = None
-    drifted_fixed_w: float | None = None
+    fixed55_fee_pct = 0.0
+    bh_fee_pct = 0.0
+    drifted_strat: tuple[float, float] | None = None
+    drifted_fixed: tuple[float, float] | None = None
+    drifted_bh: tuple[float, float] | None = None
+    prev_target_eq_w: float | None = None
 
     sim_start_date = ""
     sim_end_date = ""
+    holiday_split_exec_weeks = 0
     for i in range(warmup, n - 1):
-        p_enter = _exec_prices(i)
-        p_exit = _exec_prices(i + 1)
-        if p_enter is None or p_exit is None:
+        ex_enter = week_executions[i]
+        ex_exit = week_executions[i + 1]
+        if ex_enter is None or ex_exit is None:
             continue
         if not sim_start_date:
-            sim_start_date = daily_rows[exec_indices[i]]["date"]  # type: ignore[index]
-        sim_end_date = daily_rows[exec_indices[i + 1]]["date"]  # type: ignore[index]
+            sim_start_date = f"US:{ex_enter['sp500_date']}/KR:{ex_enter['kospi_date']}"
+        sim_end_date = f"US:{ex_exit['sp500_date']}/KR:{ex_exit['kospi_date']}"
+        if ex_enter["sp500_date"] != ex_enter["kospi_date"]:
+            holiday_split_exec_weeks += 1
 
-        r_sp = p_exit[0] / p_enter[0] - 1.0
-        r_ks = p_exit[1] / p_enter[1] - 1.0
+        r_sp = float(ex_exit["sp500_open"]) / float(ex_enter["sp500_open"]) - 1.0
+        r_ks = float(ex_exit["kospi_open"]) / float(ex_enter["kospi_open"]) - 1.0
         r_mkt = 0.5 * r_sp + 0.5 * r_ks
 
         sc = scores[i]
@@ -426,28 +535,29 @@ def run_historical_backtest() -> dict[str, Any]:
         else:
             eq_w = 0.30
         eq_weights_used.append(eq_w)
-
-        turnover = eq_w if drifted_eq_w is None else abs(eq_w - drifted_eq_w)
-        if drifted_eq_w is not None and abs(eq_w - round(drifted_eq_w, 2)) >= 0.05:
+        if prev_target_eq_w is not None and abs(eq_w - prev_target_eq_w) >= 0.05:
             rebalance_count += 1
-        fee_drag = turnover * tx_cost_rate
-        cumulative_fee_pct += fee_drag * 100.0
+        prev_target_eq_w = eq_w
 
-        gross_strat = 1.0 + eq_w * r_mkt + (1.0 - eq_w) * rf_weekly
-        r_strat = (gross_strat - 1.0) - fee_drag
-        drifted_eq_w = (eq_w * (1.0 + r_mkt)) / gross_strat if gross_strat > 0 else eq_w
+        strat_step = simulate_three_sleeve_week(eq_w, r_sp, r_ks, rf_weekly, tx_cost_rate, drifted_strat)
+        drifted_strat = strat_step["next_drifted"]
+        r_strat = float(strat_step["net_ret"])
+        cumulative_fee_pct += float(strat_step["fee_drag"]) * 100.0
 
-        # Fixed 55% Equity / 45% Cash benchmark (same neutral exposure, drift-rebalanced weekly with same tx cost)
-        fixed_target = 0.55
-        fixed_turn = fixed_target if drifted_fixed_w is None else abs(fixed_target - drifted_fixed_w)
-        gross_fixed = 1.0 + fixed_target * r_mkt + (1.0 - fixed_target) * rf_weekly
-        r_fixed = (gross_fixed - 1.0) - fixed_turn * tx_cost_rate
-        drifted_fixed_w = (fixed_target * (1.0 + r_mkt)) / gross_fixed if gross_fixed > 0 else fixed_target
+        fixed_step = simulate_three_sleeve_week(0.55, r_sp, r_ks, rf_weekly, tx_cost_rate, drifted_fixed)
+        drifted_fixed = fixed_step["next_drifted"]
+        r_fixed = float(fixed_step["net_ret"])
+        fixed55_fee_pct += float(fixed_step["fee_drag"]) * 100.0
 
-        bh_rets.append(r_mkt)
+        bh_step = simulate_three_sleeve_week(1.00, r_sp, r_ks, rf_weekly, tx_cost_rate, drifted_bh)
+        drifted_bh = bh_step["next_drifted"]
+        r_bh = float(bh_step["net_ret"])
+        bh_fee_pct += float(bh_step["fee_drag"]) * 100.0
+
+        bh_rets.append(r_bh)
         fixed55_rets.append(r_fixed)
         strat_rets.append(r_strat)
-        bh_curve.append(bh_curve[-1] * (1.0 + r_mkt))
+        bh_curve.append(bh_curve[-1] * (1.0 + r_bh))
         fixed55_curve.append(fixed55_curve[-1] * (1.0 + r_fixed))
         strat_curve.append(strat_curve[-1] * (1.0 + r_strat))
 
@@ -455,19 +565,13 @@ def run_historical_backtest() -> dict[str, Any]:
             crisis_total_weeks += 1
             if sc < 48.0:
                 crisis_defense_weeks += 1
-                crisis_avoided_loss_sum += (r_strat - r_mkt) * 100.0
+                crisis_avoided_loss_sum += (r_strat - r_bh) * 100.0
             else:
                 crisis_missed_weeks += 1
         elif sc < 48.0 and r_mkt > 0.015:
             defensive_up_weeks += 1
 
-    if bh_rets:
-        bh_rets[0] -= tx_cost_rate
-    bh_curve_net = [1.0]
-    for r_b in bh_rets:
-        bh_curve_net.append(bh_curve_net[-1] * (1.0 + r_b))
-
-    bh_stats = _annualized_stats(bh_rets, bh_curve_net)
+    bh_stats = _annualized_stats(bh_rets, bh_curve)
     fixed55_stats = _annualized_stats(fixed55_rets, fixed55_curve)
     strat_stats = _annualized_stats(strat_rets, strat_curve)
     avg_equity_weight_pct = round(sum(eq_weights_used) / max(1, len(eq_weights_used)) * 100.0, 1)
@@ -483,12 +587,13 @@ def run_historical_backtest() -> dict[str, Any]:
     summary_ko = (
         f"최근 약 10년({aligned_dates[warmup]} ~ {aligned_dates[-1]}, 주간 체결 시뮬레이션 {len(bh_rets)}주 · 3개월 선행 수익률 확정 표본 {forward_sample_weeks}주, "
         f"최근 {unsettled_weeks}주는 3개월 미도래 제외) 한·미 거래소 현지 일자 기준으로 정렬한 6종 시장 대용치(금리·신용·추세·VIX·환율)를 사용해 "
-        f"금요일 글로벌 마감 후 신호 산출 → 다음 주 첫 거래일 시가 리밸런싱(시간대 미래 참조 0%), 편도 거래비용 0.15%(국면 전환 {rebalance_count}회 · 누적 드리프트 비용 {cumulative_fee_pct:.2f}%p 차감) 및 현금 이자(연 2.4%) 기준으로 검증했습니다. "
-        f"주식 100%(50:50 지수) 대비 최대낙폭(MDD)을 {bh_stats['mdd_pct']}% → {strat_stats['mdd_pct']}%({mdd_reduction_pct:+.1f}%p 완화), "
-        f"동일 중립 비중 고정(주식 55%·현금 45%, MDD {fixed55_stats['mdd_pct']}% · 연복리 {fixed55_stats['cagr_pct']}%) 대비로도 MDD를 {mdd_reduction_vs_fixed_pct:+.1f}%p 낮추고 "
+        f"금요일 글로벌 마감까지의 관측 종가로 신호 산출 → 각 시장의 다음 실거래일 시가 독립 체결(단독 휴장 시 개장 시장 먼저 체결·휴장 시장 익영업일 시가 체결 {holiday_split_exec_weeks}주 반영), "
+        f"한·미 지수 간 비중 재조정을 포함한 편도 거래비용 0.15%(국면 전환 {rebalance_count}회 · 전략 누적 비용 {cumulative_fee_pct:.2f}%p / 고정 55% {fixed55_fee_pct:.2f}%p / 100% 리밸런싱 {bh_fee_pct:.2f}%p 동일 기준 차감) 및 현금 이자(연 2.4%)로 검증했습니다. "
+        f"주식 100%(50:50 주간 리밸런싱) 대비 최대낙폭(MDD)을 {bh_stats['mdd_pct']}% → {strat_stats['mdd_pct']}%({mdd_reduction_pct:+.1f}%p 완화), "
+        f"동일 중립 비중 고정(주식 55%·현금 45%, MDD {fixed55_stats['mdd_pct']}% · 연복리 {fixed55_stats['cagr_pct']}% · 샤프 {fixed55_stats['sharpe']}) 대비 MDD {mdd_reduction_vs_fixed_pct:+.1f}%p 차이로 "
         f"연복리 {strat_stats['cagr_pct']}% · 샤프 {strat_stats['sharpe']} · 칼마 {strat_stats['calmar']}(평균 주식 비중 {avg_equity_weight_pct}%)를 기록했습니다. "
         f"(주간 -1.5% 이상 급락 {crisis_total_weeks}주 중 {crisis_defense_weeks}주 방어 성공 · {crisis_missed_weeks}주 중립/우호 구간 발생 · 방어 구간 중 +1.5% 반등 {defensive_up_weeks}주. "
-        f"본 검증은 현재 실시간 26개 거시·유동성 모델 중 10년 일간 이력이 존재하는 시장 가격 6종 대용치(Historical Proxy) 검증이며 가격 지수 기준 배당·세금·원달러 환헤지 비용은 별도입니다.)"
+        f"한계 고지: 본 검증은 10년 일간 이력이 존재하는 시장 가격 6종 대용치 모형이며 실제 호가 스프레드·슬리피지·배당·세금·원달러 환헤지 비용 및 거시지표 사후 수정분은 반영되지 않은 시뮬레이션 가정입니다.)"
     )
 
     weekly_series = [
@@ -500,7 +605,19 @@ def run_historical_backtest() -> dict[str, Any]:
             "ks": round(ks[i], 1),
             "vix": round(vix[i], 1),
             "y10": round(tnx[i], 2),
+            "hyg": round(hyg[i], 2),
             "fx": round(fx[i], 1),
+            "obs_dates": daily_rows[week_end_indices[i]]["obs_dates"],
+            "exec_dates": (
+                {
+                    "sp500": week_executions[i]["sp500_date"],  # type: ignore[index]
+                    "kospi": week_executions[i]["kospi_date"],  # type: ignore[index]
+                    "sp500_basis": week_executions[i]["sp500_basis"],  # type: ignore[index]
+                    "kospi_basis": week_executions[i]["kospi_basis"],  # type: ignore[index]
+                }
+                if week_executions[i] is not None
+                else None
+            ),
         }
         for i in range(warmup, n)
     ]
@@ -526,7 +643,9 @@ def run_historical_backtest() -> dict[str, Any]:
                 "ks": round(d_ks[i], 1),
                 "vix": round(d_vix[i], 1),
                 "y10": round(d_tnx[i], 2),
+                "hyg": round(d_hyg[i], 2),
                 "fx": round(d_fx[i], 1),
+                "obs_dates": daily_rows[i]["obs_dates"],
             }
         )
 
@@ -541,14 +660,18 @@ def run_historical_backtest() -> dict[str, Any]:
         "execution_end": sim_end_date,
         "evaluated_weeks": len(bh_rets),
         "forward_sample_weeks": forward_sample_weeks,
+        "holiday_split_exec_weeks": holiday_split_exec_weeks,
+        "missing_open_skips_total": missing_open_skips_total,
         "avg_equity_weight_pct": avg_equity_weight_pct,
         "transaction_cost_bps": 15,
         "cash_yield_pct": 2.4,
         "rebalance_count": rebalance_count,
         "cumulative_fee_pct": round(cumulative_fee_pct, 2),
+        "fixed_55_45_fee_pct": round(fixed55_fee_pct, 2),
+        "buy_and_hold_fee_pct": round(bh_fee_pct, 2),
         "methodology": (
-            "10년 거래소 현지 일자 일간 종가 → 금요일 주간 마감 산출 → 차주 첫 거래일 시가 집행(시간대 미래 참조 0%) · "
-            "드리프트 반영 매매비용(편도 0.15%) 차감 · 현금 연 2.4% 반영(6종 시장 대용치 · 가격 지수 기준, 배당·세금·환노출 별도)"
+            "10년 거래소 현지 일자 일간 종가 → 금요일 마감 시점 관측값 산출 → 한·미 각 시장 다음 실거래일 시가 독립 집행 · "
+            "지수 간 비중 변화를 포함한 3슬리브 매매비용(편도 0.15%) 동일 차감 · 현금 연 2.4% 가정(6종 가격 대용치, 호가 슬리피지·배당·세금·환노출 별도)"
         ),
         "buckets": buckets_out,
         "buy_and_hold": bh_stats,

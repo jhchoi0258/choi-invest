@@ -291,6 +291,10 @@ def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             _normalize_published_kst(x.get("published")),
             _clean(x.get("title")),
             str(x.get("url") or ""),
+            _clean(x.get("summary")),
+            str(x.get("source") or ""),
+            str(x.get("category") or ""),
+            str(x.get("stance") or ""),
         )
     )
 
@@ -355,8 +359,10 @@ def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         key=lambda c: (
             -c["cluster_score"],
             -c["coverage_count"],
+            c["published"],
             c["title"],
             c["url"],
+            c["best_summary"],
         )
     )
     return clusters
@@ -417,8 +423,14 @@ def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[s
         action_guide = theme_meta["action_positive"]
         ordered_clusters = sorted(
             theme_clusters,
-            key=lambda c: (1 if c["stance"] == "우호" else 0, c["cluster_score"], c["coverage_count"]),
-            reverse=True,
+            key=lambda c: (
+                -(1 if c["stance"] == "우호" else 0),
+                -c["cluster_score"],
+                -c["coverage_count"],
+                c["published"],
+                c["title"],
+                c["url"],
+            ),
         )
     elif cau_articles >= pos_articles * 1.25 and cau_articles >= 2:
         verdict = "주의·경계 우세"
@@ -426,8 +438,14 @@ def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[s
         action_guide = theme_meta["action_caution"]
         ordered_clusters = sorted(
             theme_clusters,
-            key=lambda c: (1 if c["stance"] == "주의" else 0, c["cluster_score"], c["coverage_count"]),
-            reverse=True,
+            key=lambda c: (
+                -(1 if c["stance"] == "주의" else 0),
+                -c["cluster_score"],
+                -c["coverage_count"],
+                c["published"],
+                c["title"],
+                c["url"],
+            ),
         )
     else:
         verdict = "긍정·경계 팽팽(혼조)"
@@ -576,8 +594,8 @@ def build_thematic_news_synthesis(
             card["ai_provider"] = ai_provider_label
         themes.append(card)
 
-    # Sort themes so the most heavily covered / impactful categories appear first
-    themes.sort(key=lambda t: (t["article_count"], t["issue_count"]), reverse=True)
+    # Sort themes so the most heavily covered / impactful categories appear first (total deterministic order)
+    themes.sort(key=lambda t: (-t["article_count"], -t["issue_count"], t["id"]))
 
     # Overall cross-category editorial synthesis
     total_pos = sum(t["supportive_count"] for t in themes)

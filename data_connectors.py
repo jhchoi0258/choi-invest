@@ -832,30 +832,90 @@ def _fred_item(
     )
 
 
+def _withheld_fred_item(name: str, unit: str, reason: str, source_url: str, date_str: str | None = None) -> dict[str, Any]:
+    return {
+        "source": "FRED",
+        "name": name,
+        "date": date_str,
+        "value": None,
+        "unit": unit,
+        "score": None,
+        "signal": reason,
+        "data_status": "보류",
+        "usable": False,
+        "purpose": reason,
+        "source_url": source_url,
+        "official": True,
+        "fetched_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
+
+
 def _fred_net_liquidity(api_key: str) -> dict[str, Any]:
+    """
+    Compute 4-week US Net Liquidity change strictly from Wednesday closing series (`WALCL`, `WDTGAL`, `RRPONTSYD`).
+    Never substitutes weekly-average `WTREGEN` into Wednesday Net Liquidity, and withholds scoring (`data_status='보류'`)
+    if `WALCL` and `WDTGAL` do not share the exact same Wednesday date (`0`-day lag) or if `RRPONTSYD` lags by > 1
+    calendar day (covering only a Wednesday US federal holiday).
+    """
+    graph_url = "https://fred.stlouisfed.org/graph/?g=1AUrf"
     fed = fred_history("WALCL", api_key, 40)
     rrp = fred_history("RRPONTSYD", api_key, 90)
-    tga_series = "WDTGAL"
     try:
         tga = fred_history("WDTGAL", api_key, 40)
     except Exception:
-        tga = fred_history("WTREGEN", api_key, 40)
-        tga_series = "WTREGEN"
-    anchor_date = min(str(fed[0]["date"])[:10], str(tga[0]["date"])[:10])
-    fed_cur = _row_on_or_before(fed, anchor_date, 7)
-    tga_cur = _row_on_or_before(tga, anchor_date, 7)
-    rrp_cur = _row_on_or_before(rrp, anchor_date, 7)
-    if not all([fed_cur, tga_cur, rrp_cur]):
-        raise RuntimeError("순유동성 수요일 동일 기준일 정렬값이 부족합니다.")
-    fed_anchor_index = next((i for i, r in enumerate(fed) if r["date"] == fed_cur["date"]), 0)
+        latest_dt = str(fed[0]["date"])[:10] if fed else None
+        return _withheld_fred_item(
+            "US Net Liquidity 4W",
+            "USD bn / 4W",
+            "수요일 마감 잔액(WDTGAL) 미확보 — 주간평균(WTREGEN) 대체 보류",
+            graph_url,
+            latest_dt,
+        )
+
+    tga_by_date = {str(r["date"])[:10]: r for r in tga if r.get("date")}
+    matched_pair: tuple[int, dict[str, Any], dict[str, Any], dict[str, Any]] | None = None
+    for idx, fed_row in enumerate(fed[:2]):
+        d_str = str(fed_row.get("date") or "")[:10]
+        if not d_str:
+            continue
+        tga_row = tga_by_date.get(d_str)
+        rrp_row = _row_on_or_before(rrp, d_str, 1)
+        if tga_row is not None and rrp_row is not None:
+            matched_pair = (idx, fed_row, tga_row, rrp_row)
+            break
+
+    if matched_pair is None:
+        latest_dt = str(fed[0]["date"])[:10] if fed else None
+        return _withheld_fred_item(
+            "US Net Liquidity 4W",
+            "USD bn / 4W",
+            "구성 계열(WALCL·WDTGAL·RRPONTSYD) 수요일 관측일 불일치로 점수 보류",
+            graph_url,
+            latest_dt,
+        )
+
+    fed_anchor_index, fed_cur, tga_cur, rrp_cur = matched_pair
     fed_old = previous_value(fed[fed_anchor_index:], 28, min_span_days=21)
     if not fed_old:
-        raise RuntimeError("4주 전 순유동성 기준일(WALCL) 관측값이 부족합니다.")
+        return _withheld_fred_item(
+            "US Net Liquidity 4W",
+            "USD bn / 4W",
+            "4주 전 순유동성 기준일(WALCL) 관측값 부족으로 점수 보류",
+            graph_url,
+            str(fed_cur["date"])[:10],
+        )
     prior_anchor = str(fed_old["date"])[:10]
-    tga_old = _row_on_or_before(tga, prior_anchor, 7)
-    rrp_old = _row_on_or_before(rrp, prior_anchor, 7)
-    if not all([tga_old, rrp_old]):
-        raise RuntimeError("4주 전 순유동성(TGA·역레포) 동일 기준일 관측값이 부족합니다.")
+    tga_old = tga_by_date.get(prior_anchor)
+    rrp_old = _row_on_or_before(rrp, prior_anchor, 1)
+    if tga_old is None or rrp_old is None:
+        return _withheld_fred_item(
+            "US Net Liquidity 4W",
+            "USD bn / 4W",
+            "4주 전 순유동성(WDTGAL·RRPONTSYD) 동일 수요일 기준일 불일치로 점수 보류",
+            graph_url,
+            str(fed_cur["date"])[:10],
+        )
+
     current = fed_cur["value"] / 1000.0 - rrp_cur["value"] - tga_cur["value"] / 1000.0
     prior = fed_old["value"] / 1000.0 - rrp_old["value"] - tga_old["value"] / 1000.0
     return _source_item(
@@ -866,18 +926,18 @@ def _fred_net_liquidity(api_key: str) -> dict[str, Any]:
             "prior_date": prior_anchor,
             "value": current - prior,
             "level": round(current, 2),
-            "tga_series": tga_series,
+            "tga_series": "WDTGAL",
             "components_dates": {
                 "walcl": fed_cur["date"],
                 "tga": tga_cur["date"],
                 "rrp": rrp_cur["date"],
             },
-            "calculation": f"Fed assets(WALCL) - RRP(RRPONTSYD) - TGA({tga_series}), aligned Wednesday 4W(28D) change",
+            "calculation": "Fed assets(WALCL) - RRP(RRPONTSYD) - TGA(WDTGAL), exact Wednesday 4W(28D) change",
         },
         score_net_liquidity_change,
         "USD bn / 4W",
-        "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다.",
-        "https://fred.stlouisfed.org/graph/?g=1AUrf",
+        "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 WDTGAL 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다.",
+        graph_url,
     )
 
 
@@ -899,28 +959,35 @@ def _fred_dollar_change(api_key: str) -> dict[str, Any]:
 
 
 def _fred_tga_items(api_key: str) -> list[dict[str, Any]]:
-    series_id = "WDTGAL"
+    source_url = "https://fred.stlouisfed.org/series/WDTGAL"
     try:
         rows = fred_history("WDTGAL", api_key, 40)
     except Exception:
-        rows = fred_history("WTREGEN", api_key, 40)
-        series_id = "WTREGEN"
+        return [
+            _withheld_fred_item("Treasury Cash Balance", "USD bn", "수요일 마감 잔액(WDTGAL) 미확보 보류", source_url),
+            _withheld_fred_item("Treasury Cash 20D Change", "USD bn / 4W", "수요일 마감 잔액(WDTGAL) 미확보(WTREGEN 대체 보류)", source_url),
+        ]
     prior = previous_value(rows, 28, min_span_days=21)
     if not prior:
-        raise RuntimeError("TGA 4주 변화 계산값이 부족합니다.")
+        return [
+            _source_item(
+                "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": rows[0]["value"] / 1000, "series": "WDTGAL"}, None, "USD bn",
+                "미 재무부 일반계정(수요일 마감 잔액 WDTGAL)으로 유동성 흡수 여력을 확인합니다.", source_url
+            ),
+            _withheld_fred_item("Treasury Cash 20D Change", "USD bn / 4W", "TGA 4주 전 비교 기준일 부족 보류", source_url, rows[0]["date"]),
+        ]
     level = rows[0]["value"] / 1000
     change_value = (rows[0]["value"] - prior["value"]) / 1000
-    source_url = f"https://fred.stlouisfed.org/series/{series_id}"
     return [
         _source_item(
-            "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": level, "series": series_id}, None, "USD bn",
-            "미 재무부 일반계정(수요일 마감 잔액)으로 유동성 흡수 여력을 확인합니다.", source_url
+            "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": level, "series": "WDTGAL"}, None, "USD bn",
+            "미 재무부 일반계정(수요일 마감 잔액 WDTGAL)으로 유동성 흡수 여력을 확인합니다.", source_url
         ),
         _source_item(
             "FRED", "Treasury Cash 20D Change",
-            {"date": rows[0]["date"], "prior_date": prior["date"], "value": change_value, "series": series_id, "name": "미 재무부 현금(TGA) 4주 변화"},
+            {"date": rows[0]["date"], "prior_date": prior["date"], "value": change_value, "series": "WDTGAL", "name": "미 재무부 현금(TGA) 4주 변화"},
             score_tga_change,
-            "USD bn / 4W", "TGA 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
+            "USD bn / 4W", "TGA(수요일 마감 잔액 WDTGAL) 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
         ),
     ]
 
@@ -1255,7 +1322,7 @@ def update_sample_data(snapshot: dict[str, Any]) -> None:
                     "source": item.get("source", ""),
                     "source_url": item.get("source_url", ""),
                     "official": bool(item.get("official")),
-                    "data_status": "캐시" if item.get("cache_retained") else "최신",
+                    "data_status": item.get("data_status") or ("캐시" if item.get("cache_retained") else "최신"),
                     "purpose": item.get("purpose", ""),
                 }
             )

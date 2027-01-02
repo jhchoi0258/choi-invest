@@ -48,7 +48,7 @@ def build_pwa_manifest(start_url: str = "/") -> dict[str, Any]:
 
 
 def _collect_private_canary_strings() -> list[str]:
-    """Collect local personal strings (masked account numbers, custom holding notes/journal lessons) that must NEVER appear in public `docs/`."""
+    """Collect local personal strings (account numbers, holding IDs/notes, journal lessons, chat IDs) that must NEVER appear in public `docs/`."""
     data_dir = BASE_DIR / "data"
     forbidden: list[str] = []
     cash_path = data_dir / "account_cash.json"
@@ -56,13 +56,37 @@ def _collect_private_canary_strings() -> list[str]:
         try:
             cash_obj = json.loads(cash_path.read_text(encoding="utf-8"))
             masked = str(cash_obj.get("account_masked") or "").strip()
-            if len(masked) >= 5:
+            if len(masked) >= 4:
                 forbidden.append(masked)
         except (OSError, json.JSONDecodeError):
             pass
+    settings_path = data_dir / "app_settings.json"
+    if settings_path.exists():
+        try:
+            s_obj = json.loads(settings_path.read_text(encoding="utf-8"))
+            keys_map = s_obj.get("api_keys") if isinstance(s_obj.get("api_keys"), dict) else {}
+            for priv_k in ("kis_account_no", "telegram_chat_id", "telegram_bot_token"):
+                val = str(keys_map.get(priv_k) or "").strip()
+                if len(val) >= 5 and not val.startswith("dpapi:"):
+                    forbidden.append(val)
+        except (OSError, json.JSONDecodeError):
+            pass
+    try:
+        from app_settings import get_api_key
+
+        for key_id in (
+            "gemini", "openai", "fred", "opendart", "ecos", "naver_client_id", "naver_client_secret",
+            "finnhub", "kis_app_key", "kis_app_secret", "kis_account_no", "telegram_bot_token",
+            "telegram_chat_id", "krx", "data_go_kr", "newsapi", "alpha_vantage",
+        ):
+            secret_val = str(get_api_key(key_id) or "").strip()
+            if len(secret_val) >= 6:
+                forbidden.append(secret_val)
+    except Exception:
+        pass
     for fname, keys in (
-        ("portfolio.json", ("thesis", "invalidation", "note")),
-        ("trade_journal.json", ("lesson", "reason", "mistake")),
+        ("portfolio.json", ("id", "thesis", "invalidation", "note")),
+        ("trade_journal.json", ("id", "lesson", "reason", "mistake")),
     ):
         fpath = data_dir / fname
         if not fpath.exists():
@@ -75,7 +99,8 @@ def _collect_private_canary_strings() -> list[str]:
                     continue
                 for k_name in keys:
                     txt = str(r.get(k_name) or "").strip()
-                    if len(txt) >= 10:
+                    min_len = 8 if k_name == "id" else 5
+                    if len(txt) >= min_len:
                         forbidden.append(txt)
         except (OSError, json.JSONDecodeError):
             pass
@@ -83,64 +108,39 @@ def _collect_private_canary_strings() -> list[str]:
 
 
 def assert_no_private_leak(html_text: str, extra_forbidden: list[str] | None = None) -> None:
+    import re as _re
+
+    secret_patterns = (
+        r"AIzaSy[A-Za-z0-9_-]{12,}",
+        r"(?<![A-Za-z0-9_-])(?:sk-proj-[A-Za-z0-9_-]{20,}|sk-svcacct-[A-Za-z0-9_-]{20,}|sk-(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{24,})",
+        r"dpapi:[A-Za-z0-9+/=]{12,}",
+        r"api_keys_encrypted",
+        r"\b(?!12345678-01)\d{8}-\d{2}\b",
+    )
+    for pat in secret_patterns:
+        if _re.search(pat, html_text):
+            raise RuntimeError("공개 클라우드 발행본 보안 검증 실패: 비밀키 또는 계좌번호 패턴이 감지되어 발행을 중단했습니다.")
     checks = _collect_private_canary_strings() + list(extra_forbidden or [])
     for token in checks:
         if token and token in html_text:
             raise RuntimeError("공개 클라우드 발행본 개인정보 보호 검증 실패: 개인 메모 또는 계좌 식별 문자열이 감지되어 생성을 중단했습니다.")
 
 
-def export_mobile_bundle() -> dict[str, Any]:
-    """
-    Generate:
-      1) `exports/mobile_dashboard.html`: Local-only standalone single HTML file (gitignored!)
-      2) `docs/`: GitHub Pages / Cloudflare Pages ready static PWA site (`index.html`, `industry.html`, `manifest.webmanifest`, `app-icon.svg`)
-    Zero API keys, account numbers, holdings, or derived personal portfolio/journal data are ever included in `docs/`.
-    """
-    import app
-
-    EXPORT_DIR.mkdir(exist_ok=True)
-    DOCS_DIR.mkdir(exist_ok=True)
-
-    # 1. Local-only single portable HTML file (gitignored)
-    single_html = app.render_dashboard(mobile_standalone=True, industry_href="#tab-stocks")
-    MOBILE_SINGLE_FILE.write_text(single_html, encoding="utf-8")
-
-    # 2. Cloud Static PWA site (docs/) — public_cloud=True deep-sanitizes all personal data & derived metrics
-    cloud_index = app.render_dashboard(
-        mobile_standalone=True,
-        industry_href="industry.html",
-        pwa_relative=True,
-        public_cloud=True,
-    )
-    assert_no_private_leak(cloud_index)
-    (DOCS_DIR / "index.html").write_text(cloud_index, encoding="utf-8")
-    (DOCS_DIR / "app-icon.svg").write_text(APP_ICON_SVG, encoding="utf-8")
-    (DOCS_DIR / "manifest.webmanifest").write_text(
-        json.dumps(build_pwa_manifest("./index.html"), indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    (DOCS_DIR / "version.json").write_text(
-        json.dumps(app.latest_data_stamp(), indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
-    (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
-
-    # Build standalone industry.html with embedded public snapshot JSON so /industry also works when PC is off!
-    try:
-        style = (BASE_DIR / "industry.css").read_text(encoding="utf-8")
-        script = (BASE_DIR / "industry.js").read_text(encoding="utf-8")
-        ind_payload = json.dumps(app.industry_data(public_cloud=True), ensure_ascii=False).replace("</", "<\\/")
-        offline_patch = (
-            f"const __EMBEDDED_INDUSTRY__ = {ind_payload};\n"
-            + script.replace(
-                'const response = await fetch("/api/industry", { signal: AbortSignal.timeout(15000) })',
-                'const response = { ok: true, json: async () => __EMBEDDED_INDUSTRY__ }',
-            )
-            .replace('href="/industry"', 'href="industry.html"')
-            .replace('href="/"', 'href="index.html"')
-            .replace('href="/#', 'href="index.html#')
+def _build_industry_static_html(app_mod: Any) -> str:
+    style = (BASE_DIR / "industry.css").read_text(encoding="utf-8")
+    script = (BASE_DIR / "industry.js").read_text(encoding="utf-8")
+    ind_payload = json.dumps(app_mod.industry_data(public_cloud=True), ensure_ascii=False).replace("</", "<\\/")
+    offline_patch = (
+        f"const __EMBEDDED_INDUSTRY__ = {ind_payload};\n"
+        + script.replace(
+            'const response = await fetch("/api/industry", { signal: AbortSignal.timeout(15000) })',
+            'const response = { ok: true, json: async () => __EMBEDDED_INDUSTRY__ }',
         )
-        industry_static = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
+        .replace('href="/industry"', 'href="industry.html"')
+        .replace('href="/"', 'href="index.html"')
+        .replace('href="/#', 'href="index.html#')
+    )
+    return f"""<!doctype html><html lang="ko"><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
         <title>산업·기업 연구실 · 모바일 클라우드판</title><style>{style}</style>
         <body data-font="md"><header><nav>
@@ -153,10 +153,64 @@ def export_mobile_bundle() -> dict[str, Any]:
         </div>
         </nav></header>
         <main>자료를 불러오는 중입니다…</main><dialog></dialog><script>{offline_patch}</script></body></html>"""
-        assert_no_private_leak(industry_static)
-        (DOCS_DIR / "industry.html").write_text(industry_static, encoding="utf-8")
-    except OSError:
-        pass
+
+
+def export_mobile_bundle() -> dict[str, Any]:
+    """
+    Generate:
+      1) `exports/mobile_dashboard.html`: Local-only standalone single HTML file (gitignored!)
+      2) `docs/`: GitHub Pages / Cloudflare Pages ready static PWA site (`index.html`, `industry.html`, `manifest.webmanifest`, `app-icon.svg`, `version.json`)
+    Both `index.html` and `industry.html` are rendered & verified in memory FIRST and replaced together atomically.
+    """
+    import os as _os
+    import app
+
+    EXPORT_DIR.mkdir(exist_ok=True)
+    DOCS_DIR.mkdir(exist_ok=True)
+
+    # 1. Build and validate BOTH public cloud HTML artifacts in memory before touching docs/
+    cloud_index = app.render_dashboard(
+        mobile_standalone=True,
+        industry_href="industry.html",
+        pwa_relative=True,
+        public_cloud=True,
+    )
+    industry_static = _build_industry_static_html(app)
+    manifest_json = json.dumps(build_pwa_manifest("./index.html"), indent=2, ensure_ascii=False)
+    version_json = json.dumps(app.latest_data_stamp(), indent=2, ensure_ascii=False)
+
+    assert_no_private_leak(cloud_index)
+    assert_no_private_leak(industry_static)
+    assert_no_private_leak(version_json)
+
+    # 2. Stage all docs/ files to PID-scoped .tmp files, then replace together
+    pid_tag = f".{_os.getpid()}.tmp"
+    staged_pairs = [
+        (DOCS_DIR / f"index.html{pid_tag}", DOCS_DIR / "index.html", cloud_index),
+        (DOCS_DIR / f"industry.html{pid_tag}", DOCS_DIR / "industry.html", industry_static),
+        (DOCS_DIR / f"app-icon.svg{pid_tag}", DOCS_DIR / "app-icon.svg", APP_ICON_SVG),
+        (DOCS_DIR / f"manifest.webmanifest{pid_tag}", DOCS_DIR / "manifest.webmanifest", manifest_json),
+        (DOCS_DIR / f"version.json{pid_tag}", DOCS_DIR / "version.json", version_json),
+        (DOCS_DIR / f".nojekyll{pid_tag}", DOCS_DIR / ".nojekyll", ""),
+    ]
+    try:
+        for tmp_path, _, content in staged_pairs:
+            tmp_path.write_text(content, encoding="utf-8")
+        for tmp_path, final_path, _ in staged_pairs:
+            tmp_path.replace(final_path)
+    finally:
+        for tmp_path, _, _ in staged_pairs:
+            if tmp_path.exists():
+                try:
+                    tmp_path.unlink()
+                except OSError:
+                    pass
+
+    # 3. Local-only single portable HTML file (gitignored)
+    single_html = app.render_dashboard(mobile_standalone=True, industry_href="#tab-stocks")
+    tmp_single = MOBILE_SINGLE_FILE.with_suffix(f".{_os.getpid()}.tmp")
+    tmp_single.write_text(single_html, encoding="utf-8")
+    tmp_single.replace(MOBILE_SINGLE_FILE)
 
     return {
         "status": "완료",

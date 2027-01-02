@@ -47,10 +47,22 @@ function formatEasyMoney(n, isKorea) {
   }
 }
 
+function isIndustryRecValid(snap, nowMs) {
+  if (!snap || snap.decisionReady === false) return false
+  const raw = String(snap.updatedAt || snap.collected || "").trim()
+  if (!raw) return false
+  const ts = Date.parse(raw)
+  if (!Number.isFinite(ts)) return false
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now()
+  const age = now - ts
+  return age >= 0 && age <= 84 * 3600 * 1000
+}
+
 function briefing() {
   const items = snapshot.market
   const fh = snapshot.forecastHeadline || {}
   const topScens = snapshot.topScenarios || []
+  const recOk = isIndustryRecValid(snapshot)
   const highlights = [/10년물 금리|10Y Yield/, /하이일드|HY OAS/, /순유동성|Net Liquidity/]
     .map(pattern => items.find(r => pattern.test(r.name))).filter(Boolean)
   const lines = items.map(r => {
@@ -63,8 +75,11 @@ function briefing() {
   const scenCards = topScens.map((s, idx) => `<div style="background:rgba(255,255,255,0.1);padding:0.9rem 1rem;border-radius:10px;border:1px solid rgba(255,255,255,0.18)">
     <small style="color:#fde68a;font-weight:700">${idx + 1}순위 · 모형 비중 ${escapeText(s.probability)}%</small>
     <b style="display:block;font-size:1.02rem;color:#fff;margin:0.2rem 0">${escapeText(s.name)}</b>
-    <small style="color:#dbeafe">${escapeText(s.cash_guide || "")}</small>
+    <small style="color:${recOk ? "#dbeafe" : "#fda4af"}">${recOk ? escapeText(s.cash_guide || "") : "판단 보류 — 데이터 기한 만료·갱신 확인 후 비중 권고 표시"}</small>
   </div>`).join("")
+  const staleBanner = recOk
+    ? ""
+    : `<div style="margin:0.55rem 0 0.9rem;padding:0.75rem 0.95rem;border-radius:10px;background:rgba(190,18,60,0.92);border:1px solid #fda4af;color:#fff;font-size:0.88rem" role="alert"><strong>⚠️ 데이터 기한 만료(84시간 경과) 또는 판단 보류 전환됨:</strong> 시나리오별 투자 비중 권고를 자동으로 숨겼습니다. 최신 데이터로 새로고침된 뒤 확인하세요.</div>`
   const todayIso = kstDay()
   const upcomingCal = (snapshot.calendar || []).filter(e => String(e.date || "").slice(0, 10) >= todayIso)
   const pastCal = (snapshot.calendar || []).filter(e => String(e.date || "").slice(0, 10) < todayIso)
@@ -76,7 +91,8 @@ function briefing() {
       ? `<details style="margin-top:0.5rem"><summary>최근 발표 완료 일정 (${pastCal.length}건)</summary>${pastCal.map(e => `<div class="story"><small>${escapeText(e.date)} · 발표 완료</small><br>${link(e.source_url, e.name)}</div>`).join("")}</details>`
       : "")
   )
-  return `<section class="outlook"><small>시장 자료 수집 시각　${escapeText(snapshot.collected || "-")} · 729개 국면 시나리오 연동</small>
+  return `<section class="outlook"><small>시장 자료 수집 시각　${escapeText(snapshot.updatedAt || snapshot.collected || "-")} · 729개 국면 시나리오 연동</small>
+  ${staleBanner}
   <h1>${escapeText(fh.title || "금리·신용·시중 유동성은 어떻게 움직였나")}</h1>
   <p style="color:#dbeafe;margin-bottom:1rem">${escapeText(fh.meaning || "주식시장의 큰 물줄기를 결정하는 핵심 거시 지표와 유력 시나리오를 한눈에 점검합니다.")}</p>
   ${scenCards ? `<div class="grid" style="margin-bottom:1rem">${scenCards}</div>` : ""}
@@ -526,6 +542,19 @@ async function start() {
     selected = (savedDay && Object.hasOwn(days, savedDay)) ? savedDay : Object.keys(days).sort().pop()
     asOf = data.asOf
     companies = data.companies.map(c => ({ ...c, label: names[c.ticker] || c.name || c.ticker }))
+    let lastRecState = isIndustryRecValid(snapshot)
+    const recheckRecGate = () => {
+      const cur = isIndustryRecValid(snapshot)
+      if (cur !== lastRecState) {
+        lastRecState = cur
+        if (location.hash === "#5") render()
+      }
+    }
+    setInterval(recheckRecGate, 15000)
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") recheckRecGate() })
+    window.addEventListener("focus", recheckRecGate)
+    window.addEventListener("pageshow", recheckRecGate)
+    window.addEventListener("beforeprint", recheckRecGate)
     window.onhashchange = render
     render()
   } catch {

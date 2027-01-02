@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T22:33:13+09:00",
+  "generated_at": "2027-01-02T23:44:49+09:00",
   "status": "완료",
   "items": [
     {
@@ -15,21 +15,7 @@
       "purpose": "비농업 고용의 한 달 증감으로 경기와 소비 기반을 점검합니다.",
       "source_url": "https://fred.stlouisfed.org/series/PAYEMS",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
-    },
-    {
-      "series": "VIXCLS",
-      "date": "2026-12-30",
-      "value": 16.82,
-      "source": "FRED",
-      "name": "VIX",
-      "unit": "index",
-      "score": 60,
-      "signal": "Normal volatility",
-      "purpose": "주식시장 기대 변동성으로 단기 위험회피 강도를 봅니다.",
-      "source_url": "https://fred.stlouisfed.org/series/VIXCLS",
-      "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "series": "DFII10",
@@ -43,21 +29,7 @@
       "purpose": "물가를 차감한 실질 할인율로 위험자산의 밸류에이션 압력을 봅니다.",
       "source_url": "https://fred.stlouisfed.org/series/DFII10",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
-    },
-    {
-      "series": "DGS10",
-      "date": "2026-12-30",
-      "value": 5.06,
-      "source": "FRED",
-      "name": "US 10Y Yield",
-      "unit": "%",
-      "score": 28,
-      "signal": "Severe rate pressure",
-      "purpose": "미국 장기 할인율과 성장주 밸류에이션 부담을 봅니다.",
-      "source_url": "https://fred.stlouisfed.org/series/DGS10",
-      "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "series": "BAMLH0A0HYM2",
@@ -71,7 +43,7 @@
       "purpose": "하이일드 회사채 스프레드로 신용 스트레스를 확인합니다.",
       "source_url": "https://fred.stlouisfed.org/series/BAMLH0A0HYM2",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "series": "NFCI",
@@ -85,7 +57,35 @@
       "purpose": "시카고 연은 금융여건지수로 자금조달 환경을 확인합니다.",
       "source_url": "https://fred.stlouisfed.org/series/NFCI",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
+    },
+    {
+      "series": "T10Y2Y",
+      "date": "2026-12-31",
+      "value": 0.23,
+      "source": "FRED",
+      "name": "US Yield Curve",
+      "unit": "%p",
+      "score": 56,
+      "signal": "Normalizing",
+      "purpose": "10년-2년 금리차로 경기 둔화와 금융주 환경을 확인합니다.",
+      "source_url": "https://fred.stlouisfed.org/series/T10Y2Y",
+      "official": true,
+      "fetched_at": "2027-01-02T23:44:50+09:00"
+    },
+    {
+      "series": "DGS10",
+      "date": "2026-12-30",
+      "value": 5.06,
+      "source": "FRED",
+      "name": "US 10Y Yield",
+      "unit": "%",
+      "score": 28,
+      "signal": "Severe rate pressure",
+      "purpose": "미국 장기 할인율과 성장주 밸류에이션 부담을 봅니다.",
+      "source_url": "https://fred.stlouisfed.org/series/DGS10",
+      "official": true,
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "series": "UNRATE",
@@ -99,22 +99,21 @@
       "purpose": "실업률로 미국 노동시장 둔화 정도를 봅니다.",
       "source_url": "https://fred.stlouisfed.org/series/UNRATE",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
-      "series": "CPIAUCSL",
-      "date": "2026-11-01",
-      "value": 3.733,
-      "calculation": "YoY",
+      "series": "VIXCLS",
+      "date": "2026-12-30",
+      "value": 16.82,
       "source": "FRED",
-      "name": "US CPI Trend",
-      "unit": "% YoY",
-      "score": 48,
-      "signal": "Neutral-tight",
-      "purpose": "소비자물가 전년 동월비로 통화정책 압력을 확인합니다.",
-      "source_url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+      "name": "VIX",
+      "unit": "index",
+      "score": 60,
+      "signal": "Normal volatility",
+      "purpose": "주식시장 기대 변동성으로 단기 위험회피 강도를 봅니다.",
+      "source_url": "https://fred.stlouisfed.org/series/VIXCLS",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "date": "2026-12-24",
@@ -129,7 +128,7 @@
       "purpose": "광의 달러의 4주 변화로 글로벌 금융여건과 신흥국 부담을 확인합니다.",
       "source_url": "https://fred.stlouisfed.org/series/DTWEXBGS",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "date": "2026-12-30",
@@ -140,10 +139,10 @@
       "unit": "USD bn",
       "score": 50,
       "signal": "수준 확인",
-      "purpose": "미 재무부 일반계정(수요일 마감 잔액)으로 유동성 흡수 여력을 확인합니다.",
+      "purpose": "미 재무부 일반계정(수요일 마감 잔액 WDTGAL)으로 유동성 흡수 여력을 확인합니다.",
       "source_url": "https://fred.stlouisfed.org/series/WDTGAL",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "date": "2026-12-30",
@@ -156,24 +155,25 @@
       "unit": "USD bn / 4W",
       "score": 55,
       "signal": "Neutral",
-      "purpose": "TGA 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.",
+      "purpose": "TGA(수요일 마감 잔액 WDTGAL) 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.",
       "source_url": "https://fred.stlouisfed.org/series/WDTGAL",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
-      "series": "T10Y2Y",
-      "date": "2026-12-31",
-      "value": 0.23,
+      "series": "CPIAUCSL",
+      "date": "2026-11-01",
+      "value": 3.733,
+      "calculation": "YoY",
       "source": "FRED",
-      "name": "US Yield Curve",
-      "unit": "%p",
-      "score": 56,
-      "signal": "Normalizing",
-      "purpose": "10년-2년 금리차로 경기 둔화와 금융주 환경을 확인합니다.",
-      "source_url": "https://fred.stlouisfed.org/series/T10Y2Y",
+      "name": "US CPI Trend",
+      "unit": "% YoY",
+      "score": 48,
+      "signal": "Neutral-tight",
+      "purpose": "소비자물가 전년 동월비로 통화정책 압력을 확인합니다.",
+      "source_url": "https://fred.stlouisfed.org/series/CPIAUCSL",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "date": "2027-01-02",
@@ -187,7 +187,7 @@
       "signal": "Slightly weakening",
       "purpose": "스테이블코인 총공급의 30일 변화로 디지털 자산 대기 유동성을 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "value": 3.25,
@@ -200,7 +200,7 @@
       "signal": "Neutral-tight",
       "purpose": "한국 기준금리로 국내 금융여건과 내수 부담을 확인합니다.",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "value": 3.511,
@@ -213,7 +213,7 @@
       "signal": "Manageable",
       "purpose": "한국 시장금리 기준인 국고채 3년물 금리로 국내 할인율 부담을 확인합니다.",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "value": 3.1,
@@ -226,7 +226,7 @@
       "signal": "Korea exports solid",
       "purpose": "한국 실질 수출 증감률로 반도체·자동차 등 국내 수출 이익 사이클을 점검합니다.",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "value": 103.4,
@@ -239,7 +239,7 @@
       "signal": "Korea cycle expanding",
       "purpose": "한국 경기선행지수 순환변동치(100 기준)로 국내 경기 확장·둔화 국면을 봅니다.",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:15+09:00"
+      "fetched_at": "2027-01-02T23:44:50+09:00"
     },
     {
       "symbol": "KOSPI",
@@ -253,7 +253,7 @@
       "signal": "수준 확인",
       "purpose": "한국거래소 공식 KOSPI 종가를 교차 검증합니다.",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:16+09:00"
+      "fetched_at": "2027-01-02T23:44:51+09:00"
     },
     {
       "date": "2026-12-30",
@@ -266,16 +266,16 @@
         "tga": "2026-12-30",
         "rrp": "2026-12-30"
       },
-      "calculation": "Fed assets(WALCL) - RRP(RRPONTSYD) - TGA(WDTGAL), aligned Wednesday 4W(28D) change",
+      "calculation": "Fed assets(WALCL) - RRP(RRPONTSYD) - TGA(WDTGAL), exact Wednesday 4W(28D) change",
       "source": "FRED",
       "name": "US Net Liquidity 4W",
       "unit": "USD bn / 4W",
       "score": 58,
       "signal": "Net liquidity stable",
-      "purpose": "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다.",
+      "purpose": "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 WDTGAL 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다.",
       "source_url": "https://fred.stlouisfed.org/graph/?g=1AUrf",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:16+09:00"
+      "fetched_at": "2027-01-02T23:44:51+09:00"
     },
     {
       "symbol": "KRW=X",
@@ -290,68 +290,7 @@
       "signal": "Contained",
       "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:16+09:00"
-    },
-    {
-      "symbol": "DX-Y.NYB",
-      "value": 107.44,
-      "date": "2026-12-31",
-      "time": "2026-12-31T14:00:00+09:00",
-      "source_url": "https://finance.yahoo.com/quote/DX-Y.NYB",
-      "source": "Yahoo Finance",
-      "name": "Dollar Index Level",
-      "unit": "index",
-      "score": 38,
-      "signal": "Firm dollar",
-      "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
-      "official": false,
-      "fetched_at": "2027-01-02T22:33:16+09:00"
-    },
-    {
-      "symbol": "^GSPC",
-      "value": 7265.6099,
-      "date": "2026-12-31",
-      "time": "2026-12-31T23:30:00+09:00",
-      "source_url": "https://finance.yahoo.com/quote/%5EGSPC",
-      "source": "Yahoo Finance",
-      "name": "S&P 500 Index",
-      "unit": "index",
-      "score": 50,
-      "signal": "수준 확인",
-      "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
-      "official": false,
-      "fetched_at": "2027-01-02T22:33:17+09:00"
-    },
-    {
-      "source": "미국 상품선물거래위원회(CFTC)",
-      "name": "CFTC S&P Asset Manager Positioning",
-      "date": "2026-12-28",
-      "value": 50.1,
-      "leveraged_net_pct": -23.26,
-      "percentile": 86.5,
-      "unit": "% OI",
-      "contract": "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
-      "source_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
-      "score": 50,
-      "signal": "Positioning extended",
-      "purpose": "자산운용사 순포지션과 최근 약 1년 내 백분위를 이용해 쏠림을 확인합니다.",
-      "official": true,
-      "fetched_at": "2027-01-02T22:33:17+09:00"
-    },
-    {
-      "symbol": "^KS11",
-      "value": 5177.7998,
-      "date": "2026-12-30",
-      "time": "2026-12-30T09:00:00+09:00",
-      "source_url": "https://finance.yahoo.com/quote/%5EKS11",
-      "source": "Yahoo Finance",
-      "name": "KOSPI Index",
-      "unit": "index",
-      "score": 50,
-      "signal": "수준 확인",
-      "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
-      "official": false,
-      "fetched_at": "2027-01-02T22:33:17+09:00"
+      "fetched_at": "2027-01-02T23:44:51+09:00"
     },
     {
       "source": "미국 상품선물거래위원회(CFTC)",
@@ -367,7 +306,68 @@
       "signal": "Crowded long",
       "purpose": "자산운용사 순포지션과 최근 약 1년 내 백분위를 이용해 쏠림을 확인합니다.",
       "official": true,
-      "fetched_at": "2027-01-02T22:33:17+09:00"
+      "fetched_at": "2027-01-02T23:44:51+09:00"
+    },
+    {
+      "source": "미국 상품선물거래위원회(CFTC)",
+      "name": "CFTC S&P Asset Manager Positioning",
+      "date": "2026-12-28",
+      "value": 50.1,
+      "leveraged_net_pct": -23.26,
+      "percentile": 86.5,
+      "unit": "% OI",
+      "contract": "E-MINI S&P 500 - CHICAGO MERCANTILE EXCHANGE",
+      "source_url": "https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm",
+      "score": 50,
+      "signal": "Positioning extended",
+      "purpose": "자산운용사 순포지션과 최근 약 1년 내 백분위를 이용해 쏠림을 확인합니다.",
+      "official": true,
+      "fetched_at": "2027-01-02T23:44:51+09:00"
+    },
+    {
+      "symbol": "DX-Y.NYB",
+      "value": 107.44,
+      "date": "2026-12-31",
+      "time": "2026-12-31T14:00:00+09:00",
+      "source_url": "https://finance.yahoo.com/quote/DX-Y.NYB",
+      "source": "Yahoo Finance",
+      "name": "Dollar Index Level",
+      "unit": "index",
+      "score": 38,
+      "signal": "Firm dollar",
+      "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
+      "official": false,
+      "fetched_at": "2027-01-02T23:44:51+09:00"
+    },
+    {
+      "symbol": "^GSPC",
+      "value": 7265.6099,
+      "date": "2026-12-31",
+      "time": "2026-12-31T23:30:00+09:00",
+      "source_url": "https://finance.yahoo.com/quote/%5EGSPC",
+      "source": "Yahoo Finance",
+      "name": "S&P 500 Index",
+      "unit": "index",
+      "score": 50,
+      "signal": "수준 확인",
+      "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
+      "official": false,
+      "fetched_at": "2027-01-02T23:44:52+09:00"
+    },
+    {
+      "symbol": "^KS11",
+      "value": 5177.7998,
+      "date": "2026-12-30",
+      "time": "2026-12-30T09:00:00+09:00",
+      "source_url": "https://finance.yahoo.com/quote/%5EKS11",
+      "source": "Yahoo Finance",
+      "name": "KOSPI Index",
+      "unit": "index",
+      "score": 50,
+      "signal": "수준 확인",
+      "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
+      "official": false,
+      "fetched_at": "2027-01-02T23:44:52+09:00"
     },
     {
       "symbol": "^KQ11",
@@ -382,13 +382,13 @@
       "signal": "수준 확인",
       "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:17+09:00"
+      "fetched_at": "2027-01-02T23:44:52+09:00"
     },
     {
       "symbol": "BTC-USD",
-      "value": 0.6934,
-      "last": 47033.3984375,
-      "sma": 67830.18087890625,
+      "value": 0.6891,
+      "last": 46741.51953125,
+      "sma": 67828.721484375,
       "date": "2027-01-02",
       "time": "2027-01-02T09:00:00+09:00",
       "source_url": "https://finance.yahoo.com/quote/BTC-USD",
@@ -399,7 +399,7 @@
       "signal": "Risk appetite weak",
       "purpose": "비트코인의 장기 추세로 위험선호를 보조 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "^GSPC",
@@ -416,7 +416,7 @@
       "signal": "Below long-term trend",
       "purpose": "대형주 지수의 장기 추세를 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "^RUT",
@@ -433,7 +433,7 @@
       "signal": "Downtrend caution",
       "purpose": "중소형주의 참여도를 확인하는 보조 지표입니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "SOXX",
@@ -450,7 +450,7 @@
       "signal": "Downtrend caution",
       "purpose": "반도체 업종의 장기 상대 추세를 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "^KS11",
@@ -467,22 +467,7 @@
       "signal": "Downtrend caution",
       "purpose": "한국 대형주(코스피)의 장기 추세와 국내 체감 온도를 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
-    },
-    {
-      "symbol": "005930",
-      "name": "005930 Official Close",
-      "value": 181100.0,
-      "date": "2026-12-29",
-      "source_url": "https://www.data.go.kr/data/15094808/openapi.do",
-      "item_label": "삼성전자",
-      "source": "공공데이터포털",
-      "unit": "KRW",
-      "score": 50,
-      "signal": "수준 확인",
-      "purpose": "금융위원회 공식 한국 종목 종가를 교차 검증합니다.",
-      "official": true,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "^KQ11",
@@ -499,7 +484,22 @@
       "signal": "Downtrend caution",
       "purpose": "한국 중소형·성장주(코스닥) 시장폭과 참여도를 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
+    },
+    {
+      "symbol": "005930",
+      "name": "005930 Official Close",
+      "value": 181100.0,
+      "date": "2026-12-29",
+      "source_url": "https://www.data.go.kr/data/15094808/openapi.do",
+      "item_label": "삼성전자",
+      "source": "공공데이터포털",
+      "unit": "KRW",
+      "score": 50,
+      "signal": "수준 확인",
+      "purpose": "금융위원회 공식 한국 종목 종가를 교차 검증합니다.",
+      "official": true,
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "HYG",
@@ -516,7 +516,7 @@
       "signal": "Below long-term trend",
       "purpose": "하이일드 채권 가격 추세로 신용 위험을 교차 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:18+09:00"
+      "fetched_at": "2027-01-02T23:44:53+09:00"
     },
     {
       "symbol": "TLT",
@@ -533,7 +533,7 @@
       "signal": "Long-bond pressure",
       "purpose": "미국 장기채 가격 추세로 금리 방향을 교차 확인합니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:19+09:00"
+      "fetched_at": "2027-01-02T23:44:54+09:00"
     },
     {
       "symbol": "HG=F",
@@ -550,7 +550,7 @@
       "signal": "Below long-term trend",
       "purpose": "구리 가격의 장기 추세로 제조업 경기 민감도를 봅니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:19+09:00"
+      "fetched_at": "2027-01-02T23:44:54+09:00"
     },
     {
       "symbol": "GC=F",
@@ -567,7 +567,7 @@
       "signal": "Safe-haven calm",
       "purpose": "금 가격의 장기 추세로 안전자산 선호를 봅니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:19+09:00"
+      "fetched_at": "2027-01-02T23:44:54+09:00"
     },
     {
       "symbol": "CL=F",
@@ -584,7 +584,7 @@
       "signal": "Oil cost contained",
       "purpose": "원유 가격의 장기 추세로 물가와 에너지 업종을 봅니다.",
       "official": false,
-      "fetched_at": "2027-01-02T22:33:19+09:00"
+      "fetched_at": "2027-01-02T23:44:54+09:00"
     }
   ],
   "live_item_count": 38,

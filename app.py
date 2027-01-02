@@ -32,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.15"
+APP_VERSION = "2027.01.02.16"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -803,7 +803,7 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
         <div>
           <span class="eyebrow">🌡️ 과거 시점별 시장 온도 추세 레이더 (6종 시장 대용치 재구성 + 실측 저장 {measured_count}일 연동)</span>
           <h2>시장 온도 과거 추세 &amp; 국면 변화 차트</h2>
-          <p>단기(1개월~1년 일별)부터 장기(3년~10년 주간)까지 시장 온도의 흐름을 점검합니다. 수집 개시 이전 구간은 동일 6종 시장 종가 대용치(Historical Proxy)로 미래 참조 없이 재구성한 값이며, 실제 운용 수집분({measured_count}일)은 실측 온도로 표시됩니다.</p>
+          <p>단기(1개월~1년 일별)부터 장기(3년~10년 주간)까지 시장 온도의 흐름을 점검합니다. 수집 개시 이전 구간은 동일 6종 시장 종가 대용치(Historical Proxy)로 각 시점까지의 관측 종가만 사용해 재구성한 값이며, 실제 운용 수집분({measured_count}일)은 실측 온도로 표시됩니다.</p>
         </div>
         <b class="tag {trend_tone}" id="temp-trend-verdict-badge">{trend_badge}</b>
       </div>
@@ -903,33 +903,49 @@ def latest_data_stamp(result: dict[str, Any] | None = None) -> dict[str, Any]:
         except ValueError:
             pass
 
-    for fname, keys in (
-        ("last_refresh.json", ("finished_at", "started_at")),
-        ("last_quick_refresh.json", ("finished_at", "started_at")),
-        ("external_snapshot.json", ("generated_at",)),
-        ("screener_snapshot.json", ("generated_at",)),
-        ("deep_research.json", ("generated_at",)),
-    ):
-        fpath = data_dir / fname
-        if fpath.exists():
+    if isinstance(result, dict):
+        ref_obj = result.get("refresh_status") if isinstance(result.get("refresh_status"), dict) else {}
+        _try_iso(ref_obj.get("finished_at"))
+        _try_iso(ref_obj.get("started_at"))
+        for top_k in ("external_snapshot", "screener", "deep_research", "regulatory_snapshot"):
+            sub = result.get(top_k)
+            if isinstance(sub, dict):
+                _try_iso(sub.get("generated_at"))
+        dg_obj = result.get("daily_digest") if isinstance(result.get("daily_digest"), dict) else {}
+        _try_iso((dg_obj.get("summary") or {}).get("generated_at"))
+    else:
+        for fname, keys in (
+            ("last_refresh.json", ("finished_at", "started_at")),
+            ("last_quick_refresh.json", ("finished_at", "started_at")),
+            ("external_snapshot.json", ("generated_at",)),
+            ("screener_snapshot.json", ("generated_at",)),
+            ("deep_research.json", ("generated_at",)),
+        ):
+            fpath = data_dir / fname
+            if fpath.exists():
+                try:
+                    raw = json.loads(fpath.read_text(encoding="utf-8"))
+                    if isinstance(raw, dict):
+                        for k_name in keys:
+                            _try_iso(raw.get(k_name))
+                except (OSError, json.JSONDecodeError):
+                    pass
+
+        digest_p = data_dir / "daily_digest.json"
+        if digest_p.exists():
             try:
-                raw = json.loads(fpath.read_text(encoding="utf-8"))
-                if isinstance(raw, dict):
-                    for k_name in keys:
-                        _try_iso(raw.get(k_name))
+                dg = json.loads(digest_p.read_text(encoding="utf-8"))
+                _try_iso((dg.get("summary") or {}).get("generated_at"))
             except (OSError, json.JSONDecodeError):
                 pass
 
-    digest_p = data_dir / "daily_digest.json"
-    if digest_p.exists():
-        try:
-            dg = json.loads(digest_p.read_text(encoding="utf-8"))
-            _try_iso((dg.get("summary") or {}).get("generated_at"))
-        except (OSError, json.JSONDecodeError):
-            pass
-
-    best_dt = max(candidates) if candidates else datetime.now().astimezone()
-    iso_str = best_dt.isoformat(timespec="seconds")
+    if candidates:
+        best_dt = max(candidates)
+        iso_str = best_dt.isoformat(timespec="seconds")
+        hm_str = best_dt.strftime("%m/%d %H:%M")
+    else:
+        iso_str = ""
+        hm_str = ""
 
     m_score: float | None = None
     m_label = ""
@@ -948,11 +964,11 @@ def latest_data_stamp(result: dict[str, Any] | None = None) -> dict[str, Any]:
                 pass
 
     score_tok = f"{m_score:.1f}" if m_score is not None else "-"
-    stamp = f"{iso_str}|{score_tok}|{APP_VERSION}"
+    stamp = f"{iso_str or 'missing'}|{score_tok}|{APP_VERSION}"
     return {
         "stamp": stamp,
         "updated_at": iso_str,
-        "updated_hm": best_dt.strftime("%m/%d %H:%M"),
+        "updated_hm": hm_str,
         "market_score": m_score,
         "market_label": m_label,
         "version": APP_VERSION,
@@ -1151,16 +1167,32 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     m_score_val = float(raw_m_score) if raw_m_score is not None else 0.0
     marker_left = max(3.0, min(97.0, m_score_val))
 
-    takeaway_html = "".join(
-        f"""
-        <div class="takeaway-card">
-          <span class="tag {esc(t.get('tone', 'caution'))}">{esc(t.get('badge'))}</span>
-          <strong>{esc(t.get('title'))}</strong>
-          <p>{esc(t.get('meaning'))}</p>
-        </div>
-        """
-        for t in takeaways
-    )
+    takeaway_cards = []
+    for t in takeaways:
+        if str(t.get("badge") or "") == "실전 행동 결론":
+            takeaway_cards.append(
+                f"""
+                <div class="takeaway-card">
+                  <span class="tag {esc(t.get('tone', 'caution'))} live-rec-only">{esc(t.get('badge'))}</span>
+                  <span class="tag caution rec-gated-only">실전 행동 보류</span>
+                  <strong class="live-rec-only">{esc(t.get('title'))}</strong>
+                  <strong class="rec-gated-only">판단 보류 — 최신 시각 확인 후 표시</strong>
+                  <p class="live-rec-only">{esc(t.get('meaning'))}</p>
+                  <p class="rec-gated-only">데이터 유효 기한(84시간) 이내 및 정상 수집 확인 시에만 비중·행동 권고를 제공합니다.</p>
+                </div>
+                """
+            )
+        else:
+            takeaway_cards.append(
+                f"""
+                <div class="takeaway-card">
+                  <span class="tag {esc(t.get('tone', 'caution'))}">{esc(t.get('badge'))}</span>
+                  <strong>{esc(t.get('title'))}</strong>
+                  <p>{esc(t.get('meaning'))}</p>
+                </div>
+                """
+            )
+    takeaway_html = "".join(takeaway_cards)
 
     # Probability distribution bar across top scenarios
     palette = ["#0f766e", "#1d4ed8", "#d97706", "#7c3aed", "#64748b"]
@@ -1191,13 +1223,14 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
                   <h3 style="font-size:1.38rem;margin:0.55rem 0 0.35rem">{esc(sc.get('name'))}</h3>
                 </div>
                 <b class="tag {esc(sc.get('tone', 'caution'))} live-rec-only">{esc(sc.get('horizon'))} · {'' if is_hold_gate else esc(sc.get('cash_guide'))}</b>
+                <b class="tag caution rec-gated-only">{esc(sc.get('horizon'))} · 비중 권고 보류</b>
               </div>
               <p style="font-size:1.02rem;font-weight:600;margin-bottom:0.5rem">{esc(sc.get('summary'))}</p>
               <p style="font-size:0.9rem;color:var(--ink-2)"><strong>데이터 근거:</strong> {esc(sc.get('why_likely'))}</p>
               <div class="scenario-meta-grid">
                 <div class="scenario-box"><strong>🟢 이 시나리오에서 유리한 곳</strong>{esc(sc.get('beneficiaries'))}</div>
                 <div class="scenario-box"><strong>🔴 이 시나리오에서 조심할 곳</strong>{esc(sc.get('vulnerable'))}</div>
-                <div class="scenario-box"><strong>🧭 일반 투자자 행동 지침</strong>{esc('데이터 갱신 확인 후 행동 지침을 적용하세요.' if is_hold_gate else sc.get('action_plan'))}</div>
+                <div class="scenario-box"><strong>🧭 일반 투자자 행동 지침</strong><span class="live-rec-only">{esc('데이터 갱신 확인 후 행동 지침을 적용하세요.' if is_hold_gate else sc.get('action_plan'))}</span><span class="rec-gated-only">데이터 유효 기한 만료 또는 판단 보류 상태이므로 행동 지침을 표시하지 않습니다.</span></div>
                 <div class="scenario-box"><strong>🔄 시나리오가 바뀌는 전환 신호</strong>{esc(sc.get('trigger_to_watch'))}</div>
               </div>
             </article>
@@ -1213,7 +1246,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
                   <h3 style="font-size:1.08rem">{esc(sc.get('name'))}</h3>
                   <p style="font-size:0.9rem;color:var(--ink-2)">{esc(sc.get('summary'))}</p>
                   <div class="scenario-box"><strong>왜 가능성이 있나?</strong>{esc(sc.get('why_likely'))}</div>
-                  <div class="scenario-box"><strong>유리한 업종 / 행동 전략</strong><b>유리:</b> {esc(sc.get('beneficiaries'))}<br><b>대응:</b> {esc(sc.get('action_plan'))}</div>
+                  <div class="scenario-box"><strong>유리한 업종 / 행동 전략</strong><b>유리:</b> {esc(sc.get('beneficiaries'))}<br><span class="live-rec-only"><b>대응:</b> {esc(sc.get('action_plan'))}</span><span class="rec-gated-only"><b>대응:</b> 판단 보류 (데이터 최신성 확인 필요)</span></div>
                   <small style="color:var(--muted)"><strong>전환 신호:</strong> {esc(sc.get('trigger_to_watch'))}</small>
                 </article>
                 """
@@ -1338,16 +1371,35 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
           <div class="grid-2" style="margin-bottom:0">{alert_cards}</div>
         </section>
         """
+    else:
+        compressed_alerts_html = """
+        <section class="partition" id="risk-radar">
+          <div class="partition-head">
+            <div>
+              <h2>🚨 핵심 위험 경보 점검</h2>
+              <p>현재 임계치를 초과한 고위험 집중 경보가 감지되지 않았습니다.</p>
+            </div>
+          </div>
+        </section>
+        """
 
     return f"""
+    <nav class="sub-jump-bar" aria-label="핵심 전망 빠른 이동">
+      <button type="button" class="chip" data-jump-id="risk-radar">🚨 핵심 위험</button>
+      <button type="button" class="chip" data-jump-id="turning-points">📅 주요 일정</button>
+      <button type="button" class="chip" data-jump-id="scenarios">🔮 시나리오</button>
+      <button type="button" class="chip" data-jump-id="temp-trend">🌡️ 온도 추세</button>
+      <button type="button" class="chip" data-jump-id="backtest">📊 10년 검증</button>
+    </nav>
+
     <section class="outlook-hero" id="decision">
-      <div class="stale-hold-banner" hidden role="alert">
-        <strong>⚠️ 데이터 기한 만료(84시간 경과) · 판단 보류 전환됨:</strong> 이 화면의 수집 시각이 오래되어 비중·종목 권고를 자동으로 숨겼습니다. 최신 데이터로 새로고침한 뒤 확인하세요.
+      <div class="stale-hold-banner rec-gated-only" role="alert">
+        <strong>⚠️ 데이터 유효 기한(84시간) 만료 · 판단 보류 또는 스크립트 미검증 상태:</strong> 오래되거나 시각이 검증되지 않은 투자 비중·종목 매수 권고를 모든 화면에서 자동 숨김 처리했습니다. 과거 수치·설명·수동 계산기는 계속 열람할 수 있으며, 최신 데이터로 새로고침하면 권고가 복원됩니다.
       </div>
       <div class="hero-top-split">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem">
-            <span class="hero-eyebrow">🔭 {scen_data.get('evaluated_combinations', 729)}가지 경로 종합 전망 · 데이터 기준일 {esc(result.get('as_of'))} · 운용 판단: <strong class="js-decision-status" style="color:#fde68a">{esc(decision_status)}</strong> {help_button('decision', '운용 판단 설명')}</span>
+            <span class="hero-eyebrow">🔭 {scen_data.get('evaluated_combinations', 729)}가지 경로 종합 전망 · 데이터 기준일 {esc(result.get('as_of'))} · 운용 판단: <strong class="js-decision-status" style="color:#fde68a">판단 보류 (시각 확인 대기)</strong> {help_button('decision', '운용 판단 설명')}</span>
           </div>
           <h2>{esc(headline.get('title'))}</h2>
           {"".join(f'<div class="live-rec-only" style="background:rgba(15,23,42,0.52);border:1px solid rgba(253,230,138,0.34);border-radius:10px;padding:0.65rem 0.9rem;margin-bottom:0.65rem;display:grid;gap:0.28rem;font-size:0.88rem;color:#f8fafc"><strong style="color:#fde68a;font-size:0.83rem">📌 5초 만에 보는 오늘의 3줄 실전 결론</strong>' + "".join(f"<div>{esc(line)}</div>" for line in (headline.get("quick_3lines") or [])) + "</div>" for _ in [1] if headline.get("quick_3lines"))}
@@ -1358,6 +1410,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
             <span>🇺🇸 S&amp;P500 <strong style="color:#fff">{fmt(sp500.get('value'), 1)}</strong></span> ·
             <span>💵 원/달러 <strong style="color:#fff">{fmt(usdkrw.get('value'), 1)}원</strong></span> ·
             <span class="live-rec-only" style="color:#fde68a;font-weight:700">{esc(headline.get('cash_guide'))}</span>
+            <span class="rec-gated-only" style="color:#fda4af;font-weight:700">비중·매수 권고 보류 (최신 시각 확인 필요)</span>
           </div>
         </div>
         <div>
@@ -1396,7 +1449,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     {compressed_alerts_html}
 
     <div class="grid-2">
-      <section class="partition" style="margin-bottom:0">
+      <section class="partition" id="turning-points" style="margin-bottom:0">
         <div class="partition-head">
           <div>
             <h2>📅 시나리오를 바꿀 다가오는 분기점 일정</h2>
@@ -1415,7 +1468,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
           </div>
           <button type="button" class="primary" data-tab-target="stocks">🏆 유망 산업·종목 전망 보기 →</button>
         </div>
-        <div style="display:flex;flex-direction:column;gap:0.55rem">
+        <div class="live-rec-only" style="display:flex;flex-direction:column;gap:0.55rem">
           <div class="scenario-box" style="{'border:2px solid var(--good);background:var(--good-bg)' if float(market.score or 0) >= 60 else ''}">
             <strong>🟢 우호 구간 (60 ~ 100점) {'· 📍 현재 구간' if float(market.score or 0) >= 60 else ''}</strong>
             권장 비중: 우량주·주도주 <b>70~75%</b> / 현금 <b>25~30%</b> — 눌림목 시 분할매수 승률이 가장 높은 구간입니다.
@@ -1428,6 +1481,10 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
             <strong>🔴 방어·경계 구간 (48점 미만) {'· 📍 현재 구간' if float(market.score or 0) < 48 else ''}</strong>
             권장 비중: 핵심 방어주 <b>30~40%</b> / 현금·안전대기자금 <b>60~70%</b> — 계좌 생존을 최우선으로 두고 바닥 다지기를 기다립니다.
           </div>
+        </div>
+        <div class="scenario-box rec-gated-only">
+          <strong>⚠️ 판단 보류 (권장 비중 안내 숨김)</strong>
+          데이터 유효 기한(84시간) 경과, 수집 보류 또는 스크립트 차단 상태에서는 구간별 주식·현금 비중 권고를 표시하지 않습니다.
         </div>
       </section>
     </div>
@@ -1452,7 +1509,7 @@ def render_backtest_section(result: dict[str, Any]) -> str:
           <div class="partition-head">
             <div>
               <h2>📊 과거 10년 실제 시장 데이터 백테스트 검증 성적표</h2>
-              <p>시장 온도 모형이 과거 실제 상승장·폭락장에서 얼마나 효과적이었는지 시점 선행 편향 없이 검증합니다.</p>
+              <p>시장 온도 모형이 과거 실제 상승장·폭락장에서 어떻게 작동했는지 6종 시장 가격 대용치로 검증합니다.</p>
             </div>
             {btn_html}
           </div>
@@ -1598,7 +1655,8 @@ def render_screener_section(result: dict[str, Any]) -> str:
             <article class="screener-card" data-sc-market="{esc(row.get('market'))}" data-sc-cat="{esc(row.get('signal_tag'))}">
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.35rem">
-                  <span class="tag {esc(row.get('signal_tone', 'caution'))}">{esc(row.get('signal_tag'))}</span>
+                  <span class="tag {esc(row.get('signal_tone', 'caution'))} live-rec-only">{esc(row.get('signal_tag'))}</span>
+                  <span class="tag caution rec-gated-only">판단 보류</span>
                   <span title="단기 20일 수급(30%)·주가 추세(32%)·업종 순풍(20%)·밸류 매력(18%)을 결합한 진입 타이밍 점수입니다 (아래 심층 카드의 장기 기업 체력 점수와 역할이 다릅니다)"><small style="font-size:0.74rem;color:var(--muted);font-weight:700">타이밍</small> <strong style="color:var(--blue);font-size:1.05rem">{fmt(row.get('discovery_score'), 1)}점</strong></span>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.4rem">
@@ -1659,10 +1717,11 @@ def render_sector_analysis(result: dict[str, Any]) -> str:
         heat_cls = "heat-strong" if sc >= 56.5 else ("heat-mild" if sc >= 51.5 else ("heat-neutral" if sc >= 45.5 else "heat-weak"))
         tiles.append(
             f"""
-            <article class="heat-tile {heat_cls}" title="{esc(s.get('action_reason'))} | 대표주: {esc(s.get('leaders'))}">
+            <article class="heat-tile {heat_cls}" title="{esc(s.get('leaders'))}">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:0.3rem">
                 <small style="font-weight:800">{idx + 1}위</small>
-                <span style="font-size:0.75rem;font-weight:700">{esc(s.get('action'))}</span>
+                <span class="live-rec-only" style="font-size:0.75rem;font-weight:700">{esc(s.get('action'))}</span>
+                <span class="rec-gated-only" style="font-size:0.75rem;font-weight:700">판단 보류</span>
               </div>
               <strong style="font-size:1.03rem">{esc(s.get('name'))}</strong>
               <div class="heat-score">{esc(s.get('percentile'))}</div>
@@ -1680,7 +1739,8 @@ def render_sector_analysis(result: dict[str, Any]) -> str:
             <strong>업종 {esc(s.get('percentile'))}</strong>
           </div>
           <h3 style="font-size:1.08rem">{esc(s.get('name'))}</h3>
-          <p style="font-size:0.86rem;color:var(--ink-2)">{esc(s.get('summary') or s.get('action_reason'))}</p>
+          <p class="live-rec-only" style="font-size:0.86rem;color:var(--ink-2)">{esc(s.get('summary') or s.get('action_reason'))}</p>
+          <p class="rec-gated-only" style="font-size:0.86rem;color:var(--muted)">데이터 유효 시각 확인 전 업종 비중·진입 권고를 보류합니다.</p>
           <small style="color:var(--ink-2)"><strong>핵심 대표주:</strong> {esc(s.get('leaders'))}</small>
         </article>
         """
@@ -1707,7 +1767,7 @@ def render_watchlist(result: dict[str, Any]) -> str:
           <td><strong>{esc(stock_ko_label(row.get('ticker'), row.get('name')))}</strong><span>{esc(row.get('ticker'))} · {esc(row.get('name'))}</span></td>
           <td>{esc(row.get('market'))}</td>
           <td><strong style="color:var(--blue)">{fmt(row.get('score'), 1)}점</strong></td>
-          <td><b class="tag {tone_class(row.get('opinion') or row.get('direction', ''))}">{esc(row.get('opinion') or row.get('direction'))}</b></td>
+          <td><b class="tag {tone_class(row.get('opinion') or row.get('direction', ''))} live-rec-only">{esc(row.get('opinion') or row.get('direction'))}</b><b class="tag caution rec-gated-only">판단 보류</b></td>
           <td>{esc(row.get('thesis') or row.get('explanation'))}</td>
           {'' if read_only else f'<td><form method="post" action="/watchlist/remove"><input type="hidden" name="return_tab" value="stocks"><input type="hidden" name="ticker" value="{esc(row.get("ticker"))}"><button class="link-button" type="submit">제외</button></form></td>'}
         </tr>
@@ -1924,7 +1984,8 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
                 <div>
                   <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
                     <h3 style="font-size:1.28rem">{esc(ko_name)}</h3>
-                    <b class="tag {tone_class(row.get('opinion', ''))}">{esc(row.get('opinion'))}</b>
+                    <b class="tag {tone_class(row.get('opinion', ''))} live-rec-only">{esc(row.get('opinion'))}</b>
+                    <b class="tag caution rec-gated-only">판단 보류</b>
                   </div>
                   <small style="color:var(--muted)">{esc(ticker)} · {esc(row.get('sector'))} ({'🇰🇷 한국' if row.get('market') == 'Korea' else '🇺🇸 미국'}){remove_btn_html}</small>
                 </div>
@@ -1977,8 +2038,14 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
 
               <div class="action-plan-grid">
                 <div class="plan-box">
-                  <strong>📌 권장 대응 ({esc(plan.get('action'))})</strong>
-                  <p>{esc(plan.get('entry'))}</p>
+                  <div class="live-rec-only">
+                    <strong>📌 권장 대응 ({esc(plan.get('action'))})</strong>
+                    <p>{esc(plan.get('entry'))}</p>
+                  </div>
+                  <div class="rec-gated-only">
+                    <strong>📌 권장 대응 (판단 보류)</strong>
+                    <p>데이터 유효 기한(84시간) 만료 또는 판단 보류 상태이므로 신규 진입·비중 권고를 표시하지 않습니다.</p>
+                  </div>
                 </div>
                 <div class="plan-box stop-box">
                   <strong>🛑 생각을 바꿀 무효화 기준</strong>
@@ -2453,7 +2520,8 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
                 <strong style="display:block;font-size:0.84rem;color:var(--blue);margin-bottom:0.35rem">📝 이 분야 전체 기사를 읽고 정리한 종합의견</strong>
                 <p>{esc(t.get('opinion_overview'))}</p>
                 {contrast_p}
-                <div class="theme-verdict-line">💡 {esc(t.get('opinion_conclusion'))}</div>
+                <div class="theme-verdict-line live-rec-only">💡 {esc(t.get('opinion_conclusion'))}</div>
+                <div class="theme-verdict-line rec-gated-only">💡 [종합 판단 보류] 데이터 유효 시각 확인 후 분야별 대응 지침이 표시됩니다.</div>
               </div>
 
               <div>
@@ -2857,12 +2925,17 @@ def industry_data(public_cloud: bool = False) -> dict:
             "signal": SIGNAL_LABELS.get(row.get("signal"), row.get("signal")),
             **{key: row.get(key) for key in ("value", "unit", "date", "source", "source_url", "cache_retained")},
         })
+    fresh_ind = latest_data_stamp(analysis)
+    ind_status = str((analysis.get("decision_center") or {}).get("status", "미평가"))
     return {
         "days": days,
         "companies": companies,
         "asOf": filings.get("generated_at"),
         "market": indicators,
         "collected": snapshot.get("generated_at"),
+        "updatedAt": fresh_ind.get("updated_at") or snapshot.get("generated_at") or "",
+        "decisionReady": ("보류" not in ind_status),
+        "decisionStatus": ind_status,
         "calendar": snapshot.get("economic_calendar") or [],
         "forecastHeadline": forecast.get("headline", {}),
         "topScenarios": (forecast.get("scenarios") or {}).get("top_scenarios", [])[:3],
@@ -2917,13 +2990,18 @@ def render_dashboard(
 
     standalone_attr = ' data-standalone="1"' if mobile_standalone else ""
     fresh = latest_data_stamp(result)
+    decision_ready_flag = "1" if ("보류" not in decision_status) else "0"
+    decision_tone = tone_class(decision_status)
+    static_age_fallback = fresh["updated_hm"] or str(result.get("as_of") or "시각 확인")
     prepaint_gate_js = (
-        "(function(){try{var r=document.documentElement,u=r.getAttribute('data-updated-at')||'';"
-        "var t=Date.parse(u);if(!isNaN(t)&&(Date.now()-t)>84*3600*1000){r.setAttribute('data-stale-expired','1');}}catch(e){}})();"
+        "(function(){try{var r=document.documentElement,u=(r.getAttribute('data-updated-at')||'').trim(),"
+        "ok=r.getAttribute('data-decision-ready')==='1',t=u?Date.parse(u):NaN,a=Date.now()-t;"
+        "if(ok&&Number.isFinite(t)&&a>=0&&a<=84*3600*1000){r.setAttribute('data-rec-valid','1');r.removeAttribute('data-stale-expired');}"
+        "else{r.removeAttribute('data-rec-valid');r.setAttribute('data-stale-expired','1');}}catch(e){}})();"
     )
 
     return f"""<!doctype html>
-<html lang="ko" data-updated-at="{esc(fresh['updated_at'])}" data-as-of="{esc(result.get('as_of'))}">
+<html lang="ko" data-updated-at="{esc(fresh['updated_at'])}" data-as-of="{esc(result.get('as_of'))}" data-decision-ready="{decision_ready_flag}" data-decision-label="{esc(decision_status)}" data-decision-short="{esc(short_decision)}" data-decision-tone="{esc(decision_tone)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -2964,10 +3042,10 @@ def render_dashboard(
   <div class="status-strip">
     <div class="status-strip-inner">
       <div class="status-pills">
-        <span class="status-pill"><i class="dot {tone_class(decision_status)} js-decision-dot"></i> <span class="hide-mobile">현재 운용 판단: <strong class="js-decision-status">{esc(decision_status)}</strong></span><strong class="show-mobile-inline js-decision-short">{esc(short_decision)}</strong></span>
+        <span class="status-pill"><i class="dot caution js-decision-dot"></i> <span class="hide-mobile">현재 운용 판단: <strong class="js-decision-status">판단 보류 (시각 확인 대기)</strong></span><strong class="show-mobile-inline js-decision-short">확인 대기</strong></span>
         <span class="status-pill">🌡️ <span class="hide-mobile">시장 </span>온도 <strong>{fmt(market.score, 1)}점</strong><span class="hide-mobile"> ({esc(market.label)})</span></span>
         <span class="status-pill hide-mobile" title="데이터 수집·유효성 점수 (예측 적중률이 아닌 원자료 확보·최신성 지표)">🛡️ 수집·유효성 <strong>{fmt(center.get('quality_score'), 1)}점</strong></span>
-        <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">방금 갱신</strong> <small id="js-updated-hm" class="hide-mobile" style="color:var(--muted)">({esc(fresh['updated_hm'])})</small></span>
+        <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">{esc(static_age_fallback)}</strong> <small id="js-updated-hm" class="hide-mobile" style="color:var(--muted)">({esc(fresh['updated_hm'] or '-')})</small></span>
         <span class="status-pill hide-mobile">🕒 <strong class="js-refresh-status">{esc(refresh.get('status', '-'))}</strong></span>
       </div>
       {quick_right}

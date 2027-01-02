@@ -37,7 +37,8 @@ FORBIDDEN_FILE_TOKENS = (
     "alert_history",
     "cloud_sync_status",
     "exports/",
-    "investment_direction_report_ko.xlsx",
+    "reports/",
+    ".xlsx",
 )
 
 FORBIDDEN_CONTENT_TOKENS = (
@@ -89,6 +90,13 @@ def _run_git(git_bin: str, args: list[str], timeout: int = 45) -> subprocess.Com
 
 
 def validate_public_bundle_safety(paths: list[str]) -> list[str]:
+    import re as _re
+
+    real_secret_regexes = (
+        ("AIzaSy...", r"AIzaSy[A-Za-z0-9_-]{12,}"),
+        ("sk-...", r"(?<![A-Za-z0-9_-])(?:sk-proj-[A-Za-z0-9_-]{20,}|sk-svcacct-[A-Za-z0-9_-]{20,}|sk-(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{24,})"),
+        ("dpapi:...", r"dpapi:[A-Za-z0-9+/=]{12,}"),
+    )
     violations: list[str] = []
     for rel in paths:
         norm = rel.replace("\\", "/")
@@ -99,9 +107,13 @@ def validate_public_bundle_safety(paths: list[str]) -> list[str]:
         if fp.is_file() and fp.stat().st_size <= 8_000_000:
             try:
                 content = fp.read_text(encoding="utf-8", errors="ignore")
-                for secret_tok in FORBIDDEN_CONTENT_TOKENS:
-                    if secret_tok in content:
-                        violations.append(f"민감 토큰 패턴 감지 차단({secret_tok}): {norm}")
+                for label, pat in real_secret_regexes:
+                    if _re.search(pat, content):
+                        violations.append(f"민감 비밀키 패턴 감지 차단({label}): {norm}")
+                if not norm.endswith(".py"):
+                    for secret_tok in FORBIDDEN_CONTENT_TOKENS:
+                        if secret_tok in content:
+                            violations.append(f"민감 토큰 패턴 감지 차단({secret_tok}): {norm}")
             except OSError:
                 pass
     return violations

@@ -53,10 +53,40 @@ if (-not (Test-Path ".git")) {
 }
 git branch -M main
 
-# Safety scrub: ensure no sensitive file is ever tracked
-git rm --cached --ignore-unmatch data/app_settings.json data/kis_token.json data/portfolio.json data/trade_journal.json data/alert_history.json 2>$null | Out-Null
+# Safety scrub: ensure no sensitive file or local personal report is ever tracked
+git rm --cached --ignore-unmatch data/app_settings.json data/kis_token.json data/portfolio.json data/account_cash.json data/trade_journal.json data/alert_history.json data/api_diagnostics.json data/cloud_sync_status.json investment_direction_report.xlsx investment_direction_report_ko.xlsx 2>$null | Out-Null
+git rm -r --cached --ignore-unmatch exports reports 2>$null | Out-Null
 
-git add -A
+# Explicit public allowlist staging (whole-tree staging prohibited)
+$publicPaths = @(
+  ".gitignore",
+  ".github/workflows",
+  "*.py",
+  "*.css",
+  "*.js",
+  "*.md",
+  "*.bat",
+  "*.ps1",
+  "config.json",
+  "sample_data.json",
+  "docs",
+  "data/watchlist.json",
+  "data/external_snapshot.json",
+  "data/daily_digest.json",
+  "data/deep_research.json",
+  "data/regulatory_snapshot.json",
+  "data/screener_snapshot.json",
+  "data/ai_analysis.json",
+  "data/backtest_report.json",
+  "data/score_history.json",
+  "data/alert_dedup_state.json"
+)
+foreach ($rel in $publicPaths) {
+  $matched = Get-Item -Path $rel -ErrorAction SilentlyContinue
+  if ($matched) {
+    git add -- $rel 2>$null | Out-Null
+  }
+}
 $hasChanges = (git status --porcelain)
 if ($hasChanges) {
   $stamp = Get-Date -Format "yyyy-MM-dd HH:mm"

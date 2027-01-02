@@ -78,7 +78,7 @@ body {
   max-width: 100%;
   overflow-x: clip;
   overscroll-behavior-x: none;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   background: var(--bg);
   color: var(--ink);
   font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
@@ -539,7 +539,7 @@ body.expand-all .tab-panel {
   border-radius: 13px;
   padding: 0.55rem 0.45rem 0.3rem;
   overflow: hidden;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .temp-trend-svg {
   width: 100%;
@@ -549,7 +549,7 @@ body.expand-all .tab-panel {
   display: block;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .temp-legend-row {
   display: flex;
@@ -1083,7 +1083,7 @@ body.dark .heat-tile.heat-weak {
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-x pan-y;
+  touch-action: pan-x pan-y pinch-zoom;
   background:
     linear-gradient(to right, var(--panel) 25%, rgba(255, 255, 255, 0)),
     linear-gradient(to left, var(--panel) 25%, rgba(255, 255, 255, 0)) 100% 0,
@@ -1327,8 +1327,14 @@ details.drawer[open] > summary {
 }
 .mobile-tools-toggle { display: none; }
 .show-mobile-inline { display: none; }
+/* Fail-closed recommendation visibility: hidden until JS confirms fresh timestamp (<=84h) & non-hold status */
+html:not([data-rec-valid="1"]) .live-rec-only {
+  display: none !important;
+}
+html[data-rec-valid="1"] .rec-gated-only {
+  display: none !important;
+}
 .stale-hold-banner {
-  display: none;
   margin-bottom: 0.85rem;
   padding: 0.78rem 1rem;
   border-radius: 12px;
@@ -1337,12 +1343,6 @@ details.drawer[open] > summary {
   color: #ffffff;
   font-size: 0.88rem;
   line-height: 1.5;
-}
-html[data-stale-expired="1"] .stale-hold-banner {
-  display: block !important;
-}
-html[data-stale-expired="1"] .live-rec-only {
-  display: none !important;
 }
 .sub-jump-bar {
   display: flex;

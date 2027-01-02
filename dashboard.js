@@ -423,6 +423,27 @@
     applyStockFilterAndSort();
   });
 
+  const MAX_REC_AGE_MS = 84 * 3600 * 1000;
+  function evaluateRecommendationGateState(updatedIso, decisionReady, nowMs) {
+    if (!decisionReady) return { valid: false, reason: "판단 보류" };
+    const raw = String(updatedIso || "").trim();
+    if (!raw) return { valid: false, reason: "판단 보류 (생성 시각 누락)" };
+    const ts = Date.parse(raw);
+    if (!Number.isFinite(ts)) return { valid: false, reason: "판단 보류 (시각 파싱 오류)" };
+    const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    const ageMs = now - ts;
+    if (ageMs < 0) return { valid: false, reason: "판단 보류 (미래 시각 오류)" };
+    if (ageMs > 84 * 3600 * 1000) return { valid: false, reason: "판단 보류 (기한 만료)" };
+    return { valid: true, reason: "" };
+  }
+
+  function currentRecommendationGate() {
+    const root = document.documentElement;
+    const updatedIso = root.getAttribute("data-updated-at") || document.body?.dataset?.updatedAt || "";
+    const decisionReady = root.getAttribute("data-decision-ready") === "1";
+    return evaluateRecommendationGateState(updatedIso, decisionReady, Date.now());
+  }
+
   const compareChecks = Array.from(document.querySelectorAll(".compare-check"));
   function renderComparisonTable() {
     const box = document.getElementById("stock-compare-box");
@@ -452,16 +473,17 @@
       return;
     }
     box.hidden = false;
+    const recOk = currentRecommendationGate().valid;
     const metrics = [
       ["기업 체력 점수", (s) => `<strong>${s.score}점</strong>`],
-      ["투자 판단", (s) => `<b class="tag ${s.tone}">${s.opinion}</b>`],
+      ["투자 판단", (s) => (recOk ? `<b class="tag ${s.tone}">${s.opinion}</b>` : `<b class="tag caution">판단 보류</b>`)],
       ["1순위 시나리오 비중", (s) => s.top_scen],
       ["현재가 · 21거래일 등락", (s) => `${s.price} (<span class="${s.ret1m_num >= 0 ? "gain" : "loss"}">${s.ret1m}</span>)`],
       ["향후 1개월 예상 등락폭", (s) => s.band],
       ["공시 매출 성장률(YoY)", (s) => s.rev_yoy],
       ["공시 영업이익률", (s) => s.op_margin],
       ["PER / PBR", (s) => `${s.per} / ${s.pbr}`],
-      ["권장 행동", (s) => s.action],
+      ["권장 행동", (s) => (recOk ? s.action : "판단 보류 (기한 만료·검증 대기)")],
     ];
     const headCols = selected.map((s) => `<th><strong>${s.ko_name}</strong><span>${s.ticker} · ${s.sector}</span></th>`).join("");
     const bodyRows = metrics
@@ -675,14 +697,55 @@
     }
   });
 
-  // Calculators (Position Size + 3-Step Split-Buy with strict validation & exact integer math)
-  function parseStrictDecimal(id) {
-    const raw = String(document.getElementById(id)?.value ?? "").replace(/,/g, "").trim();
-    if (raw === "") return { ok: false, empty: true, val: NaN };
-    if (!/^\d+(?:\.\d+)?$/.test(raw)) return { ok: false, empty: false, val: NaN };
-    const val = Number(raw);
-    if (!Number.isFinite(val) || val > 1e14) return { ok: false, empty: false, val: NaN };
-    return { ok: true, empty: false, val };
+  // Calculators (Position Size + 3-Step Split-Buy with direct String-to-BigInt parsing & zero float drift)
+  function parseScaledBigInt(id, maxDecimals, targetDecimals) {
+    const rawOrig = String(document.getElementById(id)?.value ?? "").trim();
+    if (rawOrig === "") return { ok: false, empty: true, reason: "empty", maxDecimals, value: 0n };
+    if (rawOrig.includes(",")) {
+      if (!/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(rawOrig)) {
+        return { ok: false, empty: false, reason: "comma", maxDecimals, value: 0n };
+      }
+    }
+    const cleaned = rawOrig.replace(/,/g, "");
+    if (!/^\d+(?:\.\d+)?$/.test(cleaned)) {
+      return { ok: false, empty: false, reason: "format", maxDecimals, value: 0n };
+    }
+    const parts = cleaned.split(".");
+    const intPart = parts[0].replace(/^0+(?=\d)/, "");
+    const fracPart = parts[1] || "";
+    if (intPart.length > 15) {
+      return { ok: false, empty: false, reason: "range", maxDecimals, value: 0n };
+    }
+    if (fracPart.length > maxDecimals) {
+      return { ok: false, empty: false, reason: "decimals", maxDecimals, value: 0n };
+    }
+    const paddedFrac = fracPart.padEnd(targetDecimals, "0").slice(0, targetDecimals);
+    const combined = (intPart + paddedFrac).replace(/^0+(?=\d)/, "") || "0";
+    const bigVal = BigInt(combined);
+    const maxAllowed = 100000000000000n * 10n ** BigInt(targetDecimals);
+    if (bigVal > maxAllowed) {
+      return { ok: false, empty: false, reason: "range", maxDecimals, value: 0n };
+    }
+    return { ok: true, empty: false, reason: "", maxDecimals, value: bigVal };
+  }
+
+  function describeCalcParseError(parsed, fieldLabel) {
+    if (parsed.reason === "comma") return `${fieldLabel}: 천 단위 쉼표(,) 구분 형식이 잘못되었습니다`;
+    if (parsed.reason === "decimals") {
+      return parsed.maxDecimals === 0
+        ? `${fieldLabel}: 원화(KRW)는 소수점 없는 정수로 입력해 주세요`
+        : `${fieldLabel}: 소수 ${parsed.maxDecimals}자리까지만 입력 가능합니다`;
+    }
+    if (parsed.reason === "range") return `${fieldLabel}: 허용 입력 범위를 초과했습니다`;
+    return `${fieldLabel}을(를) 양수 숫자로 입력해 주세요`;
+  }
+
+  function formatScaledMinorPrice(minorVal, scaleDigits, nfInt) {
+    if (scaleDigits <= 0) return nfInt.format(minorVal);
+    const base = 10n ** BigInt(scaleDigits);
+    const whole = minorVal / base;
+    const rem = minorVal % base;
+    return `${nfInt.format(whole)}.${rem.toString().padStart(scaleDigits, "0")}`;
   }
 
   function syncFxInputState(currencySelectId, fxInputId) {
@@ -698,13 +761,10 @@
   function calculatePosition() {
     if (!document.getElementById("calc-account")) return;
     syncFxInputState("calc-currency", "calc-fx");
-    const account = parseStrictDecimal("calc-account");
-    const riskPct = parseStrictDecimal("calc-risk-pct");
-    const entry = parseStrictDecimal("calc-entry");
-    const stop = parseStrictDecimal("calc-stop");
-    const fx = parseStrictDecimal("calc-fx");
-    const maxWeight = parseStrictDecimal("calc-max-weight");
     const currency = document.getElementById("calc-currency")?.value || "KRW";
+    const isUsd = currency === "USD";
+    const priceScaleDigits = isUsd ? 4 : 0;
+    const priceScale = 10n ** BigInt(priceScaleDigits);
     const output = (id) => document.getElementById(id);
     const clearOut = (reason) => {
       output("calc-qty").textContent = "-";
@@ -713,44 +773,56 @@
       output("calc-constraint").textContent = reason;
     };
 
-    if (!account.ok || account.val <= 0) return clearOut("계좌 평가액을 양수로 입력");
-    if (!riskPct.ok || riskPct.val <= 0 || riskPct.val > 100) return clearOut("손실 한도는 0 초과 ~ 100% 이하");
-    if (!maxWeight.ok || maxWeight.val <= 0 || maxWeight.val > 100) return clearOut("최대 비중은 0 초과 ~ 100% 이하");
-    if (currency === "USD" && (!fx.ok || fx.val <= 0)) return clearOut("USD 환율을 양수로 입력");
-    if (entry.empty && stop.empty) return clearOut("진입가·손절가 입력 대기");
-    if (!entry.ok || entry.val <= 0) return clearOut("매수 진입가를 양수로 입력");
-    if (!stop.ok || stop.val <= 0) return clearOut("예상 손절가를 0보다 크게 입력");
+    try {
+      const account = parseScaledBigInt("calc-account", 0, 0);
+      const riskPct = parseScaledBigInt("calc-risk-pct", 4, 4); // 100% = 1,000,000n
+      const maxWeight = parseScaledBigInt("calc-max-weight", 4, 4);
+      const fx = isUsd ? parseScaledBigInt("calc-fx", 4, 4) : { ok: true, empty: false, reason: "", maxDecimals: 0, value: 10000n };
+      const entry = parseScaledBigInt("calc-entry", priceScaleDigits, priceScaleDigits);
+      const stop = parseScaledBigInt("calc-stop", priceScaleDigits, priceScaleDigits);
 
-    const priceUnit = currency === "USD" ? 100 : 1;
-    const priceScale = BigInt(priceUnit);
-    const entryMinor = BigInt(Math.round(entry.val * priceUnit));
-    const stopMinor = BigInt(Math.round(stop.val * priceUnit));
-    if (entryMinor <= 0n || stopMinor <= 0n) return clearOut("호가 단위보다 큰 가격 입력");
-    if (stopMinor >= entryMinor) return clearOut("진입가보다 낮은 손절가 입력");
+      if (!account.ok || account.value <= 0n) return clearOut(account.ok ? "계좌 평가액을 양수로 입력" : describeCalcParseError(account, "계좌 평가액"));
+      if (!riskPct.ok || riskPct.value <= 0n || riskPct.value > 1000000n) {
+        return clearOut(riskPct.ok ? "손실 한도는 0 초과 ~ 100% 이하" : describeCalcParseError(riskPct, "손실 한도"));
+      }
+      if (!maxWeight.ok || maxWeight.value <= 0n || maxWeight.value > 1000000n) {
+        return clearOut(maxWeight.ok ? "최대 비중은 0 초과 ~ 100% 이하" : describeCalcParseError(maxWeight, "최대 비중"));
+      }
+      if (isUsd && (!fx.ok || fx.value <= 0n)) {
+        return clearOut(fx.ok ? "USD 환율을 0보다 크게 입력" : describeCalcParseError(fx, "USD 환율"));
+      }
+      if (entry.empty && stop.empty) return clearOut("진입가·손절가 입력 대기");
+      if (!entry.ok || entry.value <= 0n) return clearOut(entry.ok ? "매수 진입가를 양수로 입력" : describeCalcParseError(entry, "매수 진입가"));
+      if (!stop.ok || stop.value <= 0n) return clearOut(stop.ok ? "예상 손절가를 0보다 크게 입력" : describeCalcParseError(stop, "예상 손절가"));
+      if (stop.value >= entry.value) return clearOut("진입가보다 낮은 손절가 입력");
 
-    const fxScaled = currency === "USD" ? BigInt(Math.round(fx.val * 10000)) : 10000n;
-    const accountWon = BigInt(Math.round(account.val));
-    const riskScaled = BigInt(Math.round(riskPct.val * 10000)); // 100% = 1,000,000n
-    const weightScaled = BigInt(Math.round(maxWeight.val * 10000));
-    const diffMinor = entryMinor - stopMinor;
-    const denomScale = priceScale * 10000n;
+      const diffMinor = entry.value - stop.value;
+      const denomScale = priceScale * 10000n;
+      const lossDenom = 1000000n * diffMinor * fx.value;
+      const weightDenom = 1000000n * entry.value * fx.value;
+      if (lossDenom <= 0n || weightDenom <= 0n || denomScale <= 0n) {
+        return clearOut("계산 분모가 0 이하입니다 (환율·가격 확인)");
+      }
 
-    const byLoss = (accountWon * riskScaled * denomScale) / (1000000n * diffMinor * fxScaled);
-    const byWeight = (accountWon * weightScaled * denomScale) / (1000000n * entryMinor * fxScaled);
-    const qtyBig = byLoss <= byWeight ? byLoss : byWeight;
-    const qty = Number(qtyBig < 0n ? 0n : qtyBig);
-    const posWon = Number((qtyBig * entryMinor * fxScaled + denomScale / 2n) / denomScale);
-    const lossWon = Number((qtyBig * diffMinor * fxScaled + denomScale / 2n) / denomScale);
+      const byLoss = (account.value * riskPct.value * denomScale) / lossDenom;
+      const byWeight = (account.value * maxWeight.value * denomScale) / weightDenom;
+      const rawQty = byLoss <= byWeight ? byLoss : byWeight;
+      const qtyBig = rawQty < 0n ? 0n : rawQty;
+      const posWonBig = (qtyBig * entry.value * fx.value + denomScale / 2n) / denomScale;
+      const lossWonBig = (qtyBig * diffMinor * fx.value + denomScale / 2n) / denomScale;
 
-    const nf = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
-    output("calc-qty").textContent = `${nf.format(qty)}주`;
-    output("calc-position").textContent = `${nf.format(posWon)}원`;
-    output("calc-loss").textContent = `${nf.format(lossWon)}원`;
-    if (qty === 0) {
-      output("calc-constraint").textContent =
-        byLoss === 0n ? "손실예산이 1주당 손실폭보다 작음" : "최대 비중 한도가 1주 금액보다 작음";
-    } else {
-      output("calc-constraint").textContent = byLoss <= byWeight ? "손실 한도 기준" : "최대 비중 기준";
+      const nf = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
+      output("calc-qty").textContent = `${nf.format(qtyBig)}주`;
+      output("calc-position").textContent = `${nf.format(posWonBig)}원`;
+      output("calc-loss").textContent = `${nf.format(lossWonBig)}원`;
+      if (qtyBig === 0n) {
+        output("calc-constraint").textContent =
+          byLoss === 0n ? "손실예산이 1주당 손실폭보다 작음" : "최대 비중 한도가 1주 금액보다 작음";
+      } else {
+        output("calc-constraint").textContent = byLoss <= byWeight ? "손실 한도 기준" : "최대 비중 기준";
+      }
+    } catch {
+      clearOut("입력값 형식을 다시 확인해 주세요");
     }
   }
   ["calc-account", "calc-risk-pct", "calc-currency", "calc-entry", "calc-stop", "calc-fx", "calc-max-weight"].forEach(
@@ -784,81 +856,93 @@
     const summaryEl = document.getElementById("split-plan-summary");
     if (!tbody || !summaryEl) return;
     syncFxInputState("split-currency", "split-fx");
-    const budgetObj = parseStrictDecimal("split-budget");
-    const priceObj = parseStrictDecimal("split-price");
-    const gapObj = parseStrictDecimal("split-gap");
-    const fxObj = parseStrictDecimal("split-fx");
     const mode = document.getElementById("split-mode")?.value || "equal";
     const currency = document.getElementById("split-currency")?.value || "KRW";
-    const fx = currency === "USD" ? fxObj.val : 1;
+    const isUsd = currency === "USD";
+    const priceScaleDigits = isUsd ? 2 : 0;
+    const priceScale = 10n ** BigInt(priceScaleDigits);
+    const denomScale = priceScale * 10000n;
 
-    if (
-      !budgetObj.ok || budgetObj.val <= 0 ||
-      !priceObj.ok || priceObj.val <= 0 ||
-      !gapObj.ok || gapObj.val <= 0 || gapObj.val >= 45 ||
-      (currency === "USD" && (!fxObj.ok || fxObj.val <= 0))
-    ) {
-      const msg =
-        gapObj.ok && (gapObj.val <= 0 || gapObj.val >= 45)
-          ? "하락 간격은 0% 초과 ~ 45% 미만으로 입력해 주세요."
-          : "양수 예산·1차 기준가(및 USD 환율)를 올바른 숫자로 입력해 주세요.";
+    const failSplit = (msg) => {
       tbody.innerHTML = `<tr><td colspan="5">${msg}</td></tr>`;
       summaryEl.textContent = msg;
-      return;
-    }
-    const budget = budgetObj.val;
-    const price1 = currency === "KRW" ? Math.max(1, Math.round(priceObj.val)) : Math.max(0.01, Math.round(priceObj.val * 100) / 100);
-    const gapPct = gapObj.val;
-    const ratios = mode === "pyramid" ? [0.2, 0.3, 0.5] : mode === "front" ? [0.5, 0.3, 0.2] : [0.34, 0.33, 0.33];
-    const nfKrw = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
-    const nfPrice = new Intl.NumberFormat("ko-KR", {
-      minimumFractionDigits: currency === "USD" ? 2 : 0,
-      maximumFractionDigits: currency === "USD" ? 2 : 0,
-    });
-    let totalShares = 0,
-      totalSpentKrw = 0,
-      totalSpentNative = 0;
-    tbody.innerHTML = ratios
-      .map((ratio, idx) => {
-        const rawTarget = price1 * (1 - idx * (gapPct / 100));
-        // Normalize target price to display tick unit first so (표시 단가 × 수량 === 투입금)!
-        const targetPrice =
-          currency === "KRW"
-            ? Math.max(1, Math.round(rawTarget))
-            : Math.max(0.01, Math.round(rawTarget * 100) / 100);
-        const unitKrw = currency === "KRW" ? targetPrice : targetPrice * fx;
-        const qty = Math.max(0, Math.floor((budget * ratio + 1e-7) / unitKrw));
-        const spentNative = qty * targetPrice;
-        const spentKrw = currency === "KRW" ? spentNative : Math.round(spentNative * fx);
-        totalShares += qty;
-        totalSpentKrw += spentKrw;
-        totalSpentNative += spentNative;
-        const label = idx === 0 ? "1차 진입" : `${idx + 1}차 (-${(idx * gapPct).toFixed(1)}%)`;
-        return `<tr>
-          <td><strong>${label}</strong><span>비중 ${Math.round(ratio * 100)}%</span></td>
-          <td>${nfPrice.format(targetPrice)} ${currency}</td>
-          <td><strong>${nfKrw.format(qty)}주</strong></td>
-          <td>${nfKrw.format(spentKrw)}원</td>
-          <td>${totalShares > 0 ? nfPrice.format(currency === "KRW" ? Math.round(totalSpentNative / totalShares) : Math.round((totalSpentNative / totalShares) * 100) / 100) + " " + currency : "-"}</td>
-        </tr>`;
-      })
-      .join("");
-    if (totalShares > 0) {
-      const avgNative = totalSpentNative / totalShares;
-      const discount = Math.max(0, (1 - avgNative / price1) * 100).toFixed(1);
-      const remKrw = Math.max(0, Math.round(budget - totalSpentKrw));
-      const avgFormatted = nfPrice.format(
-        currency === "KRW" ? Math.round(avgNative) : Math.round(avgNative * 100) / 100
-      );
-      summaryEl.innerHTML = `3차 완료 시 총 <strong>${nfKrw.format(totalShares)}주</strong> · 최종 평단가 <strong>${avgFormatted} ${currency}</strong> (1차 대비 -${discount}%) · 총 투입 <strong>${nfKrw.format(Math.round(totalSpentKrw))}원</strong> · 미사용 예비 현금 <strong>${nfKrw.format(remKrw)}원</strong>`;
-    } else {
-      const oneShareKrw = currency === "KRW" ? price1 : price1 * fx;
-      if (budget >= oneShareKrw) {
-        const maxTranche = Math.round(budget * Math.max(...ratios));
-        summaryEl.textContent = `회차별 배정 예산(최대 ${nfKrw.format(maxTranche)}원)이 1주 가격(${nfKrw.format(Math.round(oneShareKrw))}원)보다 작아 3회 분할이 불가합니다. 총 예산을 늘리거나 1회 매수를 검토하세요.`;
-      } else {
-        summaryEl.textContent = `총 예산이 1주 매수 금액(${nfKrw.format(Math.round(oneShareKrw))}원)보다 작습니다.`;
+    };
+
+    try {
+      const budgetObj = parseScaledBigInt("split-budget", 0, 0);
+      const priceObj = parseScaledBigInt("split-price", priceScaleDigits, priceScaleDigits);
+      const gapObj = parseScaledBigInt("split-gap", 2, 2); // 1% = 100n, 45% = 4500n
+      const fxObj = isUsd ? parseScaledBigInt("split-fx", 4, 4) : { ok: true, empty: false, reason: "", maxDecimals: 0, value: 10000n };
+
+      if (!budgetObj.ok || budgetObj.value <= 0n) return failSplit(budgetObj.ok ? "총 예산을 양수로 입력해 주세요." : describeCalcParseError(budgetObj, "총 예산"));
+      if (!priceObj.ok || priceObj.value <= 0n) return failSplit(priceObj.ok ? "1차 기준 가격을 양수로 입력해 주세요." : describeCalcParseError(priceObj, "1차 기준가"));
+      if (!gapObj.ok || gapObj.value <= 0n || gapObj.value >= 4500n) {
+        return failSplit(gapObj.ok ? "하락 간격은 0% 초과 ~ 45% 미만으로 입력해 주세요." : describeCalcParseError(gapObj, "하락 간격"));
       }
+      if (isUsd && (!fxObj.ok || fxObj.value <= 0n)) {
+        return failSplit(fxObj.ok ? "USD 환율을 0보다 크게 입력해 주세요." : describeCalcParseError(fxObj, "USD 환율"));
+      }
+
+      const budgetWon = budgetObj.value;
+      const price1Minor = priceObj.value < 1n ? 1n : priceObj.value;
+      const gapBps = gapObj.value;
+      const fxScaled = fxObj.value;
+      const ratioPcts = mode === "pyramid" ? [20n, 30n, 50n] : mode === "front" ? [50n, 30n, 20n] : [34n, 33n, 33n];
+      const nfKrw = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
+
+      let totalShares = 0n;
+      let totalSpentKrw = 0n;
+      let totalSpentMinor = 0n;
+
+      tbody.innerHTML = ratioPcts
+        .map((pctBig, idx) => {
+          const keepBps = 10000n - BigInt(idx) * gapBps;
+          const rawTargetMinor = (price1Minor * keepBps + 5000n) / 10000n;
+          const targetMinor = rawTargetMinor < 1n ? 1n : rawTargetMinor;
+          const unitCostScaled = targetMinor * fxScaled;
+          const trancheWon = (budgetWon * pctBig) / 100n;
+          const qtyBig = unitCostScaled > 0n ? (trancheWon * denomScale) / unitCostScaled : 0n;
+          const spentMinor = qtyBig * targetMinor;
+          const spentKrw = (spentMinor * fxScaled + denomScale / 2n) / denomScale;
+          totalShares += qtyBig;
+          totalSpentKrw += spentKrw;
+          totalSpentMinor += spentMinor;
+
+          const stepDropTenths = (BigInt(idx) * gapBps + 5n) / 10n;
+          const dropStr = `${stepDropTenths / 10n}.${stepDropTenths % 10n}`;
+          const label = idx === 0 ? "1차 진입" : `${idx + 1}차 (-${dropStr}%)`;
+          const avgMinorNow = totalShares > 0n ? (totalSpentMinor + totalShares / 2n) / totalShares : 0n;
+          return `<tr>
+          <td><strong>${label}</strong><span>비중 ${pctBig.toString()}%</span></td>
+          <td>${formatScaledMinorPrice(targetMinor, priceScaleDigits, nfKrw)} ${currency}</td>
+          <td><strong>${nfKrw.format(qtyBig)}주</strong></td>
+          <td>${nfKrw.format(spentKrw)}원</td>
+          <td>${totalShares > 0n ? formatScaledMinorPrice(avgMinorNow, priceScaleDigits, nfKrw) + " " + currency : "-"}</td>
+        </tr>`;
+        })
+        .join("");
+
+      if (totalShares > 0n) {
+        const avgMinorFinal = (totalSpentMinor + totalShares / 2n) / totalShares;
+        const discDenom = totalShares * price1Minor;
+        const savedNumer = discDenom > totalSpentMinor ? discDenom - totalSpentMinor : 0n;
+        const discTenths = discDenom > 0n ? (savedNumer * 1000n + discDenom / 2n) / discDenom : 0n;
+        const discountStr = `${discTenths / 10n}.${discTenths % 10n}`;
+        const remKrw = budgetWon > totalSpentKrw ? budgetWon - totalSpentKrw : 0n;
+        const avgFormatted = formatScaledMinorPrice(avgMinorFinal, priceScaleDigits, nfKrw);
+        summaryEl.innerHTML = `3차 완료 시 총 <strong>${nfKrw.format(totalShares)}주</strong> · 최종 평단가 <strong>${avgFormatted} ${currency}</strong> (1차 대비 -${discountStr}%) · 총 투입 <strong>${nfKrw.format(totalSpentKrw)}원</strong> · 미사용 예비 현금 <strong>${nfKrw.format(remKrw)}원</strong>`;
+      } else {
+        const oneShareKrw = (price1Minor * fxScaled + denomScale / 2n) / denomScale;
+        if (budgetWon >= oneShareKrw) {
+          const maxRatio = mode === "equal" ? 34n : 50n;
+          const maxTranche = (budgetWon * maxRatio) / 100n;
+          summaryEl.textContent = `회차별 배정 예산(최대 ${nfKrw.format(maxTranche)}원)이 1주 가격(${nfKrw.format(oneShareKrw)}원)보다 작아 3회 분할이 불가합니다. 총 예산을 늘리거나 1회 매수를 검토하세요.`;
+        } else {
+          summaryEl.textContent = `총 예산이 1주 매수 금액(${nfKrw.format(oneShareKrw)}원)보다 작습니다.`;
+        }
+      }
+    } catch {
+      failSplit("양수 예산·1차 기준가(및 USD 환율)를 올바른 숫자로 입력해 주세요.");
     }
   }
   ["split-budget", "split-price", "split-gap", "split-mode", "split-currency", "split-fx"].forEach((id) => {
@@ -1292,12 +1376,16 @@
       });
     }
 
+    let lastRecValidState = null;
+
     function formatElapsed(isoStr) {
-      if (!isoStr) return "최신 기준";
+      if (!isoStr) return "생성 시각 미상";
       const ts = Date.parse(isoStr);
-      if (Number.isNaN(ts)) return "최신 기준";
+      if (!Number.isFinite(ts)) return "시각 확인 필요";
+      const diffMs = Date.now() - ts;
+      if (diffMs < 0) return "시각 오류(미래)";
       const compact = window.innerWidth <= 768;
-      const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+      const diffSec = Math.floor(diffMs / 1000);
       if (diffSec < 90) return compact ? "방금 갱신" : "방금 갱신됨";
       const mins = Math.floor(diffSec / 60);
       if (mins < 60) return compact ? `${mins}분 전` : `${mins}분 전 갱신`;
@@ -1312,19 +1400,34 @@
     }
 
     function updateStalenessAndDdays() {
-      // 1. Dynamic client-side 84h expiration gate for static snapshots
-      if (initialUpdatedIso) {
-        const ts = Date.parse(initialUpdatedIso);
-        const expired = !Number.isNaN(ts) && Date.now() - ts > 84 * 3600 * 1000;
-        if (expired) {
-          document.documentElement.setAttribute("data-stale-expired", "1");
-          document.querySelectorAll(".js-decision-status").forEach((el) => (el.textContent = "판단 보류 (기한 만료)"));
-          document.querySelectorAll(".js-decision-short").forEach((el) => (el.textContent = "판단 보류"));
-          document.querySelectorAll(".js-decision-dot").forEach((el) => {
-            el.classList.remove("positive", "caution");
-            el.classList.add("negative");
-          });
-        }
+      // 1. Fail-closed 84h / missing / unparseable / future / hold gate across ALL tabs, print & comparison table
+      const root = document.documentElement;
+      const gate = currentRecommendationGate();
+      if (gate.valid) {
+        root.setAttribute("data-rec-valid", "1");
+        root.removeAttribute("data-stale-expired");
+        const fullLabel = root.getAttribute("data-decision-label") || "의사결정 보조 사용 가능";
+        const shortLabel = root.getAttribute("data-decision-short") || "보조 사용 가능";
+        const toneCls = root.getAttribute("data-decision-tone") || "positive";
+        document.querySelectorAll(".js-decision-status").forEach((el) => (el.textContent = fullLabel));
+        document.querySelectorAll(".js-decision-short").forEach((el) => (el.textContent = shortLabel));
+        document.querySelectorAll(".js-decision-dot").forEach((el) => {
+          el.classList.remove("positive", "caution", "negative");
+          el.classList.add(toneCls);
+        });
+      } else {
+        root.removeAttribute("data-rec-valid");
+        root.setAttribute("data-stale-expired", "1");
+        document.querySelectorAll(".js-decision-status").forEach((el) => (el.textContent = gate.reason));
+        document.querySelectorAll(".js-decision-short").forEach((el) => (el.textContent = "판단 보류"));
+        document.querySelectorAll(".js-decision-dot").forEach((el) => {
+          el.classList.remove("positive", "caution");
+          el.classList.add("negative");
+        });
+      }
+      if (lastRecValidState !== gate.valid) {
+        lastRecValidState = gate.valid;
+        renderComparisonTable();
       }
       // 2. Dynamic KST D-Day recalculation against viewer's real clock
       try {
@@ -1359,13 +1462,17 @@
     }
 
     function updateAgeDisplay() {
-      if (ageEl && initialUpdatedIso) {
-        ageEl.textContent = formatElapsed(initialUpdatedIso);
+      if (ageEl) {
+        const curIso = document.documentElement.getAttribute("data-updated-at") || initialUpdatedIso;
+        ageEl.textContent = formatElapsed(curIso);
       }
       updateStalenessAndDdays();
     }
     updateAgeDisplay();
-    setInterval(updateAgeDisplay, 30000);
+    setInterval(updateAgeDisplay, 15000);
+    window.addEventListener("focus", updateAgeDisplay);
+    window.addEventListener("pageshow", updateAgeDisplay);
+    window.addEventListener("beforeprint", updateAgeDisplay);
 
     function triggerCleanReload(newStamp) {
       const hash = location.hash || "";

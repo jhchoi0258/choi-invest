@@ -1517,9 +1517,11 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertEqual(dup_risk["coverage"], 100.0)
         self.assertEqual(dup_risk["risk_burdens"][0]["weight"], 100.0)
 
-        # P1: PYTHONHASHSEED determinism check across distinct subprocess seeds
+        # P1: PYTHONHASHSEED determinism check across distinct subprocess seeds (explicit UTF-8 child I/O)
         py_cmd = [
             sys.executable,
+            "-X",
+            "utf8",
             "-c",
             (
                 "import json, news_synthesizer as ns; "
@@ -1528,19 +1530,22 @@ class InvestmentProgramTests(unittest.TestCase):
                 "print(json.dumps({'u': s['unique_issues'], 'k': [t['keywords'] for t in s['themes']]}, ensure_ascii=False))"
             ),
         ]
-        env1 = {**__import__("os").environ, "PYTHONHASHSEED": "1"}
-        env2 = {**__import__("os").environ, "PYTHONHASHSEED": "42"}
-        out1 = subprocess.check_output(py_cmd, cwd=str(Path(__file__).resolve().parent), env=env1, text=True).strip()
-        out2 = subprocess.check_output(py_cmd, cwd=str(Path(__file__).resolve().parent), env=env2, text=True).strip()
+        base_utf8_env = {**__import__("os").environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        env1 = {**base_utf8_env, "PYTHONHASHSEED": "1"}
+        env2 = {**base_utf8_env, "PYTHONHASHSEED": "42"}
+        out1 = subprocess.check_output(py_cmd, cwd=str(Path(__file__).resolve().parent), env=env1, text=True, encoding="utf-8").strip()
+        out2 = subprocess.check_output(py_cmd, cwd=str(Path(__file__).resolve().parent), env=env2, text=True, encoding="utf-8").strip()
         self.assertEqual(out1, out2)
 
         # P0-5: Node.js execution of actual dashboard.js calculator functions against all forensic edge cases
-        node_bin = Path(r"C:\Users\choij\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe")
-        if node_bin.exists():
+        node_str = self._find_node_binary()
+        if not node_str:
+            print("[SKIP NOTICE] Node.js binary not found on PATH or NODE_BINARY; JS calculator test skipped.", flush=True)
+        else:
             js_harness = r"""
 const fs = require('fs');
 const src = fs.readFileSync('dashboard.js', 'utf8');
-const startIdx = src.indexOf('function parseStrictDecimal');
+const startIdx = src.indexOf('// Calculators (Position Size');
 const endIdx = src.indexOf('["split-budget", "split-price"');
 const calcCode = src.slice(startIdx, endIdx);
 const els = {};
@@ -1597,8 +1602,530 @@ if (!els['split-plan-summary'].textContent.includes('회차별 배정 예산')) 
 }
 console.log('CALC_OK');
 """
-            node_out = subprocess.check_output([str(node_bin), "-e", js_harness], cwd=str(Path(__file__).resolve().parent), text=True).strip()
+            node_out = subprocess.check_output(
+                [node_str, "-e", js_harness],
+                cwd=str(Path(__file__).resolve().parent),
+                text=True,
+                encoding="utf-8",
+            ).strip()
             self.assertEqual(node_out, "CALC_OK")
+
+    @staticmethod
+    def _find_node_binary() -> str | None:
+        import os
+        import shutil
+        from pathlib import Path
+
+        env_node = os.environ.get("NODE_BINARY", "").strip()
+        if env_node and Path(env_node).exists():
+            return env_node
+        which_node = shutil.which("node")
+        if which_node:
+            return which_node
+        # Generic user-agnostic local cache fallback via Path.home() (zero hardcoded username)
+        candidate = Path.home() / ".cache" / "codex-runtimes" / "codex-primary-runtime" / "dependencies" / "node" / "bin" / ("node.exe" if os.name == "nt" else "node")
+        if candidate.exists():
+            return str(candidate)
+        return None
+
+    def test_v16_recheck_regressions(self) -> None:
+        import json
+        import os
+        import random
+        import re
+        import subprocess
+        import sys
+        import tempfile
+        from datetime import datetime, timedelta
+        from html.parser import HTMLParser
+        from pathlib import Path
+        from unittest.mock import patch
+
+        import backtest_engine as bte
+        import cloud_sync as csync
+        import data_connectors as dconn
+        import mobile_exporter as mex
+        import news_synthesizer as ns
+        from investment_engine import annotate_market_regime, sanitize_analysis_for_public
+
+        base_dir = Path(__file__).resolve().parent
+
+        # ------------------------------------------------------------------
+        # P0-1: Fail-closed recommendation visibility across ALL views
+        # (No-JS static HTML, >84h expiry, missing/invalid/future timestamp,
+        #  84h boundary, compare-table re-render, and industry.html#5)
+        # ------------------------------------------------------------------
+        pub_html = app.render_dashboard(
+            mobile_standalone=True,
+            industry_href="industry.html",
+            pwa_relative=True,
+            public_cloud=True,
+        )
+        # 1) Static HTML must default to fail-closed (no data-rec-valid="1" on <html>, no "방금 갱신", no active "보조 사용 가능")
+        self.assertTrue('html:not([data-rec-valid="1"]) .live-rec-only' in pub_html, "Missing fail-closed CSS rule")
+        self.assertNotIn('data-rec-valid="1"', pub_html.split("<head>")[0], "Static <html> tag must not pre-set data-rec-valid=1")
+        self.assertNotRegex(pub_html, r'id="js-elapsed-age"[^>]*>\s*방금 갱신')
+        self.assertNotRegex(pub_html, r'class="[^"]*js-decision-short[^"]*"[^>]*>\s*보조 사용 가능')
+
+        # Parse visible text outside <script>/<style> and outside .live-rec-only elements (simulating No-JS / expired CSS!)
+        class _FailClosedVisibleTextParser(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__()
+                self.skip_depth = 0
+                self.stack: list[tuple[str, bool]] = []
+                self.visible_chunks: list[str] = []
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                if tag in {"script", "style", "template"}:
+                    self.skip_depth += 1
+                    return
+                void_tags = {"meta", "link", "img", "input", "br", "hr", "source", "area", "col", "param"}
+                attr_map = dict(attrs)
+                cls_tokens = set((attr_map.get("class") or "").split())
+                is_hidden_rec = ("live-rec-only" in cls_tokens) or ("hidden" in attr_map)
+                if tag not in void_tags:
+                    parent_hidden = self.stack[-1][1] if self.stack else False
+                    self.stack.append((tag, parent_hidden or is_hidden_rec))
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag in {"script", "style", "template"}:
+                    self.skip_depth = max(0, self.skip_depth - 1)
+                    return
+                for idx in range(len(self.stack) - 1, -1, -1):
+                    if self.stack[idx][0] == tag:
+                        del self.stack[idx:]
+                        break
+
+            def handle_data(self, data: str) -> None:
+                if self.skip_depth > 0:
+                    return
+                if self.stack and self.stack[-1][1]:
+                    return
+                txt = data.strip()
+                if txt:
+                    self.visible_chunks.append(txt)
+
+        parser = _FailClosedVisibleTextParser()
+        parser.feed(pub_html)
+        no_js_or_expired_visible_text = "\n".join(parser.visible_chunks)
+        for leaked_phrase in (
+            "권장 비중:",
+            "비상 방어 비중:",
+            "선별 매수 후보",
+            "소규모 탐색 진입",
+            "상대 우위, 분할 관심",
+            "비중 확대 검토",
+            "거래활력·추세 주도주",
+            "저평가·수급 유입 포착",
+        ):
+            self.assertNotIn(
+                leaked_phrase,
+                no_js_or_expired_visible_text,
+                f"Recommendation leaked when fail-closed/expired: {leaked_phrase}",
+            )
+
+        # 2) Missing timestamp in result must NOT fabricate datetime.now() in latest_data_stamp(result)
+        empty_ts_analysis = {
+            **sanitize_analysis_for_public(app.load_analysis()),
+            "external_snapshot": {"generated_at": None, "items": []},
+            "deep_research": {"generated_at": None, "items": []},
+            "regulatory_snapshot": {"generated_at": None, "items": []},
+            "daily_digest": {"summary": {"generated_at": None}, "items": []},
+            "screener": {"generated_at": None, "items": []},
+            "refresh_status": {"finished_at": None, "started_at": None},
+        }
+        stamp_missing = app.latest_data_stamp(empty_ts_analysis)
+        self.assertEqual(stamp_missing["updated_at"], "")
+
+        # ------------------------------------------------------------------
+        # P0-2: Per-market actual trading-day fill (never holiday carry or
+        # missing-open close fallback) + 3-sleeve cross-index rebalance fee
+        # + HYG in weekly/daily series + zero "미래 참조 0%" claims
+        # ------------------------------------------------------------------
+        # Codex exact synthetic reproduction: Fri 99/100, Mon 101/102 (KR missing), Tue 112/115
+        synth_bars: dict[str, dict[str, dict[str, float | None]]] = {
+            k: {
+                "2026-05-01": {"open": 99.0, "close": 100.0},   # Friday
+                "2026-05-04": {"open": 101.0, "close": 102.0},  # Monday
+                "2026-05-05": {"open": 112.0, "close": 115.0},  # Tuesday
+            }
+            for k in bte.SERIES_SPECS
+        }
+        del synth_bars["kospi"]["2026-05-04"]  # Korea closed on Monday!
+        us_fill = bte.find_next_market_execution(synth_bars["sp500"], "2026-05-01")
+        kr_fill = bte.find_next_market_execution(synth_bars["kospi"], "2026-05-01")
+        self.assertIsNotNone(us_fill)
+        self.assertIsNotNone(kr_fill)
+        self.assertEqual((us_fill["date"], us_fill["price"]), ("2026-05-04", 101.0))
+        self.assertEqual((kr_fill["date"], kr_fill["price"]), ("2026-05-05", 112.0))
+
+        # Reverse holiday: US closed Monday, Korea open Monday
+        rev_bars = json.loads(json.dumps(synth_bars))
+        rev_bars["kospi"]["2026-05-04"] = {"open": 101.0, "close": 102.0}
+        del rev_bars["sp500"]["2026-05-04"]
+        self.assertEqual(bte.find_next_market_execution(rev_bars["kospi"], "2026-05-01")["price"], 101.0)
+        self.assertEqual(bte.find_next_market_execution(rev_bars["sp500"], "2026-05-01")["price"], 112.0)
+
+        # Multi-day holiday (Mon-Wed closed, Thu open 120.0) & Missing open (Mon open=None, close=102 -> fills Tue 112.0, never 102.0!)
+        long_hol = {
+            "2026-05-01": {"open": 99.0, "close": 100.0},
+            "2026-05-07": {"open": 120.0, "close": 122.0},
+        }
+        self.assertEqual((bte.find_next_market_execution(long_hol, "2026-05-01")["date"], bte.find_next_market_execution(long_hol, "2026-05-01")["price"]), ("2026-05-07", 120.0))
+        missing_open_bars = {
+            "2026-05-01": {"open": 99.0, "close": 100.0},
+            "2026-05-04": {"open": None, "close": 102.0},
+            "2026-05-05": {"open": 112.0, "close": 115.0},
+        }
+        mo_fill = bte.find_next_market_execution(missing_open_bars, "2026-05-01")
+        self.assertEqual((mo_fill["date"], mo_fill["price"]), ("2026-05-05", 112.0))
+        # Series end: no tradable bar after 2026-05-05 -> None
+        self.assertIsNone(bte.find_next_market_execution(missing_open_bars, "2026-05-05"))
+
+        # 3-Sleeve Cross-Index Rebalance Cost: total equity stays 0.55 while S&P +10% & KOSPI -10%
+        step1 = bte.simulate_three_sleeve_week(0.55, 0.10, -0.10, 0.0, 0.0015, None)
+        # Initial entry from 100% cash buys 0.275 S&P + 0.275 KOSPI -> turnover 0.55
+        self.assertAlmostEqual(step1["turnover"], 0.55, places=8)
+        # After S&P +10% / KOSPI -10%, drifted weights are (0.3025, 0.2475), sum = 0.55, so rebalancing back to (0.275, 0.275) trades 0.055!
+        step2 = bte.simulate_three_sleeve_week(0.55, 0.0, 0.0, 0.0, 0.0015, step1["next_drifted"])
+        self.assertAlmostEqual(step2["turnover"], 0.055, places=8)
+        self.assertAlmostEqual(step2["fee_drag"], 0.055 * 0.0015, places=10)
+
+        # Wording & saved 6-series (including HYG + obs/exec dates) check
+        for py_file in ("backtest_engine.py", "app.py"):
+            self.assertNotIn("미래 참조 0%", (base_dir / py_file).read_text(encoding="utf-8"))
+        bt_saved = bte.load_backtest_report()
+        if bt_saved.get("weekly_series") and bt_saved.get("daily_series"):
+            w_by_d = {r["d"]: r for r in bt_saved["weekly_series"]}
+            d_by_d = {r["d"]: r for r in bt_saved["daily_series"]}
+            overlap_ds = sorted(set(w_by_d.keys()) & set(d_by_d.keys()))
+            self.assertGreater(len(overlap_ds), 50)
+            for od in overlap_ds:
+                for k6 in ("sp", "ks", "vix", "y10", "hyg", "fx"):
+                    self.assertIn(k6, w_by_d[od])
+                    self.assertIn(k6, d_by_d[od])
+                    self.assertEqual(w_by_d[od][k6], d_by_d[od][k6])
+                self.assertIn("obs_dates", w_by_d[od])
+
+        # ------------------------------------------------------------------
+        # P0-3 & P0-1 JS Runtime Checks (Calculators + Dynamic Expiry + Industry #5)
+        # ------------------------------------------------------------------
+        node_str = self._find_node_binary()
+        if not node_str:
+            print("[SKIP NOTICE] Node.js not found; skipping v16 JS runtime tests.", flush=True)
+        else:
+            js_v16_test = r"""
+const fs = require('fs');
+const src = fs.readFileSync('dashboard.js', 'utf8');
+
+// 1) Test direct string-to-BigInt calculators (P0-3)
+const calcStart = src.indexOf('// Calculators (Position Size');
+const calcEnd = src.indexOf('["split-budget", "split-price"');
+if (calcStart < 0 || calcEnd < 0) throw new Error('Calculator block markers missing');
+const calcCode = src.slice(calcStart, calcEnd);
+const els = {};
+function mk(id, val='') { els[id] = { value: String(val), textContent: '', innerHTML: '', disabled: false, style: {}, title: '', addEventListener: () => {} }; }
+['calc-account','calc-risk-pct','calc-entry','calc-stop','calc-fx','calc-max-weight','calc-currency','calc-qty','calc-position','calc-loss','calc-constraint',
+ 'split-budget','split-price','split-gap','split-mode','split-currency','split-fx','split-plan-body','split-plan-summary'].forEach(id => mk(id));
+let document = { getElementById: (id) => els[id] || null, querySelectorAll: () => [] };
+eval(calcCode);
+
+// Setup Codex P0-3 baseline: account 10,000,000, risk 0.1%, maxWeight 15%, USD, fx 1000
+els['calc-account'].value = '10,000,000';
+els['calc-risk-pct'].value = '0.1';
+els['calc-max-weight'].value = '15';
+els['calc-currency'].value = 'USD';
+els['calc-fx'].value = '1,000';
+
+// Case A: 10.30 / 10.20 -> 100주
+els['calc-entry'].value = '10.30'; els['calc-stop'].value = '10.20';
+calculatePosition();
+if (els['calc-qty'].textContent !== '100주') throw new Error('Case A failed: ' + els['calc-qty'].textContent);
+
+// Case B: 10.304 / 10.196 -> 92주 (loss 9,936원 <= 10,000원, NEVER 100주!)
+els['calc-entry'].value = '10.304'; els['calc-stop'].value = '10.196';
+calculatePosition();
+if (els['calc-qty'].textContent !== '92주') throw new Error('Case B failed (expected 92주): ' + els['calc-qty'].textContent);
+if (els['calc-loss'].textContent !== '9,936원') throw new Error('Case B loss failed: ' + els['calc-loss'].textContent);
+
+// Case B2: Excess decimals (>4 for USD, >0 for KRW) rejected explicitly
+els['calc-entry'].value = '10.30456'; els['calc-stop'].value = '10.196';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-') throw new Error('5-decimal USD not rejected: ' + els['calc-qty'].textContent);
+
+// Case C: Malformed comma grouping '10,30' / '10,20' rejected with comma format error (never 1주!)
+els['calc-entry'].value = '10,30'; els['calc-stop'].value = '10,20';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-') throw new Error('Case C malformed comma not rejected: ' + els['calc-qty'].textContent);
+if (!els['calc-constraint'].textContent.includes('쉼표')) throw new Error('Case C missing comma error message: ' + els['calc-constraint'].textContent);
+
+// Case D: Valid 100주 followed immediately by fx = 0.00001 (and 0.0000) -> zero exception & all results cleared to '-'!
+els['calc-entry'].value = '10.30'; els['calc-stop'].value = '10.20'; els['calc-fx'].value = '1000';
+calculatePosition();
+if (els['calc-qty'].textContent !== '100주') throw new Error('Pre-Case D setup failed');
+els['calc-fx'].value = '0.00001';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-' || els['calc-position'].textContent !== '-' || els['calc-loss'].textContent !== '-') {
+  throw new Error('Case D fx=0.00001 left stale output: ' + els['calc-qty'].textContent);
+}
+els['calc-fx'].value = '0.0000';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-' || els['calc-position'].textContent !== '-' || els['calc-loss'].textContent !== '-') {
+  throw new Error('Case D fx=0.0000 left stale output: ' + els['calc-qty'].textContent);
+}
+
+// Case E: KRW decimal price rejected & Split-Buy pure BigInt check (zero 1e-7)
+if (calcCode.includes('1e-7')) throw new Error('Split-buy still contains floating-point 1e-7 fudge');
+els['calc-currency'].value = 'KRW'; els['calc-entry'].value = '80000.5'; els['calc-stop'].value = '75000';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-') throw new Error('KRW fractional price not rejected');
+
+els['split-budget'].value = '10,00;000'; els['split-price'].value = '100000'; els['split-gap'].value = '5'; els['split-currency'].value = 'KRW';
+calculateSplitPlan();
+if (els['split-plan-summary'].innerHTML.includes('104주')) throw new Error('Split plan accepted malformed input');
+els['split-budget'].value = '10,000,000';
+calculateSplitPlan();
+if (!els['split-plan-summary'].innerHTML.includes('104주') || !els['split-plan-summary'].innerHTML.includes('130,000원')) {
+  throw new Error('Split plan BigInt benchmark mismatch: ' + els['split-plan-summary'].innerHTML);
+}
+
+// 2) Test Recommendation Gate helper (84h boundary, missing, invalid, future, hold)
+const gateMatch = src.match(/function evaluateRecommendationGateState\([\s\S]*?\n  \}/);
+if (!gateMatch) throw new Error('evaluateRecommendationGateState not found in dashboard.js');
+eval(gateMatch[0]);
+const baseMs = Date.parse('2027-01-02T12:00:00+09:00');
+const h84 = 84 * 3600 * 1000;
+if (!evaluateRecommendationGateState('2027-01-02T12:00:00+09:00', true, baseMs + h84).valid) throw new Error('Exact 84h boundary should be valid');
+if (evaluateRecommendationGateState('2027-01-02T12:00:00+09:00', true, baseMs + h84 + 1).valid) throw new Error('84h + 1ms must be expired');
+if (evaluateRecommendationGateState('2027-01-02T12:00:00+09:00', true, Date.parse('2027-02-01T12:00:00+09:00')).valid) throw new Error('2027-02-01 (29d) must be expired');
+if (evaluateRecommendationGateState('', true, baseMs).valid) throw new Error('Missing timestamp must fail closed');
+if (evaluateRecommendationGateState('not-a-timestamp', true, baseMs).valid) throw new Error('Unparseable timestamp must fail closed');
+if (evaluateRecommendationGateState('2027-01-02T13:00:00+09:00', true, baseMs).valid) throw new Error('Future timestamp must fail closed');
+if (evaluateRecommendationGateState('2027-01-02T12:00:00+09:00', false, baseMs + 1000).valid) throw new Error('Server hold status must fail closed');
+
+// 3) Test Comparison Table re-rendering when expired (>84h) vs valid (<=84h)
+const cmpStart = src.indexOf('const MAX_REC_AGE_MS');
+const cmpEnd = src.indexOf('function clearAllCompare');
+const cmpCode = src.slice(cmpStart, cmpEnd);
+let rootAttrs = { 'data-updated-at': '2027-01-02T12:00:00+09:00', 'data-decision-ready': '1' };
+const cmpBox = { hidden: true };
+const cmpWrap = { innerHTML: '' };
+const chk1 = { checked: true, disabled: false, closest: () => ({ style: {} }), dataset: { stockJson: JSON.stringify({ ko_name: '삼성전자', ticker: '005930.KS', sector: '반도체/AI', score: '66.3', opinion: '선별 매수 후보', tone: 'positive', top_scen: '기본 (52%)', price: '176,500 KRW', ret1m: '+3.1%', ret1m_num: 3.1, band: '±7%', rev_yoy: '+18%', op_margin: '16%', per: '실적 14배', pbr: '1.2배', action: '소규모 탐색 진입' }) } };
+const chk2 = { checked: true, disabled: false, closest: () => ({ style: {} }), dataset: { stockJson: JSON.stringify({ ko_name: '엔비디아', ticker: 'NVDA', sector: '반도체/AI', score: '61.8', opinion: '선별 매수 후보', tone: 'positive', top_scen: '기본 (55%)', price: '138.00 USD', ret1m: '+5.2%', ret1m_num: 5.2, band: '±9%', rev_yoy: '+62%', op_margin: '63%', per: 'Fwd 28배', pbr: '28.8배', action: '소규모 탐색 진입' }) } };
+document = {
+  documentElement: { getAttribute: (k) => rootAttrs[k] || '' },
+  body: { dataset: {} },
+  getElementById: (id) => (id === 'stock-compare-box' ? cmpBox : id === 'stock-compare-body' ? cmpWrap : null),
+  querySelectorAll: (sel) => (sel === '.compare-check' ? [chk1, chk2] : []),
+};
+const origNow = Date.now;
+try {
+  Date.now = () => Date.parse('2027-01-02T14:00:00+09:00');
+  eval(cmpCode);
+  renderComparisonTable();
+  if (!cmpWrap.innerHTML.includes('선별 매수 후보') || !cmpWrap.innerHTML.includes('소규모 탐색 진입')) {
+    throw new Error('Fresh comparison table failed to show valid opinions');
+  }
+  // Simulate clock advancing to 2027-02-01 12:00 KST (29 days elapsed > 84h)
+  Date.now = () => Date.parse('2027-02-01T12:00:00+09:00');
+  renderComparisonTable();
+  if (cmpWrap.innerHTML.includes('선별 매수 후보') || cmpWrap.innerHTML.includes('소규모 탐색 진입')) {
+    throw new Error('Expired comparison table leaked recommendations: ' + cmpWrap.innerHTML);
+  }
+  if (!cmpWrap.innerHTML.includes('판단 보류')) {
+    throw new Error('Expired comparison table missing 판단 보류');
+  }
+} finally {
+  Date.now = origNow;
+}
+
+// 4) Test industry.js #5 scenario cash_guide gating at 2027-02-01 12:00 KST
+const indSrc = fs.readFileSync('industry.js', 'utf8');
+if (!indSrc.includes('isIndustryRecValid')) throw new Error('isIndustryRecValid missing in industry.js');
+const indFnMatch = indSrc.match(/function isIndustryRecValid\([\s\S]*?\n\}/);
+eval(indFnMatch[0]);
+if (isIndustryRecValid({ updatedAt: '2027-01-02T12:00:00+09:00', decisionReady: true }, Date.parse('2027-02-01T12:00:00+09:00'))) {
+  throw new Error('industry.js failed to expire at 2027-02-01');
+}
+if (isIndustryRecValid({ updatedAt: '', decisionReady: true }, baseMs)) {
+  throw new Error('industry.js failed to block missing updatedAt');
+}
+const briefStart = indSrc.indexOf('function isIndustryRecValid');
+const briefEnd = indSrc.indexOf('const linked =');
+const briefHelpers = `
+let snapshot = {
+  updatedAt: '2027-01-02T12:00:00+09:00',
+  collected: '2027-01-02T12:00:00+09:00',
+  decisionReady: true,
+  market: [{ name: '미국 10년물 금리', value: 4.55, unit: '%', date: '2026-12-31', signal: '경계', source: 'FRED', source_url: 'https://fred.stlouisfed.org' }],
+  forecastHeadline: { title: '시나리오 점검', meaning: '거시 흐름 요약' },
+  topScenarios: [{ probability: 25.0, name: '단기 숨고르기', cash_guide: '권장 비중: 주식 50~55% · 현금 45~50%' }],
+  calendar: [],
+};
+let historyRows = [];
+let days = {};
+const escapeText = v => String(v ?? '');
+const link = (u, l) => String(l ?? '');
+const dateLabel = d => d;
+const news = () => '';
+const matches = () => [];
+` + indSrc.slice(briefStart, briefEnd);
+try {
+  Date.now = () => Date.parse('2027-02-01T12:00:00+09:00');
+  let outHtml = '';
+  eval(briefHelpers + '\noutHtml = briefing();');
+  if (outHtml.includes('권장 비중: 주식 50~55%')) {
+    throw new Error('industry.js #5 leaked cash_guide after 84h expiry!');
+  }
+  if (!outHtml.includes('판단 보류')) {
+    throw new Error('industry.js #5 missing 판단 보류 notice');
+  }
+} finally {
+  Date.now = origNow;
+}
+console.log('V16_JS_OK');
+"""
+            js_out = subprocess.check_output(
+                [node_str, "-e", js_v16_test],
+                cwd=str(base_dir),
+                text=True,
+                encoding="utf-8",
+            ).strip()
+            self.assertEqual(js_out, "V16_JS_OK")
+
+        # ------------------------------------------------------------------
+        # P1-1: Explicit public allowlist + atomic two-file docs/ export
+        # ------------------------------------------------------------------
+        leaked_input = {
+            **app.load_analysis(),
+            "unexpected_private_top_key": "SECRET_TOP_LEVEL_TOKEN_111",
+            "research_desk": {
+                **dict(app.load_analysis().get("research_desk") or {}),
+                "unexpected_private_desk_key": "SECRET_DESK_TOKEN_222",
+            },
+            "history": [
+                {
+                    "date": "2027-01-02",
+                    "market_score": 48.6,
+                    "portfolio_value": 99999999.0,
+                    "unexpected_private_hist_key": "SECRET_HIST_TOKEN_333",
+                }
+            ],
+        }
+        sanitized = sanitize_analysis_for_public(leaked_input)
+        self.assertNotIn("unexpected_private_top_key", sanitized)
+        self.assertNotIn("unexpected_private_desk_key", sanitized["research_desk"])
+        self.assertNotIn("unexpected_private_hist_key", sanitized["history"][0])
+        self.assertEqual(sanitized["history"][0]["portfolio_value"], 0.0)
+
+        # Atomic export: if industry.html fails leak check, docs/index.html must NOT be overwritten!
+        with tempfile.TemporaryDirectory() as tmp_docs_str:
+            tmp_docs = Path(tmp_docs_str) / "docs"
+            tmp_exports = Path(tmp_docs_str) / "exports"
+            tmp_docs.mkdir(parents=True)
+            sentinel_html = "<!-- ORIGINAL_SAFE_INDEX -->"
+            (tmp_docs / "index.html").write_text(sentinel_html, encoding="utf-8")
+            poisoned_industry = {**app.industry_data(public_cloud=True), "collected": "POISON_TOKEN_987654"}
+            with (
+                patch.object(mex, "DOCS_DIR", tmp_docs),
+                patch.object(mex, "EXPORT_DIR", tmp_exports),
+                patch.object(mex, "MOBILE_SINGLE_FILE", tmp_exports / "mobile_dashboard.html"),
+                patch.object(app, "industry_data", return_value=poisoned_industry),
+                patch.object(mex, "_collect_private_canary_strings", return_value=["POISON_TOKEN_987654"]),
+            ):
+                with self.assertRaises(RuntimeError):
+                    mex.export_mobile_bundle()
+            self.assertEqual((tmp_docs / "index.html").read_text(encoding="utf-8"), sentinel_html)
+
+        # cloud_github_upload.ps1 must NOT use `git add -A` and cloud_sync must block any .xlsx / reports/
+        ps1_src = (base_dir / "cloud_github_upload.ps1").read_text(encoding="utf-8")
+        self.assertNotIn("git add -A", ps1_src)
+        self.assertTrue(bool(csync.validate_public_bundle_safety(["investment_direction_report.xlsx"])))
+        self.assertTrue(bool(csync.validate_public_bundle_safety(["reports/weekly_report_20270101.html"])))
+
+        # ------------------------------------------------------------------
+        # P1-2: FRED Net Liquidity strict WDTGAL series & Wednesday date match
+        # ------------------------------------------------------------------
+        # 1) When WDTGAL fails, must NOT silently score WTREGEN under US Net Liquidity 4W
+        def _mock_fred_no_wdtgal(series_id: str, api_key: str, limit: int = 40):
+            if series_id == "WDTGAL":
+                raise RuntimeError("WDTGAL HTTP 500")
+            return [
+                {"date": "2026-12-30", "value": 6800000.0 if series_id == "WALCL" else 700000.0},
+                {"date": "2026-12-02", "value": 6780000.0 if series_id == "WALCL" else 710000.0},
+            ]
+
+        with patch.object(dconn, "fred_history", side_effect=_mock_fred_no_wdtgal):
+            withheld_item = dconn._fred_net_liquidity("dummy-key")
+            self.assertIsNone(withheld_item["score"])
+            self.assertEqual(withheld_item["data_status"], "보류")
+
+        # 2) When WALCL (2026-12-30) and WDTGAL (2026-12-23) are 7 days apart with no common Wednesday pair, score is withheld
+        def _mock_fred_mismatched_dates(series_id: str, api_key: str, limit: int = 40):
+            if series_id == "WALCL":
+                return [{"date": "2026-12-30", "value": 6850000.0}, {"date": "2026-12-02", "value": 6810000.0}]
+            if series_id == "WDTGAL":
+                return [{"date": "2026-12-24", "value": 810000.0}, {"date": "2026-11-26", "value": 800000.0}]
+            return [{"date": "2026-12-30", "value": 100.0}, {"date": "2026-12-02", "value": 110.0}]
+
+        with patch.object(dconn, "fred_history", side_effect=_mock_fred_mismatched_dates):
+            mismatch_item = dconn._fred_net_liquidity("dummy-key")
+            self.assertIsNone(mismatch_item["score"])
+            self.assertEqual(mismatch_item["data_status"], "보류")
+            ann_liq = annotate_market_regime({"liquidity": [{**mismatch_item, "last_updated": "2026-12-30"}]})
+            self.assertFalse(ann_liq["liquidity"][0]["usable"])
+
+        # ------------------------------------------------------------------
+        # P1-3: Mobile Tab 1 jump links (#risk-radar, #turning-points) & pinch-zoom CSS
+        # ------------------------------------------------------------------
+        self.assertIn('data-jump-id="risk-radar"', pub_html)
+        self.assertIn('data-jump-id="turning-points"', pub_html)
+        self.assertIn('id="turning-points"', pub_html)
+        for css_name in ("dashboard.css", "industry.css"):
+            css_txt = (base_dir / css_name).read_text(encoding="utf-8")
+            self.assertIn("touch-action: pan-y pinch-zoom;", css_txt)
+            self.assertNotIn("touch-action: pan-y;", css_txt)
+
+        # ------------------------------------------------------------------
+        # P1-4: News cluster per-article membership invariant across seeds 1..12 & input shuffles
+        # ------------------------------------------------------------------
+        seed_check_script = (
+            "import json, os, random, news_synthesizer as ns\n"
+            "items = json.loads(open('data/daily_digest.json', encoding='utf-8').read()).get('items', []) if os.path.exists('data/daily_digest.json') else []\n"
+            "items = list(items[:160])\n"
+            "if int(os.environ.get('SHUFFLE_SEED', '0')) > 0:\n"
+            "    rng = random.Random(int(os.environ['SHUFFLE_SEED']))\n"
+            "    rng.shuffle(items)\n"
+            "clusters = ns._cluster_articles(items)\n"
+            "membership = {}\n"
+            "for cl in clusters:\n"
+            "    lead_k = f\"{ns._clean(cl['lead'].get('title'))}|{cl['lead'].get('url','')}\"\n"
+            "    for art in cl['articles']:\n"
+            "        art_k = f\"{ns._clean(art.get('title'))}|{art.get('url','')}|{art.get('published','')}|{art.get('source','')}\"\n"
+            "        membership[art_k] = lead_k\n"
+            "print(json.dumps(dict(sorted(membership.items())), ensure_ascii=False))\n"
+        )
+        baseline_membership = None
+        for h_seed in range(1, 13):
+            shuf_seed = (h_seed * 7) if h_seed % 2 == 0 else 0
+            child_env = {
+                **os.environ,
+                "PYTHONUTF8": "1",
+                "PYTHONIOENCODING": "utf-8",
+                "PYTHONHASHSEED": str(h_seed),
+                "SHUFFLE_SEED": str(shuf_seed),
+            }
+            out_json = subprocess.check_output(
+                [sys.executable, "-X", "utf8", "-c", seed_check_script],
+                cwd=str(base_dir),
+                env=child_env,
+                text=True,
+                encoding="utf-8",
+            ).strip()
+            if baseline_membership is None:
+                baseline_membership = out_json
+            else:
+                self.assertEqual(out_json, baseline_membership, f"Cluster membership drifted at seed={h_seed}, shuffle={shuf_seed}")
 
 
 if __name__ == "__main__":

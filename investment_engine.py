@@ -216,7 +216,7 @@ def annotate_market_regime(groups: dict[str, Any]) -> dict[str, list[dict[str, A
             age_days = round((datetime.now() - observed).total_seconds() / 86400, 1) if observed else None
             max_age = INDICATOR_MAX_AGE_DAYS.get(str(row.get("name")), 8)
             has_value = row.get("value") is not None and row.get("score") is not None
-            explicitly_invalid = status in {"샘플", "미수집", "오류"}
+            explicitly_invalid = status in {"샘플", "미수집", "오류", "보류"}
             future_invalid = age_days is not None and age_days < -0.7
             usable = bool(
                 has_value
@@ -2720,12 +2720,55 @@ def analyze(data: dict[str, Any], config: dict[str, Any], persist_history: bool 
     return result
 
 
+PUBLIC_TOP_LEVEL_KEYS = (
+    "as_of",
+    "market",
+    "stocks",
+    "market_regime",
+    "daily_digest",
+    "external_snapshot",
+    "deep_research",
+    "regulatory_snapshot",
+    "ai_analysis",
+    "screener",
+    "sector_analysis",
+    "risk_alerts",
+    "reference_indicators",
+    "decision_center",
+    "forecast",
+    "backtest",
+    "news_synthesis",
+)
+
+PUBLIC_DESK_KEYS = (
+    "brief",
+    "equity_research",
+    "event_radar",
+    "data_quality",
+)
+
+PUBLIC_HISTORY_KEYS = (
+    "date",
+    "updated_at",
+    "market_score",
+    "market_label",
+    "top_stock",
+    "top_stock_score",
+    "alert_count",
+    "data_quality",
+    "market_coverage",
+    "decision_status",
+)
+
+
 def sanitize_analysis_for_public(analysis: dict[str, Any]) -> dict[str, Any]:
     """
-    Deep-sanitize all personal account, portfolio, trade journal, and derived coaching/stress/history
-    fields before rendering any public cloud / read-only mobile HTML bundle.
+    Build a strict public allowlist object from scratch (never shallow-cloning `analysis`,
+    `research_desk`, or `history` dicts) so unknown or personal account/portfolio/journal
+    fields are omitted by default in every public cloud & read-only HTML export.
     """
-    desk = dict(analysis.get("research_desk") or {})
+    raw_desk = analysis.get("research_desk") if isinstance(analysis.get("research_desk"), dict) else {}
+    desk: dict[str, Any] = {k: raw_desk[k] for k in PUBLIC_DESK_KEYS if k in raw_desk}
     desk["portfolio_manager"] = {
         "score": 0,
         "actions": [],
@@ -2752,42 +2795,60 @@ def sanitize_analysis_for_public(analysis: dict[str, Any]) -> dict[str, Any]:
         "coaching": [],
     }
     clean_history = [
-        {**row, "portfolio_value": 0.0}
+        {
+            **{hk: row.get(hk) for hk in PUBLIC_HISTORY_KEYS if hk in row},
+            "portfolio_value": 0.0,
+            "portfolio_base_currency": "KRW",
+        }
         for row in (analysis.get("history") or [])
         if isinstance(row, dict)
     ]
-    return {
-        **analysis,
-        "research_desk": desk,
-        "history": clean_history,
-        "portfolio_analysis": {
-            "holdings": [],
-            "total_value": 0,
-            "total_cost": 0,
-            "unrealized_pnl": 0,
-            "return_pct": 0,
-            "base_currency": "KRW",
-            "fx_rates": {},
-            "fx_complete": True,
-            "by_market": [],
-            "by_sector": [],
-            "by_currency": [],
-            "alerts": ["개인 보유 포트폴리오 및 실계좌 잔고는 공개 페이지에서 자동 비공개 격리됩니다."],
-            "account_cash": {
-                "account_masked": "",
-                "cash_krw": 0,
-                "cash_usd": 0,
-                "total_cash_krw": 0,
-                "total_assets_krw": 0,
-                "cash_weight_pct": 0,
-                "has_kis_cash": False,
-                "fetched_at": None,
+    raw_refresh = analysis.get("refresh_status") if isinstance(analysis.get("refresh_status"), dict) else {}
+    clean_public: dict[str, Any] = {k: analysis.get(k) for k in PUBLIC_TOP_LEVEL_KEYS if k in analysis}
+    clean_public.update(
+        {
+            "research_desk": desk,
+            "history": clean_history,
+            "refresh_status": {
+                "status": "공개 스냅샷",
+                "progress": 100,
+                "started_at": raw_refresh.get("started_at"),
+                "finished_at": raw_refresh.get("finished_at"),
+                "steps": [],
+                "errors": [],
             },
-        },
-        "trade_journal": [],
-        "api_key_status": {},
-        "settings": {},
-    }
+            "portfolio_analysis": {
+                "public_redacted": True,
+                "holdings": [],
+                "total_value": 0,
+                "total_cost": 0,
+                "unrealized_pnl": 0,
+                "return_pct": 0,
+                "base_currency": "KRW",
+                "fx_rates": {},
+                "fx_complete": True,
+                "by_market": [],
+                "by_sector": [],
+                "by_currency": [],
+                "alerts": ["개인 보유 포트폴리오 및 실계좌 잔고는 공개 페이지에서 자동 비공개 격리됩니다."],
+                "account_cash": {
+                    "account_masked": "",
+                    "cash_krw": 0,
+                    "cash_usd": 0,
+                    "total_cash_krw": 0,
+                    "total_assets_krw": 0,
+                    "cash_weight_pct": 0,
+                    "has_kis_cash": False,
+                    "fetched_at": None,
+                },
+            },
+            "trade_journal": [],
+            "api_key_status": {},
+            "settings": {},
+            "scheduler_status": {},
+        }
+    )
+    return clean_public
 
 
 def load_analysis(persist_history: bool = False) -> dict[str, Any]:
