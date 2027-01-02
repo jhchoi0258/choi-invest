@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T22:33:26+09:00",
+  "generated_at": "2027-01-02T23:50:51+09:00",
   "items": [
     {
       "price": 176500.0,
@@ -2004,7 +2004,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-02T22:33:31+09:00",
+      "updated_at": "2027-01-02T23:50:56+09:00",
       "source": "한국투자증권 Open API(시세·외인/기관수급) + Yahoo Finance chart + OpenDART 재무제표",
       "field_coverage": 100,
       "profit_margin": 38.75,
@@ -4074,7 +4074,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-02T22:33:34+09:00",
+      "updated_at": "2027-01-02T23:50:59+09:00",
       "analyst_digest": {
         "total_analysts": 64,
         "buy_pct": 96.9,
@@ -6093,7 +6093,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-02T22:33:31+09:00",
+      "updated_at": "2027-01-02T23:50:56+09:00",
       "source": "한국투자증권 Open API(시세·외인/기관수급) + Yahoo Finance chart + OpenDART 재무제표",
       "field_coverage": 100,
       "profit_margin": 73.59,
@@ -8163,7 +8163,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-02T22:33:34+09:00",
+      "updated_at": "2027-01-02T23:50:59+09:00",
       "analyst_digest": {
         "total_analysts": 71,
         "buy_pct": 81.7,
@@ -10182,7 +10182,7 @@
           }
         ]
       },
-      "updated_at": "2027-01-02T22:33:31+09:00",
+      "updated_at": "2027-01-02T23:50:56+09:00",
       "source": "한국투자증권 Open API(시세·외인/기관수급) + Yahoo Finance chart + OpenDART 재무제표",
       "field_coverage": 100,
       "profit_margin": 13.84,
