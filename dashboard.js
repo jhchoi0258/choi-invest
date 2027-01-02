@@ -424,13 +424,20 @@
   });
 
   const MAX_REC_AGE_MS = 84 * 3600 * 1000;
-  function evaluateRecommendationGateState(updatedIso, decisionReady, nowMs) {
-    if (!decisionReady) return { valid: false, reason: "판단 보류" };
-    const raw = String(updatedIso || "").trim();
+  function evaluateRecommendationGateState(updatedIso, decisionReady, nowMs, expiresIso, decisionMode) {
+    if (decisionReady !== true) return { valid: false, reason: "판단 보류" };
+    if (decisionMode !== undefined && decisionMode !== "" && decisionMode !== "full" && decisionMode !== "limited") {
+      return { valid: false, reason: "판단 보류 (허용 모드 외)" };
+    }
+    const raw = typeof updatedIso === "string" ? updatedIso.trim() : "";
     if (!raw) return { valid: false, reason: "판단 보류 (생성 시각 누락)" };
     const ts = Date.parse(raw);
     if (!Number.isFinite(ts)) return { valid: false, reason: "판단 보류 (시각 파싱 오류)" };
     const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+    if (expiresIso !== undefined && expiresIso !== null && String(expiresIso).trim() !== "") {
+      const expTs = Date.parse(String(expiresIso).trim());
+      if (!Number.isFinite(expTs) || now > expTs) return { valid: false, reason: "판단 보류 (기한 만료)" };
+    }
     const ageMs = now - ts;
     if (ageMs < 0) return { valid: false, reason: "판단 보류 (미래 시각 오류)" };
     if (ageMs > 84 * 3600 * 1000) return { valid: false, reason: "판단 보류 (기한 만료)" };
@@ -439,9 +446,11 @@
 
   function currentRecommendationGate() {
     const root = document.documentElement;
-    const updatedIso = root.getAttribute("data-updated-at") || document.body?.dataset?.updatedAt || "";
+    const updatedIso = root.getAttribute("data-updated-at") || "";
+    const expiresIso = root.getAttribute("data-expires-at") || "";
+    const decisionMode = root.getAttribute("data-decision-mode") || "";
     const decisionReady = root.getAttribute("data-decision-ready") === "1";
-    return evaluateRecommendationGateState(updatedIso, decisionReady, Date.now());
+    return evaluateRecommendationGateState(updatedIso, decisionReady, Date.now(), expiresIso, decisionMode);
   }
 
   const compareChecks = Array.from(document.querySelectorAll(".compare-check"));
@@ -745,7 +754,19 @@
     const base = 10n ** BigInt(scaleDigits);
     const whole = minorVal / base;
     const rem = minorVal % base;
-    return `${nfInt.format(whole)}.${rem.toString().padStart(scaleDigits, "0")}`;
+    let frac = rem.toString().padStart(scaleDigits, "0");
+    if (scaleDigits > 2) {
+      frac = frac.replace(/0+$/, "");
+      if (frac.length < 2) frac = frac.padEnd(2, "0");
+    }
+    return `${nfInt.format(whole)}.${frac}`;
+  }
+
+  function formatBpsPct(bpsBig) {
+    const whole = bpsBig / 100n;
+    const frac2 = (bpsBig % 100n).toString().padStart(2, "0");
+    const trimmed = frac2.endsWith("0") ? frac2.slice(0, 1) : frac2;
+    return `${whole}.${trimmed}`;
   }
 
   function syncFxInputState(currencySelectId, fxInputId) {
@@ -825,6 +846,23 @@
       clearOut("입력값 형식을 다시 확인해 주세요");
     }
   }
+  let lastCalcCurrency = document.getElementById("calc-currency")?.value || "KRW";
+  document.getElementById("calc-currency")?.addEventListener("change", () => {
+    const nextCur = document.getElementById("calc-currency")?.value || "KRW";
+    if (nextCur !== lastCalcCurrency) {
+      lastCalcCurrency = nextCur;
+      const entryEl = document.getElementById("calc-entry");
+      const stopEl = document.getElementById("calc-stop");
+      if (entryEl) {
+        entryEl.value = "";
+        entryEl.placeholder = nextCur === "USD" ? "예: 185.50 (소수 4자리까지)" : "예: 80000 (원화 정수)";
+      }
+      if (stopEl) {
+        stopEl.value = "";
+        stopEl.placeholder = nextCur === "USD" ? "예: 172.00 (소수 4자리까지)" : "예: 74000 (원화 정수)";
+      }
+    }
+  });
   ["calc-account", "calc-risk-pct", "calc-currency", "calc-entry", "calc-stop", "calc-fx", "calc-max-weight"].forEach(
     (id) => {
       document.getElementById(id)?.addEventListener("input", calculatePosition);
@@ -859,7 +897,7 @@
     const mode = document.getElementById("split-mode")?.value || "equal";
     const currency = document.getElementById("split-currency")?.value || "KRW";
     const isUsd = currency === "USD";
-    const priceScaleDigits = isUsd ? 2 : 0;
+    const priceScaleDigits = isUsd ? 4 : 0;
     const priceScale = 10n ** BigInt(priceScaleDigits);
     const denomScale = priceScale * 10000n;
 
@@ -875,6 +913,7 @@
       const fxObj = isUsd ? parseScaledBigInt("split-fx", 4, 4) : { ok: true, empty: false, reason: "", maxDecimals: 0, value: 10000n };
 
       if (!budgetObj.ok || budgetObj.value <= 0n) return failSplit(budgetObj.ok ? "총 예산을 양수로 입력해 주세요." : describeCalcParseError(budgetObj, "총 예산"));
+      if (priceObj.empty) return failSplit(`1차 매수 기준가를 ${isUsd ? "달러(USD, 소수 4자리까지)" : "원화(KRW, 정수)"} 단위로 입력해 주세요.`);
       if (!priceObj.ok || priceObj.value <= 0n) return failSplit(priceObj.ok ? "1차 기준 가격을 양수로 입력해 주세요." : describeCalcParseError(priceObj, "1차 기준가"));
       if (!gapObj.ok || gapObj.value <= 0n || gapObj.value >= 4500n) {
         return failSplit(gapObj.ok ? "하락 간격은 0% 초과 ~ 45% 미만으로 입력해 주세요." : describeCalcParseError(gapObj, "하락 간격"));
@@ -908,12 +947,16 @@
           totalSpentKrw += spentKrw;
           totalSpentMinor += spentMinor;
 
-          const stepDropTenths = (BigInt(idx) * gapBps + 5n) / 10n;
-          const dropStr = `${stepDropTenths / 10n}.${stepDropTenths % 10n}`;
-          const label = idx === 0 ? "1차 진입" : `${idx + 1}차 (-${dropStr}%)`;
+          const cfgDropBps = BigInt(idx) * gapBps;
+          const cfgDropStr = formatBpsPct(cfgDropBps);
+          const dropMinor = price1Minor > targetMinor ? price1Minor - targetMinor : 0n;
+          const actualDropBps = (dropMinor * 10000n + price1Minor / 2n) / price1Minor;
+          const actualDropStr = `${actualDropBps / 100n}.${(actualDropBps % 100n).toString().padStart(2, "0")}`;
+          const label = idx === 0 ? "1차 진입" : `${idx + 1}차 (-${cfgDropStr}%)`;
+          const subMeta = idx === 0 ? `비중 ${pctBig.toString()}%` : `비중 ${pctBig.toString()}% · 실제 -${actualDropStr}%`;
           const avgMinorNow = totalShares > 0n ? (totalSpentMinor + totalShares / 2n) / totalShares : 0n;
           return `<tr>
-          <td><strong>${label}</strong><span>비중 ${pctBig.toString()}%</span></td>
+          <td><strong>${label}</strong><span>${subMeta}</span></td>
           <td>${formatScaledMinorPrice(targetMinor, priceScaleDigits, nfKrw)} ${currency}</td>
           <td><strong>${nfKrw.format(qtyBig)}주</strong></td>
           <td>${nfKrw.format(spentKrw)}원</td>
@@ -945,6 +988,18 @@
       failSplit("양수 예산·1차 기준가(및 USD 환율)를 올바른 숫자로 입력해 주세요.");
     }
   }
+  let lastSplitCurrency = document.getElementById("split-currency")?.value || "KRW";
+  document.getElementById("split-currency")?.addEventListener("change", () => {
+    const nextCur = document.getElementById("split-currency")?.value || "KRW";
+    if (nextCur !== lastSplitCurrency) {
+      lastSplitCurrency = nextCur;
+      const priceEl = document.getElementById("split-price");
+      if (priceEl) {
+        priceEl.value = "";
+        priceEl.placeholder = nextCur === "USD" ? "예: 185.50 (소수 4자리까지)" : "예: 75000 (원화 정수)";
+      }
+    }
+  });
   ["split-budget", "split-price", "split-gap", "split-mode", "split-currency", "split-fx"].forEach((id) => {
     document.getElementById(id)?.addEventListener("input", calculateSplitPlan);
     document.getElementById(id)?.addEventListener("change", calculateSplitPlan);
@@ -1048,10 +1103,18 @@
         .replace(/"/g, "&quot;");
     }
 
+    function parseValidScore(rawVal) {
+      if (rawVal === null || rawVal === undefined || rawVal === "") return null;
+      if (typeof rawVal === "boolean") return null;
+      const str = String(rawVal).trim();
+      if (str === "") return null;
+      const num = Number(str);
+      return Number.isFinite(num) ? num : null;
+    }
+
     function updateInspector(pt, isLatest) {
       if (!inspectorEl || !pt) return;
-      const sc = Number(pt.s || 50);
-      const rg = regimeInfo(sc);
+      const sc = parseValidScore(pt.s);
       const srcBadge = pt.live === 1 ? "실측 저장 온도" : "6종 대용치 재구성";
       const tagText = isLatest ? `현재 (${escHtml(pt.d)} · ${srcBadge})` : `과거 시점 (${escHtml(pt.d)} · ${srcBadge})`;
       const spTxt = pt.sp ? nf1.format(pt.sp) : "-";
@@ -1059,6 +1122,13 @@
       const y10Txt = pt.y10 ? Number(pt.y10).toFixed(2) + "%" : "-";
       const vixTxt = pt.vix ? nf1.format(pt.vix) : "-";
       const fxTxt = pt.fx ? nf0.format(pt.fx) + "원" : "-";
+      if (sc === null) {
+        inspectorEl.innerHTML =
+          `<span>📍 <strong>${tagText}</strong> · 시장 온도 <strong>미산출</strong></span>` +
+          `<span>🇺🇸 S&amp;P500 <b>${spTxt}</b> · 🇰🇷 코스피 <b>${ksTxt}</b> · 미10년금리 <b>${y10Txt}</b> · VIX <b>${vixTxt}</b> · 환율 <b>${fxTxt}</b></span>`;
+        return;
+      }
+      const rg = regimeInfo(sc);
       inspectorEl.innerHTML =
         `<span>📍 <strong>${tagText}</strong> · 시장 온도 <strong style="color:${rg.color}">${rg.emoji} ${sc.toFixed(1)}점 (${rg.name})</strong></span>` +
         `<span>🇺🇸 S&amp;P500 <b>${spTxt}</b> · 🇰🇷 코스피 <b>${ksTxt}</b> · 미10년금리 <b>${y10Txt}</b> · VIX <b>${vixTxt}</b> · 환율 <b>${fxTxt}</b></span>`;
@@ -1067,10 +1137,30 @@
     function renderChart() {
       const meta = PERIOD_META[currentPeriod] || PERIOD_META["1Y"];
       const base = meta.src === "weekly" && weekly.length >= 2 ? weekly : daily;
-      const rows = base.slice(-meta.count);
-      if (rows.length < 2) return;
+      const sliceRows = base.slice(-meta.count);
+      if (sliceRows.length === 0) return;
 
-      const scores = rows.map((r) => Number(r.s || 50));
+      const titleRange = document.getElementById("temp-range-kpi-title");
+      const valRange = document.getElementById("temp-range-kpi-val");
+      const subRange = document.getElementById("temp-range-kpi-sub");
+      const titleZone = document.getElementById("temp-zone-kpi-title");
+      const barZone = document.getElementById("temp-zone-mini-bar");
+      const subZone = document.getElementById("temp-zone-kpi-sub");
+      if (titleRange) titleRange.textContent = `${meta.label} 온도 범위`;
+      if (titleZone) titleZone.textContent = `${meta.label} 구간별 체류 비중`;
+
+      const rows = sliceRows.filter((r) => parseValidScore(r.s) !== null);
+      if (rows.length === 0) {
+        if (valRange) valRange.textContent = "미산출";
+        if (subRange) subRange.textContent = "유효한 시장 온도 데이터가 없습니다";
+        if (barZone) barZone.innerHTML = "";
+        if (subZone) subZone.textContent = "데이터 미산출";
+        stageEl.innerHTML = '<p style="color:var(--muted);padding:1.2rem 0">시장 온도 미산출 (유효 시계열 데이터 없음)</p>';
+        if (inspectorEl) inspectorEl.innerHTML = "<span>📍 <strong>시장 온도 미산출</strong> · 유효 시계열 데이터가 없습니다.</span>";
+        return;
+      }
+
+      const scores = rows.map((r) => parseValidScore(r.s));
       const curVal = scores[scores.length - 1];
       const minVal = Math.min(...scores);
       const maxVal = Math.max(...scores);
@@ -1083,20 +1173,11 @@
       const defPct = Math.round((defCnt / scores.length) * 100);
       const neuPct = Math.max(0, 100 - bullPct - defPct);
 
-      const titleRange = document.getElementById("temp-range-kpi-title");
-      const valRange = document.getElementById("temp-range-kpi-val");
-      const subRange = document.getElementById("temp-range-kpi-sub");
-      if (titleRange) titleRange.textContent = `${meta.label} 온도 범위`;
       if (valRange) valRange.textContent = `${minVal.toFixed(1)}점 ~ ${maxVal.toFixed(1)}점`;
       if (subRange) {
         const signStr = diffAvg > 0 ? `+${diffAvg.toFixed(1)}점` : `${diffAvg.toFixed(1)}점`;
         subRange.innerHTML = `기간 평균 <b>${avgVal.toFixed(1)}점</b> · 현재 평균 대비 ${signStr}`;
       }
-
-      const titleZone = document.getElementById("temp-zone-kpi-title");
-      const barZone = document.getElementById("temp-zone-mini-bar");
-      const subZone = document.getElementById("temp-zone-kpi-sub");
-      if (titleZone) titleZone.textContent = `${meta.label} 구간별 체류 비중`;
       if (barZone) {
         barZone.innerHTML =
           `<i style="width:${bullPct}%;background:#10b981"></i>` +
@@ -1122,10 +1203,16 @@
         }
       }
 
+      if (rows.length < 2) {
+        updateInspector(rows[0], true);
+        stageEl.innerHTML = `<p style="color:var(--muted);padding:1.2rem 0">단일 관측점 (${escHtml(rows[0].d)}: ${curVal.toFixed(1)}점)</p>`;
+        return;
+      }
+
       const W = 860, H = 276, padL = 42, padR = 58, padT = 20, padB = 32;
       const plotW = W - padL - padR;
       const plotH = H - padT - padB;
-      const yMin = 15, yMax = 90;
+      const yMin = minVal < 15 ? 0 : 15, yMax = Math.max(90, Math.ceil(maxVal));
       const xOf = (i) => +(padL + (plotW * i) / Math.max(1, rows.length - 1)).toFixed(1);
       const yOf = (sc) => {
         const c = Math.max(yMin, Math.min(yMax, sc));
@@ -1133,7 +1220,7 @@
       };
 
       const y60 = yOf(60), y50 = yOf(50), y48 = yOf(48), yBot = +(padT + plotH).toFixed(1);
-      const pts = rows.map((r, i) => ({ x: xOf(i), y: yOf(Number(r.s || 50)), r, i }));
+      const pts = rows.map((r, i) => ({ x: xOf(i), y: yOf(scores[i]), r, sc: scores[i], i }));
       const poly = pts.map((p) => `${p.x},${p.y}`).join(" ");
       const area = `${pts[0].x},${yBot} ${poly} ${pts[pts.length - 1].x},${yBot}`;
 
@@ -1236,10 +1323,10 @@
         <line x1="${padL}" y1="${y60}" x2="${W - padR}" y2="${y60}" stroke="#10b981" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
         <line x1="${padL}" y1="${y50}" x2="${W - padR}" y2="${y50}" stroke="#94a3b8" stroke-opacity="0.45" stroke-dasharray="2 3" stroke-width="1"/>
         <line x1="${padL}" y1="${y48}" x2="${W - padR}" y2="${y48}" stroke="#f43f5e" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
-        <text x="${padL - 6}" y="${padT + 9}" font-size="10.5" fill="#64748b" text-anchor="end">90</text>
+        <text x="${padL - 6}" y="${padT + 9}" font-size="10.5" fill="#64748b" text-anchor="end">${yMax}</text>
         <text x="${padL - 6}" y="${y60 + 4}" font-size="10.5" fill="#047857" font-weight="700" text-anchor="end">60</text>
         <text x="${padL - 6}" y="${y48 + 4}" font-size="10.5" fill="#be123c" font-weight="700" text-anchor="end">48</text>
-        <text x="${padL - 6}" y="${yBot}" font-size="10.5" fill="#64748b" text-anchor="end">15</text>
+        <text x="${padL - 6}" y="${yBot}" font-size="10.5" fill="#64748b" text-anchor="end">${yMin}</text>
         <text x="${W - padR + 5}" y="${+((padT + y60) / 2 + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="#047857">우호</text>
         <text x="${W - padR + 5}" y="${+((y60 + y48) / 2 + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="#b45309">중립</text>
         <text x="${W - padR + 5}" y="${+((y48 + yBot) / 2 + 4).toFixed(1)}" font-size="10.5" font-weight="700" fill="#be123c">방어</text>
@@ -1272,7 +1359,7 @@
         const idx = Math.round(ratio * (rows.length - 1));
         const p = pts[idx];
         if (!p) return;
-        const rg = regimeInfo(Number(p.r.s || 50));
+        const rg = regimeInfo(p.sc);
         if (chLine && chDot) {
           chLine.setAttribute("x1", p.x);
           chLine.setAttribute("x2", p.x);
@@ -1463,7 +1550,10 @@
 
     function updateAgeDisplay() {
       if (ageEl) {
-        const curIso = document.documentElement.getAttribute("data-updated-at") || initialUpdatedIso;
+        const curIso =
+          document.documentElement.getAttribute("data-file-updated-at") ||
+          document.documentElement.getAttribute("data-updated-at") ||
+          initialUpdatedIso;
         ageEl.textContent = formatElapsed(curIso);
       }
       updateStalenessAndDdays();

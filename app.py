@@ -6,7 +6,7 @@ import math
 import os
 import re
 import threading
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -32,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.16"
+APP_VERSION = "2027.01.03.1"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -455,9 +455,37 @@ def svg_sparkline(points: list[float], stroke_color: str = "#0f766e", uid: str =
     """
 
 
-def svg_speedometer_dial(score: float, history: list[dict[str, Any]] | None = None) -> str:
+VALID_DECISION_MODES: dict[str, str] = {
+    "의사결정 보조 사용 가능": "full",
+    "제한적 사용": "limited",
+}
+
+
+def _opt_score(value: Any) -> float | None:
+    if value in (None, "") or isinstance(value, bool):
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return None if (math.isnan(num) or math.isinf(num)) else num
+
+
+def market_state_only_label(score: Any) -> str:
+    sc = _opt_score(score)
+    if sc is None:
+        return "미산출"
+    if sc >= 60.0:
+        return "우호 구간"
+    if sc >= 48.0:
+        return "중립 구간"
+    return "방어 구간"
+
+
+def svg_speedometer_dial(score: float | None, history: list[dict[str, Any]] | None = None) -> str:
     """CNN Fear & Greed inspired 5-zone semi-circular market speedometer gauge."""
-    val = max(0.0, min(100.0, float(score or 0.0)))
+    sc_opt = _opt_score(score)
+    val = max(0.0, min(100.0, sc_opt if sc_opt is not None else 50.0))
     cx, cy, r = 110.0, 100.0, 74.0
 
     def pt(v: float, rad: float = r) -> tuple[float, float]:
@@ -479,24 +507,31 @@ def svg_speedometer_dial(score: float, history: list[dict[str, Any]] | None = No
 
     nx, ny = pt(val, 58.0)
     delta_html = ""
-    rows = [h for h in (history or []) if h.get("market_score") is not None]
-    if len(rows) >= 2:
-        prev = float(rows[-2].get("market_score") or val)
+    valid_hist = [sc for sc in (_opt_score(h.get("market_score")) for h in (history or [])) if sc is not None]
+    if sc_opt is not None and len(valid_hist) >= 2:
+        prev = valid_hist[-2]
         diff = round(val - prev, 1)
         arrow = "▲ +" if diff > 0 else ("▼ " if diff < 0 else "• ")
         delta_html = f'<span class="speedometer-delta">직전 대비 {arrow}{diff}점</span>'
+
+    score_readout = (
+        f'{fmt(val, 1)}<small style="font-size:0.82rem;font-weight:600;color:#cbd5e1"> / 100점</small>'
+        if sc_opt is not None
+        else '미산출'
+    )
+    needle_opacity = "1" if sc_opt is not None else "0.35"
 
     return f"""
     <div class="speedometer-box">
       <svg viewBox="0 0 220 122" style="width:100%;max-width:225px;height:auto;display:block;margin:0 auto" aria-label="시장 온도 계기판">
         {''.join(arcs)}
-        <line x1="{cx}" y1="{cy}" x2="{nx}" y2="{ny}" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/>
+        <line x1="{cx}" y1="{cy}" x2="{nx}" y2="{ny}" stroke="#ffffff" stroke-opacity="{needle_opacity}" stroke-width="3.6" stroke-linecap="round"/>
         <circle cx="{cx}" cy="{cy}" r="6.5" fill="#ffffff"/>
         <text x="26" y="116" font-size="10" fill="#fda4af" font-weight="bold">방어</text>
         <text x="110" y="16" font-size="10" fill="#fde68a" text-anchor="middle" font-weight="bold">중립 50</text>
         <text x="194" y="116" font-size="10" fill="#6ee7b7" text-anchor="end" font-weight="bold">우호</text>
       </svg>
-      <div style="font-size:1.45rem;font-weight:800;color:#ffffff;line-height:1.1;margin-top:-0.15rem">{fmt(val, 1)}<small style="font-size:0.82rem;font-weight:600;color:#cbd5e1"> / 100점</small></div>
+      <div style="font-size:1.45rem;font-weight:800;color:#ffffff;line-height:1.1;margin-top:-0.15rem">{score_readout}</div>
       {delta_html}
     </div>
     """
@@ -504,7 +539,11 @@ def svg_speedometer_dial(score: float, history: list[dict[str, Any]] | None = No
 
 def svg_snowflake_radar(components: list[dict[str, Any]]) -> str:
     """Simply Wall St inspired 5-axis fundamental & momentum pentagon snowflake."""
-    comp_map = {str(c.get("name") or ""): float(c.get("score") or 50.0) for c in (components or [])}
+    comp_map: dict[str, float] = {}
+    for c in components or []:
+        c_sc = _opt_score(c.get("score"))
+        if c_sc is not None:
+            comp_map[str(c.get("name") or "")] = c_sc
     axes = [
         ("수익성", comp_map.get("사업 품질", 50.0)),
         ("성장성", comp_map.get("성장성", 50.0)),
@@ -551,18 +590,19 @@ def svg_snowflake_radar(components: list[dict[str, Any]]) -> str:
 
 
 def svg_history_chart(history: list[dict[str, Any]]) -> str:
-    rows = [r for r in history if r.get("market_score") is not None][-14:]
-    if len(rows) < 2:
+    rows = [(r, _opt_score(r.get("market_score"))) for r in history]
+    valid_rows = [(r, sc) for r, sc in rows if sc is not None][-14:]
+    if len(valid_rows) < 2:
         return '<p style="color:var(--muted);padding:1rem 0">새로고침 기록이 2회 이상 쌓이면 시장 온도 추이 그래프가 표시됩니다.</p>'
     w, h, pad_x, pad_y = 500.0, 140.0, 32.0, 20.0
-    scores = [float(r.get("market_score") or 50) for r in rows]
+    scores = [float(sc) for _, sc in valid_rows]
     lo, hi = min(35.0, min(scores) - 4), max(68.0, max(scores) + 4)
     span = (hi - lo) or 1.0
     coords = []
     for i, val in enumerate(scores):
         x = pad_x + (w - 2 * pad_x) * i / max(1, len(scores) - 1)
         y = h - pad_y - (h - 2 * pad_y) * ((val - lo) / span)
-        coords.append((round(x, 1), round(y, 1), val, str(rows[i].get("date", ""))[5:]))
+        coords.append((round(x, 1), round(y, 1), val, str(valid_rows[i][0].get("date", ""))[5:]))
     y50 = round(h - pad_y - (h - 2 * pad_y) * ((50.0 - lo) / span), 1)
     poly = " ".join(f"{x},{y}" for x, y, _, _ in coords)
     dots = "".join(f'<circle cx="{x}" cy="{y}" r="4" fill="#1d4ed8"><title>{d}: {v}점</title></circle>' for x, y, v, d in coords)
@@ -582,14 +622,18 @@ def svg_history_chart(history: list[dict[str, Any]]) -> str:
 
 def _build_initial_temp_svg(series: list[dict[str, Any]]) -> str:
     """Server-side initial 1Y Market Temperature SVG with 3-zone regime bands (hydrated interactively by JS)."""
-    rows = series[-252:] if len(series) > 252 else series
-    if len(rows) < 2:
-        return '<p style="color:var(--muted);padding:1.2rem 0">시장 온도 시계열 데이터를 준비 중입니다.</p>'
+    window_rows = series[-252:] if len(series) > 252 else series
+    valid_pairs = [(r, sc) for r in window_rows if (sc := _opt_score(r.get("s"))) is not None]
+    if len(valid_pairs) < 2:
+        return '<p style="color:var(--muted);padding:1.2rem 0">시장 온도 미산출 (유효 시계열 데이터 부족)</p>'
+    rows = [r for r, _ in valid_pairs]
+    row_scores = [float(sc) for _, sc in valid_pairs]
     w, h = 860.0, 276.0
     pad_l, pad_r, pad_t, pad_b = 42.0, 58.0, 20.0, 32.0
     plot_w = w - pad_l - pad_r
     plot_h = h - pad_t - pad_b
-    y_min, y_max = 15.0, 90.0
+    y_min = 0.0 if min(row_scores) < 15.0 else 15.0
+    y_max = max(90.0, float(math.ceil(max(row_scores))))
 
     def x_of(idx: int) -> float:
         return round(pad_l + plot_w * idx / max(1, len(rows) - 1), 1)
@@ -603,7 +647,7 @@ def _build_initial_temp_svg(series: list[dict[str, Any]]) -> str:
     y48 = y_of(48.0)
     y_bot = round(pad_t + plot_h, 1)
 
-    pts = [(x_of(i), y_of(float(r.get("s") or 50.0)), float(r.get("s") or 50.0), str(r.get("d") or "")) for i, r in enumerate(rows)]
+    pts = [(x_of(i), y_of(row_scores[i]), row_scores[i], str(rows[i].get("d") or "")) for i in range(len(rows))]
     poly = " ".join(f"{px},{py}" for px, py, _, _ in pts)
     area = f"{pts[0][0]},{y_bot} {poly} {pts[-1][0]},{y_bot}"
 
@@ -652,10 +696,10 @@ def _build_initial_temp_svg(series: list[dict[str, Any]]) -> str:
       <line x1="{pad_l}" y1="{y60}" x2="{w - pad_r}" y2="{y60}" stroke="#10b981" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
       <line x1="{pad_l}" y1="{y50}" x2="{w - pad_r}" y2="{y50}" stroke="#94a3b8" stroke-opacity="0.45" stroke-dasharray="2 3" stroke-width="1"/>
       <line x1="{pad_l}" y1="{y48}" x2="{w - pad_r}" y2="{y48}" stroke="#f43f5e" stroke-opacity="0.55" stroke-dasharray="4 3" stroke-width="1.1"/>
-      <text x="{pad_l - 6}" y="{pad_t + 9}" font-size="10.5" fill="#64748b" text-anchor="end">90</text>
+      <text x="{pad_l - 6}" y="{pad_t + 9}" font-size="10.5" fill="#64748b" text-anchor="end">{int(y_max)}</text>
       <text x="{pad_l - 6}" y="{y60 + 4}" font-size="10.5" fill="#047857" font-weight="700" text-anchor="end">60</text>
       <text x="{pad_l - 6}" y="{y48 + 4}" font-size="10.5" fill="#be123c" font-weight="700" text-anchor="end">48</text>
-      <text x="{pad_l - 6}" y="{y_bot}" font-size="10.5" fill="#64748b" text-anchor="end">15</text>
+      <text x="{pad_l - 6}" y="{y_bot}" font-size="10.5" fill="#64748b" text-anchor="end">{int(y_min)}</text>
       <text x="{w - pad_r + 5}" y="{round((pad_t + y60) / 2 + 4, 1)}" font-size="10.5" font-weight="700" fill="#047857">우호</text>
       <text x="{w - pad_r + 5}" y="{round((y60 + y48) / 2 + 4, 1)}" font-size="10.5" font-weight="700" fill="#b45309">중립</text>
       <text x="{w - pad_r + 5}" y="{round((y48 + y_bot) / 2 + 4, 1)}" font-size="10.5" font-weight="700" fill="#be123c">방어</text>
@@ -674,10 +718,12 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
     """Interactive Historical Market Temperature Trend Chart (1M / 3M / 6M / 1Y Daily + 3Y / 10Y Weekly)."""
     market = result["market"]
     bt = result.get("backtest") or {}
-    history_rows = [r for r in (result.get("history") or []) if r.get("market_score") is not None]
+    history_rows = [r for r in (result.get("history") or []) if _opt_score(r.get("market_score")) is not None]
 
-    cur_score = round(float(market.score or 50.0), 1)
-    cur_label = str(market.label or "중립")
+    raw_cur_sc = _opt_score(getattr(market, "score", None))
+    cur_score = round(raw_cur_sc, 1) if raw_cur_sc is not None else None
+    cur_state_label = market_state_only_label(cur_score)
+    cur_full_label = str(getattr(market, "label", "") or cur_state_label)
     cur_sp = round(float(find_regime_row(result, "S&P 500 Index").get("value") or 0), 1)
     cur_ks = round(float(find_regime_row(result, "KOSPI Index").get("value") or 0), 1)
     cur_fx = round(float(find_regime_row(result, "USD/KRW").get("value") or 0), 1)
@@ -685,7 +731,12 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
     cur_y10 = round(float(find_regime_row(result, "US 10Y Yield").get("value") or 0), 2)
     today_str = datetime.now().strftime("%Y-%m-%d")
 
-    live_map = {str(r.get("date")): round(float(r.get("market_score") or 50.0), 1) for r in history_rows if r.get("date")}
+    live_map: dict[str, float] = {}
+    for r in history_rows:
+        d_str = str(r.get("date") or "")
+        sc_h = _opt_score(r.get("market_score"))
+        if d_str and sc_h is not None:
+            live_map[d_str] = round(sc_h, 1)
 
     daily_series: list[dict[str, Any]] = []
     for row in bt.get("daily_series") or []:
@@ -693,6 +744,7 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
         if not d_key:
             continue
         item = dict(row)
+        item["s"] = round(sc_item, 1) if (sc_item := _opt_score(item.get("s"))) is not None else None
         if d_key in live_map:
             item["s"] = live_map[d_key]
             item["live"] = 1
@@ -700,10 +752,11 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
 
     if not daily_series:
         for r in history_rows:
+            sc_h = _opt_score(r.get("market_score"))
             daily_series.append(
                 {
                     "d": str(r.get("date") or today_str),
-                    "s": round(float(r.get("market_score") or cur_score), 1),
+                    "s": round(sc_h, 1) if sc_h is not None else None,
                     "sp": cur_sp,
                     "ks": cur_ks,
                     "vix": cur_vix,
@@ -721,67 +774,112 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
         "vix": cur_vix or (daily_series[-1].get("vix", 0) if daily_series else 0),
         "y10": cur_y10 or (daily_series[-1].get("y10", 0) if daily_series else 0),
         "fx": cur_fx or (daily_series[-1].get("fx", 0) if daily_series else 0),
-        "live": 1,
+        "live": 1 if cur_score is not None else 0,
     }
-    if daily_series and str(daily_series[-1].get("d", "")) >= today_str:
-        daily_series[-1] = live_point
-    else:
-        daily_series.append(live_point)
-
-    weekly_series: list[dict[str, Any]] = [dict(r) for r in (bt.get("weekly_series") or []) if r.get("d")]
-    if weekly_series:
-        if str(weekly_series[-1].get("d", "")) >= today_str:
-            weekly_series[-1] = {**weekly_series[-1], **live_point}
+    if cur_score is not None:
+        if daily_series and str(daily_series[-1].get("d", "")) >= today_str:
+            daily_series[-1] = live_point
         else:
-            weekly_series.append({**live_point, "w": "현재"})
+            daily_series.append(live_point)
+
+    weekly_series: list[dict[str, Any]] = []
+    for r in bt.get("weekly_series") or []:
+        if r.get("d"):
+            item_w = dict(r)
+            item_w["s"] = round(sc_w, 1) if (sc_w := _opt_score(item_w.get("s"))) is not None else None
+            weekly_series.append(item_w)
+    if weekly_series:
+        if cur_score is not None:
+            if str(weekly_series[-1].get("d", "")) >= today_str:
+                weekly_series[-1] = {**weekly_series[-1], **live_point}
+            else:
+                weekly_series.append({**live_point, "w": "현재"})
     else:
         weekly_series = list(daily_series)
 
-    # Compute 10Y percentile & recent momentum for immediate plain-Korean diagnosis
-    w_scores = [float(r.get("s") or 50.0) for r in weekly_series]
-    avg_10y = round(sum(w_scores) / max(1, len(w_scores)), 1)
-    pct_10y = round(sum(1 for v in w_scores if v < cur_score) / max(1, len(w_scores)) * 100)
+    # Compute 10Y percentile & recent momentum strictly over non-null scores (preserving 0.0)
+    w_scores = [sc for sc in (_opt_score(r.get("s")) for r in weekly_series) if sc is not None]
+    avg_10y: float | None = round(sum(w_scores) / len(w_scores), 1) if w_scores else None
+    pct_10y: int | None = (
+        round(sum(1 for v in w_scores if v < cur_score) / len(w_scores) * 100)
+        if (w_scores and cur_score is not None)
+        else None
+    )
 
-    def delta_n(back_n: int) -> float:
-        if len(daily_series) <= back_n:
-            return round(cur_score - float(daily_series[0].get("s") or cur_score), 1)
-        return round(cur_score - float(daily_series[-1 - back_n].get("s") or cur_score), 1)
+    valid_daily_scores = [sc for sc in (_opt_score(r.get("s")) for r in daily_series) if sc is not None]
+
+    def delta_n(back_n: int) -> float | None:
+        if cur_score is None or not valid_daily_scores:
+            return None
+        ref_sc = valid_daily_scores[0] if len(valid_daily_scores) <= back_n else valid_daily_scores[-1 - back_n]
+        return round(cur_score - ref_sc, 1)
 
     d_1w = delta_n(5)
     d_1m = delta_n(21)
     d_3m = delta_n(63)
-    if d_1m >= 2.5 and d_1w >= -0.5:
+    if d_1m is None or d_1w is None:
+        trend_badge, trend_tone = "⏸️ 시계열 미산출", "caution"
+        trend_obs = "유효한 시장 온도 시계열 데이터가 확보되면 추세 진단이 표시됩니다."
+        trend_advice = ""
+    elif d_1m >= 2.5 and d_1w >= -0.5:
         trend_badge, trend_tone = "📈 온기 회복(상승) 추세", "positive"
-        trend_desc = "한 달 전보다 시장 온도가 뚜렷이 올라오며 투자 심리와 여건이 개선되는 흐름입니다."
+        trend_obs = "한 달 전보다 시장 온도가 뚜렷이 올라오며 투자 심리와 여건이 개선되는 흐름입니다."
+        trend_advice = ""
     elif d_1m <= -2.5 and d_1w <= 0.5:
         trend_badge, trend_tone = "📉 온도 하강(냉각) 추세", "negative"
-        trend_desc = "최근 한 달간 금리·변동성 부담 등으로 시장 온도가 식고 있어 추격 매수보다 현금·방어 비중 관리가 유리합니다."
+        trend_obs = "최근 한 달간 금리·변동성 부담 등으로 시장 온도가 하강하는 흐름입니다."
+        trend_advice = "추격 매수보다 현금·방어 비중 관리가 유리합니다."
     elif d_1w >= 1.8:
         trend_badge, trend_tone = "🌤️ 단기 반등 시도", "positive"
-        trend_desc = "최근 1주일 사이 단기 온기가 되살아나고 있습니다. 50~60점 안착 여부를 확인하며 분할 접근하세요."
+        trend_obs = "최근 1주일 사이 단기 온기가 되살아나고 있습니다."
+        trend_advice = "50~60점 안착 여부를 확인하며 분할 접근하세요."
     elif d_1w <= -1.8:
         trend_badge, trend_tone = "🌥️ 단기 숨고르기(둔화)", "caution"
-        trend_desc = "최근 1주일 사이 시장 온도가 빠르게 식었습니다. 급하게 비중을 늘리기보다 바닥 진정을 먼저 확인하세요."
+        trend_obs = "최근 1주일 사이 시장 온도가 빠르게 낮아졌습니다."
+        trend_advice = "급하게 비중을 늘리기보다 바닥 진정을 먼저 확인하세요."
     else:
         trend_badge, trend_tone = "➡️ 박스권 탐색 추세", "caution"
-        trend_desc = "시장 온도가 큰 추세 이탈 없이 좁은 범위에서 다음 경제지표·실적 분기점을 기다리고 있습니다."
+        trend_obs = "시장 온도가 큰 추세 이탈 없이 좁은 범위에서 다음 경제지표·실적 분기점을 기다리고 있습니다."
+        trend_advice = ""
 
     one_year_rows = daily_series[-252:]
-    oy_scores = [float(r.get("s") or 50.0) for r in one_year_rows]
-    oy_min, oy_max = round(min(oy_scores), 1), round(max(oy_scores), 1)
-    oy_avg = round(sum(oy_scores) / max(1, len(oy_scores)), 1)
-    oy_n = max(1, len(oy_scores))
-    bull_pct = round(sum(1 for v in oy_scores if v >= 60.0) / oy_n * 100)
-    def_pct = round(sum(1 for v in oy_scores if v < 48.0) / oy_n * 100)
-    neu_pct = max(0, 100 - bull_pct - def_pct)
+    oy_scores = [sc for sc in (_opt_score(r.get("s")) for r in one_year_rows) if sc is not None]
 
-    def fmt_signed(v: float) -> str:
+    def fmt_signed(v: float | None) -> str:
+        if v is None:
+            return "미산출"
         return f"+{v:.1f}점" if v > 0 else f"{v:.1f}점"
 
-    measured_count = sum(1 for r in daily_series if r.get("live") == 1)
+    if oy_scores:
+        oy_min, oy_max = round(min(oy_scores), 1), round(max(oy_scores), 1)
+        oy_avg = round(sum(oy_scores) / len(oy_scores), 1)
+        oy_n = len(oy_scores)
+        bull_pct = round(sum(1 for v in oy_scores if v >= 60.0) / oy_n * 100)
+        def_pct = round(sum(1 for v in oy_scores if v < 48.0) / oy_n * 100)
+        neu_pct = max(0, 100 - bull_pct - def_pct)
+        range_kpi_val_html = f"{oy_min:.1f}점 ~ {oy_max:.1f}점"
+        diff_vs_oy = round(cur_score - oy_avg, 1) if cur_score is not None else None
+        range_kpi_sub_html = f"기간 평균 <b>{oy_avg:.1f}점</b> · 현재 평균 대비 {fmt_signed(diff_vs_oy)}"
+        zone_bar_html = (
+            f'<i style="width:{bull_pct}%;background:#10b981" title="우호 {bull_pct}%"></i>'
+            f'<i style="width:{neu_pct}%;background:#f59e0b" title="중립 {neu_pct}%"></i>'
+            f'<i style="width:{def_pct}%;background:#f43f5e" title="방어 {def_pct}%"></i>'
+        )
+        zone_sub_html = f"🟢 우호 {bull_pct}% · 🟡 중립 {neu_pct}% · 🔴 방어 {def_pct}%"
+    else:
+        range_kpi_val_html = "미산출"
+        range_kpi_sub_html = "유효 시장 온도 시계열 데이터가 없습니다."
+        zone_bar_html = ""
+        zone_sub_html = "데이터 미산출"
+
+    cur_score_txt = f"{cur_score:.1f}점" if cur_score is not None else "미산출"
+    avg_10y_txt = f"10년 평균 {avg_10y:.1f}점" if avg_10y is not None else "10년 평균 미산출"
+    pct_10y_txt = f"과거 10년 중 하위 <b>{pct_10y}%</b> 위치 · {avg_10y_txt}" if pct_10y is not None else avg_10y_txt
+
+    measured_count = sum(1 for r in daily_series if r.get("live") == 1 and _opt_score(r.get("s")) is not None)
     chart_payload = {
         "current": live_point,
-        "current_label": cur_label,
+        "current_label": cur_state_label,
         "avg_10y": avg_10y,
         "pct_10y": pct_10y,
         "measured_count": measured_count,
@@ -811,8 +909,8 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
       <div class="temp-kpi-grid">
         <div class="temp-kpi-card">
           <span>현재 온도 &amp; 10년 내 위치</span>
-          <strong>{fmt(cur_score, 1)}점 <small>({esc(cur_label)})</small></strong>
-          <p>과거 10년 중 하위 <b>{pct_10y}%</b> 위치 · 10년 평균 {avg_10y}점</p>
+          <strong>{cur_score_txt} <small>(<span class="live-rec-only">{esc(cur_full_label)}</span><span class="rec-gated-only">{esc(cur_state_label)}</span>)</small></strong>
+          <p>{pct_10y_txt}</p>
         </div>
         <div class="temp-kpi-card">
           <span>최근 온도 변화 속도</span>
@@ -821,17 +919,15 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
         </div>
         <div class="temp-kpi-card">
           <span id="temp-range-kpi-title">최근 1년 온도 범위</span>
-          <strong id="temp-range-kpi-val">{oy_min}점 ~ {oy_max}점</strong>
-          <p id="temp-range-kpi-sub">기간 평균 <b>{oy_avg}점</b> · 현재 평균 대비 {fmt_signed(round(cur_score - oy_avg, 1))}</p>
+          <strong id="temp-range-kpi-val">{range_kpi_val_html}</strong>
+          <p id="temp-range-kpi-sub">{range_kpi_sub_html}</p>
         </div>
         <div class="temp-kpi-card">
           <span id="temp-zone-kpi-title">최근 1년 구간별 체류 비중</span>
           <div class="temp-zone-mini-bar" id="temp-zone-mini-bar">
-            <i style="width:{bull_pct}%;background:#10b981" title="우호 {bull_pct}%"></i>
-            <i style="width:{neu_pct}%;background:#f59e0b" title="중립 {neu_pct}%"></i>
-            <i style="width:{def_pct}%;background:#f43f5e" title="방어 {def_pct}%"></i>
+            {zone_bar_html}
           </div>
-          <p id="temp-zone-kpi-sub">🟢 우호 {bull_pct}% · 🟡 중립 {neu_pct}% · 🔴 방어 {def_pct}%</p>
+          <p id="temp-zone-kpi-sub">{zone_sub_html}</p>
         </div>
       </div>
 
@@ -852,7 +948,7 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
       </div>
 
       <div class="temp-inspector-bar" id="temp-chart-inspector">
-        <span>📍 <strong>현재 ({esc(today_str)})</strong> · 시장 온도 <strong style="color:var(--accent)">{fmt(cur_score, 1)}점 ({esc(cur_label)})</strong></span>
+        <span>📍 <strong>현재 ({esc(today_str)})</strong> · 시장 온도 <strong style="color:var(--accent)">{cur_score_txt} (<span class="live-rec-only">{esc(cur_full_label)}</span><span class="rec-gated-only">{esc(cur_state_label)}</span>)</strong></span>
         <span>🇺🇸 S&amp;P500 <b>{fmt(live_point['sp'], 1)}</b> · 🇰🇷 코스피 <b>{fmt(live_point['ks'], 1)}</b> · 미10년금리 <b>{fmt(live_point['y10'], 2)}%</b> · VIX <b>{fmt(live_point['vix'], 1)}</b> · 환율 <b>{fmt(live_point['fx'], 0)}원</b></span>
       </div>
 
@@ -864,11 +960,11 @@ def render_temp_trend_section(result: dict[str, Any]) -> str:
         <span><i class="leg-line main"></i> 시장 온도 (0~100점)</span>
         <span><i class="leg-line ma"></i> 추세 평균선 (단기 노이즈 제거)</span>
         <span id="temp-overlay-legend"><i class="leg-line idx"></i> S&amp;P 500 지수 흐름 (비교용)</span>
-        <span>🟢 <b>60점↑</b> 우호(분할매수 유리) · 🟡 <b>48~59점</b> 중립(선별 대응) · 🔴 <b>48점↓</b> 방어(현금 확보)</span>
+        <span>🟢 <b>60점↑</b> 우호 구간<span class="live-rec-only">(분할매수 유리)</span> · 🟡 <b>48~59점</b> 중립 구간<span class="live-rec-only">(선별 대응)</span> · 🔴 <b>48점↓</b> 방어 구간<span class="live-rec-only">(현금 확보)</span></span>
       </div>
 
       <div class="meaning-callout" style="margin-top:0.75rem">
-        <strong>💡 현재 추세 한 줄 해석:</strong> {esc(trend_desc)}
+        <strong>💡 현재 추세 한 줄 해석:</strong> {esc(trend_obs)}{f' <span class="live-rec-only">{esc(trend_advice)}</span>' if trend_advice else ''}
         <span style="color:var(--muted);font-size:0.85rem"> (차트 위를 마우스나 손가락으로 터치하면 해당 날짜의 당시 시장 온도와 지수·금리·환율을 바로 볼 수 있습니다.)</span>
       </div>
       <script type="application/json" id="market-temp-json">{safe_json}</script>
@@ -886,88 +982,148 @@ def read_refresh_status() -> dict[str, Any]:
 
 
 def latest_data_stamp(result: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Compute lightweight freshness metadata & deterministic version stamp for PC/Cloud live update detection."""
+    """
+    Separate completed file update timestamp from strict 4-core-source decision validity:
+    - File updated timestamp uses ONLY completed timestamps (`finished_at` / `generated_at`, NEVER `started_at`).
+    - Decision validity (`decision_basis_at`, `decision_expires_at`, `decision_valid`) is computed strictly
+      from the 4 required core decision sources (`external_snapshot` 84h, `daily_digest` 84h,
+      `deep_research` 84h, `regulatory_snapshot` 168h) and NEVER extended by `screener` or `started_at`.
+    """
     data_dir = BASE_DIR / "data"
-    candidates: list[datetime] = []
+    now_dt = datetime.now().astimezone()
+    file_candidates: list[datetime] = []
 
-    def _try_iso(val: Any) -> None:
+    def _parse_iso(val: Any) -> datetime | None:
         if not val:
-            return
+            return None
         try:
             dt = datetime.fromisoformat(str(val).replace("Z", "+00:00"))
-            if dt.tzinfo is None:
-                dt = dt.astimezone()
-            else:
-                dt = dt.astimezone()
-            candidates.append(dt)
+            return dt.astimezone()
         except ValueError:
-            pass
+            return None
+
+    def _record_file_ts(val: Any) -> None:
+        dt = _parse_iso(val)
+        if dt is not None and (dt - now_dt).total_seconds() <= 300:
+            file_candidates.append(dt)
+
+    def _read_json_dict(path: Path) -> dict[str, Any]:
+        if not path.exists():
+            return {}
+        try:
+            obj = json.loads(path.read_text(encoding="utf-8"))
+            return obj if isinstance(obj, dict) else {}
+        except (OSError, json.JSONDecodeError):
+            return {}
 
     if isinstance(result, dict):
         ref_obj = result.get("refresh_status") if isinstance(result.get("refresh_status"), dict) else {}
-        _try_iso(ref_obj.get("finished_at"))
-        _try_iso(ref_obj.get("started_at"))
-        for top_k in ("external_snapshot", "screener", "deep_research", "regulatory_snapshot"):
-            sub = result.get(top_k)
-            if isinstance(sub, dict):
-                _try_iso(sub.get("generated_at"))
+        _record_file_ts(ref_obj.get("finished_at"))
+        ext_obj = result.get("external_snapshot") if isinstance(result.get("external_snapshot"), dict) else {}
         dg_obj = result.get("daily_digest") if isinstance(result.get("daily_digest"), dict) else {}
-        _try_iso((dg_obj.get("summary") or {}).get("generated_at"))
+        dr_obj = result.get("deep_research") if isinstance(result.get("deep_research"), dict) else {}
+        reg_obj = result.get("regulatory_snapshot") if isinstance(result.get("regulatory_snapshot"), dict) else {}
+        sc_obj = result.get("screener") if isinstance(result.get("screener"), dict) else {}
     else:
-        for fname, keys in (
-            ("last_refresh.json", ("finished_at", "started_at")),
-            ("last_quick_refresh.json", ("finished_at", "started_at")),
-            ("external_snapshot.json", ("generated_at",)),
-            ("screener_snapshot.json", ("generated_at",)),
-            ("deep_research.json", ("generated_at",)),
-        ):
-            fpath = data_dir / fname
-            if fpath.exists():
-                try:
-                    raw = json.loads(fpath.read_text(encoding="utf-8"))
-                    if isinstance(raw, dict):
-                        for k_name in keys:
-                            _try_iso(raw.get(k_name))
-                except (OSError, json.JSONDecodeError):
-                    pass
+        for fname in ("last_refresh.json", "last_quick_refresh.json"):
+            _record_file_ts(_read_json_dict(data_dir / fname).get("finished_at"))
+        ext_obj = _read_json_dict(data_dir / "external_snapshot.json")
+        dg_obj = _read_json_dict(data_dir / "daily_digest.json")
+        dr_obj = _read_json_dict(data_dir / "deep_research.json")
+        reg_obj = _read_json_dict(data_dir / "regulatory_snapshot.json")
+        sc_obj = _read_json_dict(data_dir / "screener_snapshot.json")
 
-        digest_p = data_dir / "daily_digest.json"
-        if digest_p.exists():
-            try:
-                dg = json.loads(digest_p.read_text(encoding="utf-8"))
-                _try_iso((dg.get("summary") or {}).get("generated_at"))
-            except (OSError, json.JSONDecodeError):
-                pass
+    for sub in (ext_obj, dr_obj, reg_obj, sc_obj):
+        _record_file_ts(sub.get("generated_at"))
+    dg_summary = dg_obj.get("summary") if isinstance(dg_obj.get("summary"), dict) else {}
+    _record_file_ts(dg_summary.get("generated_at"))
 
-    if candidates:
-        best_dt = max(candidates)
-        iso_str = best_dt.isoformat(timespec="seconds")
-        hm_str = best_dt.strftime("%m/%d %H:%M")
+    # Strict 4-core-source decision validity check
+    core_specs = (
+        (
+            "external_snapshot",
+            ext_obj.get("generated_at"),
+            84,
+            (int(ext_obj.get("live_item_count") or 0) >= 6 or len(ext_obj.get("items") or []) >= 6),
+        ),
+        (
+            "daily_digest",
+            dg_summary.get("generated_at"),
+            84,
+            (
+                int(dg_summary.get("usable_item_count") or dg_summary.get("item_count") or 0) >= 12
+                or len(dg_obj.get("items") or []) >= 12
+            ),
+        ),
+        (
+            "deep_research",
+            dr_obj.get("generated_at"),
+            84,
+            len(dr_obj.get("items") or []) >= 1,
+        ),
+        (
+            "regulatory_snapshot",
+            reg_obj.get("generated_at"),
+            168,
+            len(reg_obj.get("items") or []) >= 1,
+        ),
+    )
+
+    core_complete = True
+    exp_candidates: list[datetime] = []
+    for _, gen_val, max_hours, count_ok in core_specs:
+        dt = _parse_iso(gen_val)
+        if dt is None or not count_ok or (dt - now_dt).total_seconds() > 300:
+            core_complete = False
+            break
+        exp_candidates.append(dt + timedelta(hours=max_hours))
+
+    if core_complete and len(exp_candidates) == 4:
+        earliest_exp_dt = min(exp_candidates)
+        effective_basis_dt = earliest_exp_dt - timedelta(hours=84)
+        decision_expires_at = earliest_exp_dt.isoformat(timespec="seconds")
+        decision_basis_at = effective_basis_dt.isoformat(timespec="seconds")
+        decision_valid = now_dt <= earliest_exp_dt
     else:
-        iso_str = ""
+        decision_expires_at = ""
+        decision_basis_at = ""
+        decision_valid = False
+
+    if file_candidates:
+        best_file_dt = max(file_candidates)
+        file_updated_at = best_file_dt.isoformat(timespec="seconds")
+        hm_str = best_file_dt.strftime("%m/%d %H:%M")
+    else:
+        file_updated_at = ""
         hm_str = ""
 
     m_score: float | None = None
     m_label = ""
     if result and result.get("market") is not None:
-        m_score = round(float(result["market"].score or 0.0), 1)
-        m_label = str(result["market"].label or "")
+        raw_ms = _opt_score(getattr(result["market"], "score", None))
+        m_score = round(raw_ms, 1) if raw_ms is not None else None
+        m_label = str(getattr(result["market"], "label", "") or "")
     else:
         hist_p = data_dir / "score_history.json"
         if hist_p.exists():
             try:
                 hist_rows = json.loads(hist_p.read_text(encoding="utf-8"))
                 if isinstance(hist_rows, list) and hist_rows:
-                    m_score = round(float(hist_rows[-1].get("market_score") or 0.0), 1)
+                    raw_ms = _opt_score(hist_rows[-1].get("market_score"))
+                    m_score = round(raw_ms, 1) if raw_ms is not None else None
                     m_label = str(hist_rows[-1].get("market_label") or "")
             except (OSError, ValueError, json.JSONDecodeError):
                 pass
 
     score_tok = f"{m_score:.1f}" if m_score is not None else "-"
-    stamp = f"{iso_str or 'missing'}|{score_tok}|{APP_VERSION}"
+    stamp = f"{file_updated_at or 'missing'}|{score_tok}|{APP_VERSION}"
     return {
         "stamp": stamp,
-        "updated_at": iso_str,
+        "updated_at": decision_basis_at,
+        "file_updated_at": file_updated_at,
+        "decision_basis_at": decision_basis_at,
+        "decision_expires_at": decision_expires_at,
+        "decision_valid": decision_valid,
         "updated_hm": hm_str,
         "market_score": m_score,
         "market_label": m_label,
@@ -1161,10 +1317,10 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     tail = scen_data.get("tail_risk", {})
     all_scenarios = scen_data.get("all_scenarios", [])
 
-    decision_status = str(center.get("status", "미평가"))
-    is_hold_gate = "보류" in decision_status
-    raw_m_score = getattr(market, "score", None)
-    m_score_val = float(raw_m_score) if raw_m_score is not None else 0.0
+    decision_status = str(center.get("status", "")).strip()
+    is_hold_gate = decision_status not in VALID_DECISION_MODES
+    m_score_opt = _opt_score(getattr(market, "score", None))
+    m_score_val = m_score_opt if m_score_opt is not None else 0.0
     marker_left = max(3.0, min(97.0, m_score_val))
 
     takeaway_cards = []
@@ -1355,7 +1511,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
                   <b class="tag {'negative' if a.get('level') == '높음' else 'caution'}">위험도 {esc(a.get('level'))}</b>
                 </div>
               </div>
-              <p style="font-size:0.87rem;color:var(--ink-2);margin:0">{esc(a.get('message'))}</p>
+              <p style="font-size:0.87rem;color:var(--ink-2);margin:0">{esc(a.get('observation')) + (f' <span class="live-rec-only">{esc(a.get("advice"))}</span>' if a.get('advice') else '') if a.get('observation') else f'<span class="live-rec-only">{esc(a.get("message"))}</span><span class="rec-gated-only">위험 지표 임계치 도달 여부를 확인 중입니다.</span>'}</p>
             </div>
             """
             for a in risk_alerts
@@ -1414,8 +1570,8 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
           </div>
         </div>
         <div>
-          {svg_speedometer_dial(m_score_val, result.get("history", []))}
-          <div style="text-align:center;font-size:0.81rem;color:#e2e8f0;margin-top:0.25rem;font-weight:700">{esc(market.label)} · <small style="font-weight:600;color:#cbd5e1">5대 핵심 그룹({weighted_regime_cnt}개 지표) 가중합산</small> {help_button('market_score', '시장 온도 설명')}</div>
+          {svg_speedometer_dial(m_score_opt, result.get("history", []))}
+          <div style="text-align:center;font-size:0.81rem;color:#e2e8f0;margin-top:0.25rem;font-weight:700"><span class="live-rec-only">{esc(market.label)}</span><span class="rec-gated-only">{esc(market_state_only_label(m_score_opt))}</span> · <small style="font-weight:600;color:#cbd5e1">5대 핵심 그룹({weighted_regime_cnt}개 지표) 가중합산</small> {help_button('market_score', '시장 온도 설명')}</div>
         </div>
       </div>
 
@@ -1469,16 +1625,16 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
           <button type="button" class="primary" data-tab-target="stocks">🏆 유망 산업·종목 전망 보기 →</button>
         </div>
         <div class="live-rec-only" style="display:flex;flex-direction:column;gap:0.55rem">
-          <div class="scenario-box" style="{'border:2px solid var(--good);background:var(--good-bg)' if float(market.score or 0) >= 60 else ''}">
-            <strong>🟢 우호 구간 (60 ~ 100점) {'· 📍 현재 구간' if float(market.score or 0) >= 60 else ''}</strong>
-            권장 비중: 우량주·주도주 <b>70~75%</b> / 현금 <b>25~30%</b> — 눌림목 시 분할매수 승률이 가장 높은 구간입니다.
+          <div class="scenario-box" style="{'border:2px solid var(--good);background:var(--good-bg)' if float(m_score_opt if m_score_opt is not None else -1) >= 60 else ''}">
+            <strong>🟢 우호 구간 (60 ~ 100점) {'· 📍 현재 구간' if float(m_score_opt if m_score_opt is not None else -1) >= 60 else ''}</strong>
+            권장 비중: 우량주·주도주 <b>70~75%</b> / 현금 <b>25~30%</b> — 거시·유동성·추세 부담이 완화된 구간이나 손실 한도 내에서 분할 접근합니다.
           </div>
-          <div class="scenario-box" style="{'border:2px solid var(--warn);background:var(--warn-bg)' if 48 <= float(market.score or 0) < 60 else ''}">
-            <strong>🟡 중립·선별 구간 (48 ~ 59점) {'· 📍 현재 구간' if 48 <= float(market.score or 0) < 60 else ''}</strong>
+          <div class="scenario-box" style="{'border:2px solid var(--warn);background:var(--warn-bg)' if 48 <= float(m_score_opt if m_score_opt is not None else -1) < 60 else ''}">
+            <strong>🟡 중립·선별 구간 (48 ~ 59점) {'· 📍 현재 구간' if 48 <= float(m_score_opt if m_score_opt is not None else -1) < 60 else ''}</strong>
             권장 비중: 실적 우량주 <b>50~55%</b> / 현금·단기채 <b>45~50%</b> — 급등 추격은 피하고 목표가 분할 진입만 허용합니다.
           </div>
-          <div class="scenario-box" style="{'border:2px solid var(--bad);background:var(--bad-bg)' if float(market.score or 0) < 48 else ''}">
-            <strong>🔴 방어·경계 구간 (48점 미만) {'· 📍 현재 구간' if float(market.score or 0) < 48 else ''}</strong>
+          <div class="scenario-box" style="{'border:2px solid var(--bad);background:var(--bad-bg)' if (m_score_opt is not None and m_score_opt < 48) else ''}">
+            <strong>🔴 방어·경계 구간 (48점 미만) {'· 📍 현재 구간' if (m_score_opt is not None and m_score_opt < 48) else ''}</strong>
             권장 비중: 핵심 방어주 <b>30~40%</b> / 현금·안전대기자금 <b>60~70%</b> — 계좌 생존을 최우선으로 두고 바닥 다지기를 기다립니다.
           </div>
         </div>
@@ -1543,7 +1699,7 @@ def render_backtest_section(result: dict[str, Any]) -> str:
         for b in buckets
     )
     fixed_cmp_note = (
-        f" · 동일 중립비중 고정(55:45) MDD {fmt(fx55.get('mdd_pct'), 1)}%/샤프 {fmt(fx55.get('sharpe'), 2)}"
+        f" · 고정 주식 55% 기준선 MDD {fmt(fx55.get('mdd_pct'), 1)}%/샤프 {fmt(fx55.get('sharpe'), 2)}"
         if fx55
         else ""
     )
@@ -1551,16 +1707,47 @@ def render_backtest_section(result: dict[str, Any]) -> str:
     crisis_def = int(bt.get("crisis_defense_weeks") or 0)
     crisis_miss = int(bt.get("crisis_missed_weeks") or 0)
     crisis_note = (
-        f"급락(-1.5%↓) {crisis_tot}주 중 {crisis_def}주 방어(미방어 {crisis_miss}주)"
+        f"주간 -1.5%↓ {crisis_tot}주 중 방어 비중(30%) 적용 {crisis_def}주 (중립·우호 유지 {crisis_miss}주)"
         if crisis_tot
-        else f"급락 방어 {crisis_def}주 작동"
+        else f"방어 비중(30%) 적용 {crisis_def}주"
     )
+    obs_period_txt = f"{bt.get('date_start') or bt.get('period_start')} ~ {bt.get('date_end') or bt.get('period_end')}"
+    if bt.get("execution_start_us") and bt.get("execution_end_us"):
+        exec_period_txt = (
+            f"US {bt.get('execution_start_us')} ~ {bt.get('execution_end_us')} / "
+            f"KR {bt.get('execution_start_kr')} ~ {bt.get('execution_end_kr')}"
+        )
+    else:
+        exec_period_txt = f"{bt.get('execution_start') or '-'} ~ {bt.get('execution_end') or '-'}"
+
+    avg_eq_pct = fmt(bt.get("avg_equity_weight_pct"), 1)
+    portfolio_cmp_rows = ""
+    for p_label, p_eq, p_obj, p_fee in (
+        ("주식 100% (한·미 50:50 주간 리밸런싱)", "100.0%", bh, bt.get("buy_and_hold_fee_pct")),
+        ("고정 주식 55% · 현금 45% (중립 기준선)", "55.0%", fx55, bt.get("fixed_55_45_fee_pct")),
+        ("시장 온도 국면 전략 (30%·55%·75% 비중 조절)", f"{avg_eq_pct}%", st, bt.get("cumulative_fee_pct")),
+    ):
+        if not p_obj:
+            continue
+        portfolio_cmp_rows += f"""
+        <tr>
+          <td><strong>{esc(p_label)}</strong></td>
+          <td class="nowrap-cell">{esc(p_eq)}</td>
+          <td class="nowrap-cell {'gain' if float(p_obj.get('total_return_pct', 0)) >= 0 else 'loss'}"><strong>{fmt_signed_pct(p_obj.get('total_return_pct'), 1)}</strong></td>
+          <td class="nowrap-cell">{fmt_signed_pct(p_obj.get('cagr_pct'), 2)}</td>
+          <td class="nowrap-cell">{fmt(p_obj.get('volatility_pct', p_obj.get('vol_pct')), 2)}%</td>
+          <td class="nowrap-cell loss"><strong>{fmt(p_obj.get('mdd_pct'), 2)}%</strong></td>
+          <td class="nowrap-cell"><strong>{fmt(p_obj.get('sharpe'), 2)}</strong> / {fmt(p_obj.get('calmar'), 2)}</td>
+          <td class="nowrap-cell">{fmt(p_fee, 2)}%p</td>
+        </tr>
+        """
+
     return f"""
     <section class="partition" id="backtest">
       <div class="partition-head">
         <div>
-          <h2>📊 과거 10년 백테스트 검증 — 6종 시장 대용치 기준 '폭락장 계좌 방어력' 점검</h2>
-          <p>{esc(bt.get('methodology'))} · 검증 구간 {esc(bt.get('date_start') or bt.get('period_start'))} ~ {esc(bt.get('date_end') or bt.get('period_end'))} (주간 체결 {eval_weeks}주 / 3개월 선행 확정 {fwd_weeks}주{f' · 최근 {unmatured_weeks}주 미도래 제외' if unmatured_weeks else ''})</p>
+          <h2>📊 과거 10년 백테스트 검증 — 6종 시장 대용치 기준 '폭락장 계좌 낙폭 및 기준선 비교'</h2>
+          <p>{esc(bt.get('methodology'))} · <b>신호 관측 기간</b> {esc(obs_period_txt)} · <b>실제 시가 체결 기간</b> {esc(exec_period_txt)} (주간 체결 {eval_weeks}주 / 3개월 선행 확정 {fwd_weeks}주{f' · 최근 {unmatured_weeks}주 미도래 제외' if unmatured_weeks else ''})</p>
         </div>
         {recheck_btn}
       </div>
@@ -1569,20 +1756,26 @@ def render_backtest_section(result: dict[str, Any]) -> str:
       </div>
       <div class="grid-3">
         <div class="kpi-card">
-          <span>🛡️ 10년 최대 계좌 낙폭(MDD) 방어력 (핵심 목적)</span>
-          <strong class="gain">100% 보유 {fmt(bh.get('mdd_pct'), 1)}% → 전략 {fmt(st.get('mdd_pct'), 1)}%</strong>
+          <span>🛡️ 10년 최대 계좌 낙폭(MDD) 비교</span>
+          <strong class="gain">100% 보유 {fmt(bh.get('mdd_pct'), 1)}% → 국면 전략 {fmt(st.get('mdd_pct'), 1)}%</strong>
           <small>샤프 <b>{fmt(bh.get('sharpe'), 2)} → {fmt(st.get('sharpe'), 2)}</b>{fixed_cmp_note} · {crisis_note}</small>
         </div>
         <div class="kpi-card">
-          <span>🟢 우호 구간(60점↑) 진입 3개월 후 승률</span>
+          <span>🟢 우호 구간(60점↑) 진입 3개월 후 지수 성과</span>
           <strong class="gain">S&amp;P 승률 {fmt(bull_b.get('sp500_win_3m'), 1)}% (혼합 {fmt_signed_pct(bull_b.get('blend_avg_3m'))})</strong>
           <small>S&amp;P500 {fmt_signed_pct(bull_b.get('sp500_avg_3m'))} · KOSPI {fmt_signed_pct(bull_b.get('kospi_avg_3m'))} ({bull_b.get('sample_weeks', 0)}주 표본)</small>
         </div>
         <div class="kpi-card">
           <span>🟠 방어 구간(48점↓) 주의점 (바닥 반등 혼재)</span>
           <strong>S&amp;P 승률 {fmt(def_b.get('sp500_win_3m'), 1)}% (최악 {fmt_signed_pct(def_b.get('worst_blend_3m'))})</strong>
-          <small>급락 바닥 통과 반등으로 평균({fmt_signed_pct(def_b.get('blend_avg_3m'))})은 양수일 수 있으나 대형 손실 회피가 목적입니다.</small>
+          <small>급락 바닥 통과 반등으로 3개월 평균({fmt_signed_pct(def_b.get('blend_avg_3m'))})은 양수일 수 있으며 방어 비중은 변동성 완화가 목적입니다.</small>
         </div>
+      </div>
+      <div class="table-wrap" style="margin-top:0.85rem">
+        <table style="min-width:640px">
+          <thead><tr><th>10년 검증 포트폴리오 (동일 3슬리브 수수료 기준)</th><th>평균 주식비중</th><th>누적 수익률</th><th>연복리(CAGR)</th><th>연변동성</th><th>최대낙폭(MDD)</th><th>샤프 / 칼마</th><th>누적 거래비용</th></tr></thead>
+          <tbody>{portfolio_cmp_rows}</tbody>
+        </table>
       </div>
       <details class="drawer">
         <summary>구간별 3개월 실제 수익률·승률·최악 낙폭 및 검증 한계 펼쳐보기</summary>
@@ -2322,9 +2515,9 @@ def render_action_tab(result: dict[str, Any]) -> str:
         {section_heading('split-buy-calc', '3단계 분할매수 자동 플래너', '예산과 1차 가격만 넣으면 호가 단위를 반영한 1~3차 매수가·수량·최종 평단가를 자동 계산합니다.', 'split_buy')}
         {kis_cash_chip_split}
         <div class="form-section-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <div class="form-field"><label for="split-budget">이 종목 총 투자 예산 (원)</label><input id="split-budget" inputmode="decimal" value="{default_split_budget}"></div>
-          <div class="form-field"><label for="split-price">1차 매수 기준 가격</label><input id="split-price" inputmode="decimal" value="75000"></div>
-          <div class="form-field"><label for="split-gap">추가 매수 하락 간격 (%)</label><input id="split-gap" inputmode="decimal" value="5"></div>
+          <div class="form-field"><label for="split-budget">이 종목 총 투자 예산 (원, 정수)</label><input id="split-budget" inputmode="decimal" value="{default_split_budget}"></div>
+          <div class="form-field"><label for="split-price">1차 매수 기준가 (KRW 정수 · USD 소수 4자리)</label><input id="split-price" inputmode="decimal" value="75000"></div>
+          <div class="form-field"><label for="split-gap">추가 매수 하락 간격 (%, 소수 2자리)</label><input id="split-gap" inputmode="decimal" value="5"></div>
           <div class="form-field">
             <label for="split-mode">배분 방식</label>
             <select id="split-mode">
@@ -2333,8 +2526,8 @@ def render_action_tab(result: dict[str, Any]) -> str:
               <option value="front">선취 비중형 (50% · 30% · 20%)</option>
             </select>
           </div>
-          <div class="form-field"><label for="split-currency">통화</label><select id="split-currency"><option value="KRW">KRW (원)</option><option value="USD">USD (달러)</option></select></div>
-          <div class="form-field"><label for="split-fx">적용 환율 (USD 전용)</label><input id="split-fx" inputmode="decimal" value="{fmt(usdkrw, 2)}"></div>
+          <div class="form-field"><label for="split-currency">통화 (변경 시 가격 재입력)</label><select id="split-currency"><option value="KRW">KRW (원)</option><option value="USD">USD (달러)</option></select></div>
+          <div class="form-field"><label for="split-fx">적용 환율 (USD 전용, 소수 4자리)</label><input id="split-fx" inputmode="decimal" value="{fmt(usdkrw, 2)}"></div>
         </div>
         <p id="split-plan-summary" style="margin:0.8rem 0;padding:0.75rem 0.9rem;background:var(--good-bg);border:1px solid var(--good-line);border-radius:10px;font-size:0.89rem"></p>
         <div class="table-wrap">
@@ -2355,13 +2548,13 @@ def render_action_tab(result: dict[str, Any]) -> str:
           <button type="button" class="chip" data-preset-account="100000000">1억원</button>
         </div>
         <div class="form-section-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <div class="form-field"><label for="calc-account">내 전체 계좌 평가액 (원)</label><input id="calc-account" inputmode="decimal" value="{default_calc_account}"></div>
-          <div class="form-field"><label for="calc-risk-pct">1회 감당 손실 한도 (%)</label><input id="calc-risk-pct" inputmode="decimal" value="0.5"></div>
-          <div class="form-field"><label for="calc-entry">매수 진입가</label><input id="calc-entry" inputmode="decimal" placeholder="예: 80000"></div>
-          <div class="form-field"><label for="calc-stop">예상 손절가</label><input id="calc-stop" inputmode="decimal" placeholder="예: 74000"></div>
-          <div class="form-field"><label for="calc-currency">통화</label><select id="calc-currency"><option value="KRW">KRW</option><option value="USD">USD</option></select></div>
-          <div class="form-field"><label for="calc-fx">적용 환율 (USD 전용)</label><input id="calc-fx" inputmode="decimal" value="{fmt(usdkrw, 2)}"></div>
-          <div class="form-field" style="grid-column:1/-1"><label for="calc-max-weight">신규 단일 진입 최대 허용 비중 (%)</label><input id="calc-max-weight" inputmode="decimal" value="15"></div>
+          <div class="form-field"><label for="calc-account">내 전체 계좌 평가액 (원, 정수)</label><input id="calc-account" inputmode="decimal" value="{default_calc_account}"></div>
+          <div class="form-field"><label for="calc-risk-pct">1회 감당 손실 한도 (%, 소수 4자리)</label><input id="calc-risk-pct" inputmode="decimal" value="0.5"></div>
+          <div class="form-field"><label for="calc-entry">매수 진입가 (KRW 정수 · USD 소수 4자리)</label><input id="calc-entry" inputmode="decimal" placeholder="예: 80000"></div>
+          <div class="form-field"><label for="calc-stop">예상 손절가 (KRW 정수 · USD 소수 4자리)</label><input id="calc-stop" inputmode="decimal" placeholder="예: 74000"></div>
+          <div class="form-field"><label for="calc-currency">통화 (변경 시 가격 재입력)</label><select id="calc-currency"><option value="KRW">KRW</option><option value="USD">USD</option></select></div>
+          <div class="form-field"><label for="calc-fx">적용 환율 (USD 전용, 소수 4자리)</label><input id="calc-fx" inputmode="decimal" value="{fmt(usdkrw, 2)}"></div>
+          <div class="form-field" style="grid-column:1/-1"><label for="calc-max-weight">신규 단일 진입 최대 허용 비중 (%, 소수 4자리)</label><input id="calc-max-weight" inputmode="decimal" value="15"></div>
         </div>
         <div class="calc-result-grid">
           <div class="calc-stat"><span>권장 최대 수량</span><strong id="calc-qty">-</strong></div>
@@ -2769,7 +2962,7 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
             {ai_refresh_btn}
           </div>
         </div>
-        <p style="font-size:0.95rem;color:var(--ink)">{esc(synthesis.get('overall_opinion', ''))}</p>
+        <p style="font-size:0.95rem;color:var(--ink)">{esc(synthesis.get('overall_observation')) + (f' <span class="live-rec-only">{esc(synthesis.get("overall_advice"))}</span>' if synthesis.get('overall_advice') else '') if synthesis.get('overall_observation') else f'<span class="live-rec-only">{esc(synthesis.get("overall_opinion", ""))}</span><span class="rec-gated-only">데이터 유효 시각 확인 후 뉴스 종합 대응 의견이 표시됩니다.</span>'}</p>
       </div>
 
       <div class="filter-bar">
@@ -2926,16 +3119,21 @@ def industry_data(public_cloud: bool = False) -> dict:
             **{key: row.get(key) for key in ("value", "unit", "date", "source", "source_url", "cache_retained")},
         })
     fresh_ind = latest_data_stamp(analysis)
-    ind_status = str((analysis.get("decision_center") or {}).get("status", "미평가"))
+    ind_status = str((analysis.get("decision_center") or {}).get("status", "")).strip()
+    ind_mode = VALID_DECISION_MODES.get(ind_status, "blocked")
+    ind_ready = bool(ind_mode in {"full", "limited"} and fresh_ind.get("decision_valid", False))
     return {
         "days": days,
         "companies": companies,
         "asOf": filings.get("generated_at"),
         "market": indicators,
         "collected": snapshot.get("generated_at"),
-        "updatedAt": fresh_ind.get("updated_at") or snapshot.get("generated_at") or "",
-        "decisionReady": ("보류" not in ind_status),
-        "decisionStatus": ind_status,
+        "updatedAt": fresh_ind.get("decision_basis_at") or "",
+        "expiresAt": fresh_ind.get("decision_expires_at") or "",
+        "fileUpdatedAt": fresh_ind.get("file_updated_at") or snapshot.get("generated_at") or "",
+        "decisionReady": ind_ready,
+        "decisionMode": ind_mode,
+        "decisionStatus": ind_status or "판단 보류",
         "calendar": snapshot.get("economic_calendar") or [],
         "forecastHeadline": forecast.get("headline", {}),
         "topScenarios": (forecast.get("scenarios") or {}).get("top_scenarios", [])[:3],
@@ -2960,8 +3158,10 @@ def render_dashboard(
     center = result.get("decision_center", {})
     refresh = result.get("refresh_status") or read_refresh_status()
     progress = max(0, min(100, int(refresh.get("progress", 0) or 0)))
-    decision_status = str(center.get("status", "미평가"))
-    short_decision = "보조 사용 가능" if "보조 사용 가능" in decision_status else decision_status
+    decision_status = str(center.get("status", "")).strip()
+    decision_mode = VALID_DECISION_MODES.get(decision_status, "blocked")
+    display_decision_status = decision_status if decision_mode in {"full", "limited"} else "판단 보류"
+    short_decision = "보조 사용 가능" if decision_mode == "full" else ("제한적 사용" if decision_mode == "limited" else "판단 보류")
     stocks_count = len(result.get("research_desk", {}).get("equity_research", []) or result.get("stocks", []))
 
     css_text = (BASE_DIR / "dashboard.css").read_text(encoding="utf-8")
@@ -2990,18 +3190,24 @@ def render_dashboard(
 
     standalone_attr = ' data-standalone="1"' if mobile_standalone else ""
     fresh = latest_data_stamp(result)
-    decision_ready_flag = "1" if ("보류" not in decision_status) else "0"
-    decision_tone = tone_class(decision_status)
+    decision_ready_flag = "1" if (decision_mode in {"full", "limited"} and fresh.get("decision_valid", False)) else "0"
+    decision_tone = tone_class(display_decision_status)
     static_age_fallback = fresh["updated_hm"] or str(result.get("as_of") or "시각 확인")
     prepaint_gate_js = (
         "(function(){try{var r=document.documentElement,u=(r.getAttribute('data-updated-at')||'').trim(),"
-        "ok=r.getAttribute('data-decision-ready')==='1',t=u?Date.parse(u):NaN,a=Date.now()-t;"
-        "if(ok&&Number.isFinite(t)&&a>=0&&a<=84*3600*1000){r.setAttribute('data-rec-valid','1');r.removeAttribute('data-stale-expired');}"
+        "ex=(r.getAttribute('data-expires-at')||'').trim(),m=r.getAttribute('data-decision-mode')||'',"
+        "ok=r.getAttribute('data-decision-ready')==='1'&&(m==='full'||m==='limited'),"
+        "t=u?Date.parse(u):NaN,et=ex?Date.parse(ex):NaN,now=Date.now(),a=now-t,"
+        "expOk=!ex||(Number.isFinite(et)&&now<=et);"
+        "if(ok&&Number.isFinite(t)&&a>=0&&a<=84*3600*1000&&expOk){r.setAttribute('data-rec-valid','1');r.removeAttribute('data-stale-expired');}"
         "else{r.removeAttribute('data-rec-valid');r.setAttribute('data-stale-expired','1');}}catch(e){}})();"
     )
 
+    m_sc_opt = _opt_score(getattr(market, "score", None))
+    m_sc_pill_txt = f"{fmt(m_sc_opt, 1)}점" if m_sc_opt is not None else "미산출"
+
     return f"""<!doctype html>
-<html lang="ko" data-updated-at="{esc(fresh['updated_at'])}" data-as-of="{esc(result.get('as_of'))}" data-decision-ready="{decision_ready_flag}" data-decision-label="{esc(decision_status)}" data-decision-short="{esc(short_decision)}" data-decision-tone="{esc(decision_tone)}">
+<html lang="ko" data-updated-at="{esc(fresh['updated_at'])}" data-expires-at="{esc(fresh.get('decision_expires_at', ''))}" data-file-updated-at="{esc(fresh.get('file_updated_at', ''))}" data-as-of="{esc(result.get('as_of'))}" data-decision-ready="{decision_ready_flag}" data-decision-mode="{esc(decision_mode)}" data-decision-label="{esc(display_decision_status)}" data-decision-short="{esc(short_decision)}" data-decision-tone="{esc(decision_tone)}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -3014,7 +3220,7 @@ def render_dashboard(
   <script>{prepaint_gate_js}</script>
   <style>{css_text}</style>
 </head>
-<body data-font="md" data-stamp="{esc(fresh['stamp'])}" data-updated-at="{esc(fresh['updated_at'])}" data-as-of="{esc(result.get('as_of'))}"{standalone_attr}>
+<body data-font="md" data-stamp="{esc(fresh['stamp'])}" data-updated-at="{esc(fresh['updated_at'])}" data-file-updated-at="{esc(fresh.get('file_updated_at', ''))}" data-as-of="{esc(result.get('as_of'))}"{standalone_attr}>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand-box">
@@ -3043,7 +3249,7 @@ def render_dashboard(
     <div class="status-strip-inner">
       <div class="status-pills">
         <span class="status-pill"><i class="dot caution js-decision-dot"></i> <span class="hide-mobile">현재 운용 판단: <strong class="js-decision-status">판단 보류 (시각 확인 대기)</strong></span><strong class="show-mobile-inline js-decision-short">확인 대기</strong></span>
-        <span class="status-pill">🌡️ <span class="hide-mobile">시장 </span>온도 <strong>{fmt(market.score, 1)}점</strong><span class="hide-mobile"> ({esc(market.label)})</span></span>
+        <span class="status-pill">🌡️ <span class="hide-mobile">시장 </span>온도 <strong>{m_sc_pill_txt}</strong><span class="hide-mobile"> (<span class="live-rec-only">{esc(market.label)}</span><span class="rec-gated-only">{esc(market_state_only_label(m_sc_opt))}</span>)</span></span>
         <span class="status-pill hide-mobile" title="데이터 수집·유효성 점수 (예측 적중률이 아닌 원자료 확보·최신성 지표)">🛡️ 수집·유효성 <strong>{fmt(center.get('quality_score'), 1)}점</strong></span>
         <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">{esc(static_age_fallback)}</strong> <small id="js-updated-hm" class="hide-mobile" style="color:var(--muted)">({esc(fresh['updated_hm'] or '-')})</small></span>
         <span class="status-pill hide-mobile">🕒 <strong class="js-refresh-status">{esc(refresh.get('status', '-'))}</strong></span>

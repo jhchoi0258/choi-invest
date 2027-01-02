@@ -850,12 +850,40 @@ def _withheld_fred_item(name: str, unit: str, reason: str, source_url: str, date
     }
 
 
+def _is_confirmed_us_fed_wednesday_holiday(wed_dt: Any) -> bool:
+    """
+    Return True ONLY when `wed_dt` is a Wednesday falling on a statutory US Federal Reserve / NY Fed
+    RRP closing holiday (New Year's Day Jan 1, Juneteenth Jun 19 [>=2021], Independence Day Jul 4,
+    Veterans Day Nov 11, Christmas Day Dec 25). All floating US holidays fall on Monday or Thursday.
+    """
+    if getattr(wed_dt, "weekday", lambda: -1)() != 2:
+        return False
+    md = (wed_dt.month, wed_dt.day)
+    if md in {(1, 1), (7, 4), (11, 11), (12, 25)}:
+        return True
+    if wed_dt.year >= 2021 and md == (6, 19):
+        return True
+    return False
+
+
+def _match_rrp_for_wednesday(rrp_by_date: dict[str, dict[str, Any]], wed_dt: Any) -> dict[str, Any] | None:
+    exact_key = wed_dt.isoformat()
+    if exact_key in rrp_by_date:
+        return rrp_by_date[exact_key]
+    if _is_confirmed_us_fed_wednesday_holiday(wed_dt):
+        tue_key = (wed_dt - timedelta(days=1)).isoformat()
+        return rrp_by_date.get(tue_key)
+    return None
+
+
 def _fred_net_liquidity(api_key: str) -> dict[str, Any]:
     """
-    Compute 4-week US Net Liquidity change strictly from Wednesday closing series (`WALCL`, `WDTGAL`, `RRPONTSYD`).
-    Never substitutes weekly-average `WTREGEN` into Wednesday Net Liquidity, and withholds scoring (`data_status='보류'`)
-    if `WALCL` and `WDTGAL` do not share the exact same Wednesday date (`0`-day lag) or if `RRPONTSYD` lags by > 1
-    calendar day (covering only a Wednesday US federal holiday).
+    Compute 4-week US Net Liquidity change strictly from Wednesday closing series (`WALCL`, `WDTGAL`, `RRPONTSYD`)
+    at exact Wednesday `T` vs exact `T - 28 days` (`4W`).
+    - Never substitutes `WTREGEN`.
+    - Rejects 21-day, 35-day, or non-Wednesday dates (`data_status='보류'`).
+    - Accepts 1-day-prior Tuesday `RRPONTSYD` ONLY when that Wednesday is a confirmed US Federal Reserve holiday.
+    - Marks `data_status='직전 완결주'` when falling back to the preceding complete Wednesday, and records all 6 source dates.
     """
     graph_url = "https://fred.stlouisfed.org/graph/?g=1AUrf"
     fed = fred_history("WALCL", api_key, 40)
@@ -872,73 +900,87 @@ def _fred_net_liquidity(api_key: str) -> dict[str, Any]:
             latest_dt,
         )
 
+    fed_by_date = {str(r["date"])[:10]: r for r in fed if r.get("date")}
     tga_by_date = {str(r["date"])[:10]: r for r in tga if r.get("date")}
-    matched_pair: tuple[int, dict[str, Any], dict[str, Any], dict[str, Any]] | None = None
+    rrp_by_date = {str(r["date"])[:10]: r for r in rrp if r.get("date")}
+
+    latest_any_date = max(
+        [str(rows[0]["date"])[:10] for rows in (fed, tga) if rows and rows[0].get("date")] or [""]
+    )
+    matched: tuple[bool, dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]] | None = None
+
     for idx, fed_row in enumerate(fed[:2]):
         d_str = str(fed_row.get("date") or "")[:10]
         if not d_str:
             continue
-        tga_row = tga_by_date.get(d_str)
-        rrp_row = _row_on_or_before(rrp, d_str, 1)
-        if tga_row is not None and rrp_row is not None:
-            matched_pair = (idx, fed_row, tga_row, rrp_row)
-            break
+        try:
+            cur_dt = datetime.fromisoformat(d_str).date()
+        except ValueError:
+            continue
+        # Strictly enforce Wednesday (weekday == 2)
+        if cur_dt.weekday() != 2:
+            continue
+        tga_cur = tga_by_date.get(d_str)
+        rrp_cur = _match_rrp_for_wednesday(rrp_by_date, cur_dt)
+        if tga_cur is None or rrp_cur is None:
+            continue
 
-    if matched_pair is None:
+        # Strictly enforce exact 28-day prior Wednesday key lookup (rejects 21d & 35d!)
+        prior_dt = cur_dt - timedelta(days=28)
+        if prior_dt.weekday() != 2:
+            continue
+        prior_str = prior_dt.isoformat()
+        fed_old = fed_by_date.get(prior_str)
+        tga_old = tga_by_date.get(prior_str)
+        rrp_old = _match_rrp_for_wednesday(rrp_by_date, prior_dt)
+        if fed_old is None or tga_old is None or rrp_old is None:
+            continue
+
+        is_prior_complete = (idx > 0) or (bool(latest_any_date) and d_str < latest_any_date)
+        matched = (is_prior_complete, fed_row, tga_cur, rrp_cur, fed_old, tga_old, rrp_old)
+        break
+
+    if matched is None:
         latest_dt = str(fed[0]["date"])[:10] if fed else None
         return _withheld_fred_item(
             "US Net Liquidity 4W",
             "USD bn / 4W",
-            "구성 계열(WALCL·WDTGAL·RRPONTSYD) 수요일 관측일 불일치로 점수 보류",
+            "수요일 및 정확히 28일 전(4주) 6개 관측일 조건 미충족으로 점수 보류",
             graph_url,
             latest_dt,
         )
 
-    fed_anchor_index, fed_cur, tga_cur, rrp_cur = matched_pair
-    fed_old = previous_value(fed[fed_anchor_index:], 28, min_span_days=21)
-    if not fed_old:
-        return _withheld_fred_item(
-            "US Net Liquidity 4W",
-            "USD bn / 4W",
-            "4주 전 순유동성 기준일(WALCL) 관측값 부족으로 점수 보류",
-            graph_url,
-            str(fed_cur["date"])[:10],
-        )
-    prior_anchor = str(fed_old["date"])[:10]
-    tga_old = tga_by_date.get(prior_anchor)
-    rrp_old = _row_on_or_before(rrp, prior_anchor, 1)
-    if tga_old is None or rrp_old is None:
-        return _withheld_fred_item(
-            "US Net Liquidity 4W",
-            "USD bn / 4W",
-            "4주 전 순유동성(WDTGAL·RRPONTSYD) 동일 수요일 기준일 불일치로 점수 보류",
-            graph_url,
-            str(fed_cur["date"])[:10],
-        )
-
+    is_prior_complete, fed_cur, tga_cur, rrp_cur, fed_old, tga_old, rrp_old = matched
     current = fed_cur["value"] / 1000.0 - rrp_cur["value"] - tga_cur["value"] / 1000.0
     prior = fed_old["value"] / 1000.0 - rrp_old["value"] - tga_old["value"] / 1000.0
-    return _source_item(
+    cur_dates = {"walcl": str(fed_cur["date"])[:10], "tga": str(tga_cur["date"])[:10], "rrp": str(rrp_cur["date"])[:10]}
+    old_dates = {"walcl": str(fed_old["date"])[:10], "tga": str(tga_old["date"])[:10], "rrp": str(rrp_old["date"])[:10]}
+    six_dates_label = (
+        f"현재(WALCL {cur_dates['walcl']}·WDTGAL {cur_dates['tga']}·RRP {cur_dates['rrp']}) vs "
+        f"28일전(WALCL {old_dates['walcl']}·WDTGAL {old_dates['tga']}·RRP {old_dates['rrp']})"
+    )
+    status_tag = "직전 완결주" if is_prior_complete else "최신"
+    item = _source_item(
         "FRED",
         "US Net Liquidity 4W",
         {
-            "date": fed_cur["date"],
-            "prior_date": prior_anchor,
+            "date": cur_dates["walcl"],
+            "prior_date": old_dates["walcl"],
             "value": current - prior,
             "level": round(current, 2),
             "tga_series": "WDTGAL",
-            "components_dates": {
-                "walcl": fed_cur["date"],
-                "tga": tga_cur["date"],
-                "rrp": rrp_cur["date"],
-            },
-            "calculation": "Fed assets(WALCL) - RRP(RRPONTSYD) - TGA(WDTGAL), exact Wednesday 4W(28D) change",
+            "is_prior_complete_week": is_prior_complete,
+            "data_status": status_tag,
+            "components_dates": cur_dates,
+            "prior_components_dates": old_dates,
+            "calculation": f"Fed assets(WALCL) - RRP(RRPONTSYD) - TGA(WDTGAL), exact Wednesday 28D change ({six_dates_label})",
         },
         score_net_liquidity_change,
         "USD bn / 4W",
-        "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 WDTGAL 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다.",
+        f"연준 자산에서 역레포·TGA(WDTGAL)를 차감한 순유동성의 수요일 28일 변화입니다. [{status_tag}: {six_dates_label}]",
         graph_url,
     )
+    return item
 
 
 def _fred_dollar_change(api_key: str) -> dict[str, Any]:
@@ -967,29 +1009,70 @@ def _fred_tga_items(api_key: str) -> list[dict[str, Any]]:
             _withheld_fred_item("Treasury Cash Balance", "USD bn", "수요일 마감 잔액(WDTGAL) 미확보 보류", source_url),
             _withheld_fred_item("Treasury Cash 20D Change", "USD bn / 4W", "수요일 마감 잔액(WDTGAL) 미확보(WTREGEN 대체 보류)", source_url),
         ]
-    prior = previous_value(rows, 28, min_span_days=21)
-    if not prior:
+    if not rows:
         return [
-            _source_item(
-                "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": rows[0]["value"] / 1000, "series": "WDTGAL"}, None, "USD bn",
-                "미 재무부 일반계정(수요일 마감 잔액 WDTGAL)으로 유동성 흡수 여력을 확인합니다.", source_url
-            ),
-            _withheld_fred_item("Treasury Cash 20D Change", "USD bn / 4W", "TGA 4주 전 비교 기준일 부족 보류", source_url, rows[0]["date"]),
+            _withheld_fred_item("Treasury Cash Balance", "USD bn", "WDTGAL 관측값 없음 보류", source_url),
+            _withheld_fred_item("Treasury Cash 20D Change", "USD bn / 4W", "WDTGAL 관측값 없음 보류", source_url),
         ]
-    level = rows[0]["value"] / 1000
-    change_value = (rows[0]["value"] - prior["value"]) / 1000
-    return [
-        _source_item(
-            "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": level, "series": "WDTGAL"}, None, "USD bn",
-            "미 재무부 일반계정(수요일 마감 잔액 WDTGAL)으로 유동성 흡수 여력을 확인합니다.", source_url
-        ),
-        _source_item(
-            "FRED", "Treasury Cash 20D Change",
-            {"date": rows[0]["date"], "prior_date": prior["date"], "value": change_value, "series": "WDTGAL", "name": "미 재무부 현금(TGA) 4주 변화"},
+
+    by_date = {str(r["date"])[:10]: r for r in rows if r.get("date")}
+    latest_str = str(rows[0]["date"])[:10]
+    try:
+        latest_dt = datetime.fromisoformat(latest_str).date()
+    except ValueError:
+        latest_dt = None
+
+    if latest_dt is None or latest_dt.weekday() != 2:
+        bal_item = _withheld_fred_item("Treasury Cash Balance", "USD bn", "WDTGAL 수요일 요일 조건 불일치 보류", source_url, latest_str)
+    else:
+        bal_item = _source_item(
+            "FRED", "Treasury Cash Balance", {"date": latest_str, "value": rows[0]["value"] / 1000.0, "series": "WDTGAL"}, None, "USD bn",
+            f"미 재무부 일반계정(수요일 마감 잔액 WDTGAL, {latest_str})으로 유동성 흡수 여력을 확인합니다.", source_url
+        )
+
+    matched_tga: tuple[bool, dict[str, Any], dict[str, Any]] | None = None
+    for idx, cur_row in enumerate(rows[:2]):
+        c_str = str(cur_row.get("date") or "")[:10]
+        try:
+            c_dt = datetime.fromisoformat(c_str).date()
+        except ValueError:
+            continue
+        if c_dt.weekday() != 2:
+            continue
+        p_str = (c_dt - timedelta(days=28)).isoformat()
+        p_row = by_date.get(p_str)
+        if p_row is not None:
+            matched_tga = (idx > 0, cur_row, p_row)
+            break
+
+    if matched_tga is None:
+        chg_item = _withheld_fred_item(
+            "Treasury Cash 20D Change", "USD bn / 4W", "TGA 수요일 및 정확히 28일 전 관측일 미충족 보류", source_url, latest_str
+        )
+    else:
+        is_prior_wk, cur_row, prior_row = matched_tga
+        c_str = str(cur_row["date"])[:10]
+        p_str = str(prior_row["date"])[:10]
+        change_value = (cur_row["value"] - prior_row["value"]) / 1000.0
+        st_tag = "직전 완결주" if is_prior_wk else "최신"
+        chg_item = _source_item(
+            "FRED",
+            "Treasury Cash 20D Change",
+            {
+                "date": c_str,
+                "prior_date": p_str,
+                "value": change_value,
+                "series": "WDTGAL",
+                "is_prior_complete_week": is_prior_wk,
+                "data_status": st_tag,
+                "name": "미 재무부 현금(TGA) 4주 변화",
+            },
             score_tga_change,
-            "USD bn / 4W", "TGA(수요일 마감 잔액 WDTGAL) 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
-        ),
-    ]
+            "USD bn / 4W",
+            f"TGA(수요일 마감 잔액 WDTGAL) 정확히 28일({p_str} → {c_str}, {st_tag}) 증감으로 유동성 흡수·공급을 확인합니다.",
+            source_url,
+        )
+    return [bal_item, chg_item]
 
 
 def _fred_payroll_item(api_key: str) -> dict[str, Any]:

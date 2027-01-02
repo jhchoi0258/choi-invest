@@ -250,7 +250,7 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
     elif usdkrw is not None and usdkrw <= 1340:
         fx_meaning = f"원화 가치가 안정({usdkrw:,.0f}원)되면서 한국 증시로 외국인 자금이 유입되기 좋은 환율 여건입니다."
     else:
-        fx_meaning = "환율과 한·미 시장 여건이 중간권에서 움직이고 있어 한국 수출주와 미국 우량주를 균형 있게 나누어 담기 무난합니다."
+        fx_meaning = "환율과 한·미 시장 여건이 중간권에서 움직이고 있어 한·미 시장 간 극단적 쏠림이 완화된 상태입니다."
     fx_fig = " · ".join(
         part
         for part in [
@@ -636,7 +636,8 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
         deep = row.get("deep_data") or {}
         filing = row.get("regulatory_data") or {}
         tech = deep.get("technicals") or {}
-        score = float(_num(row.get("score"), 50.0) or 50.0)
+        raw_sc = _num(row.get("score"), 50.0)
+        score = float(raw_sc) if raw_sc is not None else 50.0
         price = _num(deep.get("price"))
         currency = str(deep.get("currency") or ("KRW" if ticker.endswith((".KS", ".KQ")) else "USD"))
 
@@ -649,9 +650,11 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
         q_op_margin = _num(filing.get("recent_quarter_op_margin"))
         margin_mom = _num(filing.get("margin_momentum_pp"))
         debt_ratio = _num(filing.get("debt_ratio"))
-        ret_1m = _num(tech.get("return_1m"), 0.0) or 0.0
+        raw_r1m = _num(tech.get("return_1m"), 0.0)
+        ret_1m = float(raw_r1m) if raw_r1m is not None else 0.0
         dist_200 = _num(tech.get("distance_sma200"))
-        vol_20d = _num(tech.get("volatility_20d"), 28.0) or 28.0
+        raw_vol20 = _num(tech.get("volatility_20d"), 28.0)
+        vol_20d = float(raw_vol20) if raw_vol20 is not None else 28.0
         f_pe = _num(deep.get("forward_pe"))
 
         # 1. Human-readable causal meaning (replacing robotic score strings!)
@@ -681,7 +684,7 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
 
         if dist_200 is not None:
             if dist_200 > 22:
-                parts.append(f"현재 주가가 1년 평균선(200일선)보다 +{dist_200:.1f}% 높아 단기 과열·추격 매수 부담이 있으니 눌림목을 기다리는 편이 유리합니다.")
+                parts.append(f"현재 주가가 1년 평균선(200일선)보다 +{dist_200:.1f}% 높아 단기 이격도 부담이 커진 구간입니다.")
             elif dist_200 >= 0:
                 parts.append(f"주가가 200일 장기 평균선 위(+{dist_200:.1f}%)에서 건전한 상승 추세를 유지하고 있습니다.")
             else:
@@ -695,7 +698,7 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
         elif is_kr_export and usdkrw_live is not None and usdkrw_live >= 1400:
             parts.append("현재 고환율(원화 약세) 환경은 달러 매출 비중이 큰 이 기업의 원화 환산 실적에 긍정적 방어막이 됩니다.")
         elif rates_score < 45 and f_pe is not None and f_pe >= 32:
-            parts.append(f"예상 PER({f_pe:.1f}배)이 높은 편이라 금리가 튈 때 주가가 흔들릴 수 있으므로 분할 접근이 필수입니다.")
+            parts.append(f"예상 PER({f_pe:.1f}배)이 높은 편이라 금리 상승 시 밸류에이션 변동성이 커질 수 있는 구간입니다.")
         elif debt_ratio is not None and debt_ratio <= 35:
             parts.append(f"자산 대비 부채비율이 {debt_ratio:.1f}%로 낮아 고금리 환경에서도 재무 안전성이 뛰어납니다.")
 
@@ -769,11 +772,11 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
     top1 = simulation["top_scenarios"][0]
     top2 = simulation["top_scenarios"][1] if len(simulation["top_scenarios"]) > 1 else top1
     decision_center = analysis.get("decision_center") or {}
-    decision_status = str(decision_center.get("status") or "미평가")
-    is_hold_gate = "보류" in decision_status
+    decision_status = str(decision_center.get("status") or "").strip()
+    is_hold_gate = decision_status not in {"의사결정 보조 사용 가능", "제한적 사용"}
     market = analysis.get("market")
     raw_m_score = getattr(market, "score", None)
-    m_score = float(raw_m_score) if raw_m_score is not None else 50.0
+    m_score = float(raw_m_score) if raw_m_score not in (None, "") else 50.0
 
     strongest = max(drivers, key=lambda d: d["score"])
     weakest = min(drivers, key=lambda d: d["score"])

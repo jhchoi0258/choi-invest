@@ -158,7 +158,7 @@
         "source_url": "https://fred.stlouisfed.org/graph/?g=1AUrf",
         "official": true,
         "data_status": "최신",
-        "purpose": "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 WDTGAL 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다."
+        "purpose": "연준 자산에서 역레포·TGA(WDTGAL)를 차감한 순유동성의 수요일 28일 변화입니다. [최신: 현재(WALCL 2026-12-30·WDTGAL 2026-12-30·RRP 2026-12-30) vs 28일전(WALCL 2026-12-02·WDTGAL 2026-12-02·RRP 2026-12-02)]"
       },
       {
         "name": "US HY OAS",
@@ -197,7 +197,7 @@
         "source_url": "https://fred.stlouisfed.org/series/WDTGAL",
         "official": true,
         "data_status": "최신",
-        "purpose": "TGA(수요일 마감 잔액 WDTGAL) 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다."
+        "purpose": "TGA(수요일 마감 잔액 WDTGAL) 정확히 28일(2026-12-02 → 2026-12-30, 최신) 증감으로 유동성 흡수·공급을 확인합니다."
       },
       {
         "name": "US Trade Weighted Dollar 4W",
@@ -216,7 +216,7 @@
     "crypto": [
       {
         "name": "Bitcoin 200D Trend",
-        "value": 0.6847,
+        "value": 0.682,
         "unit": "현재가/200일선",
         "score": 38,
         "signal": "Risk appetite weak",
@@ -428,7 +428,7 @@
         "source_url": "https://fred.stlouisfed.org/series/WDTGAL",
         "official": true,
         "data_status": "최신",
-        "purpose": "미 재무부 일반계정(수요일 마감 잔액 WDTGAL)으로 유동성 흡수 여력을 확인합니다."
+        "purpose": "미 재무부 일반계정(수요일 마감 잔액 WDTGAL, 2026-12-30)으로 유동성 흡수 여력을 확인합니다."
       }
     ],
     "indices": [

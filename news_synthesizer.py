@@ -605,7 +605,9 @@ def build_thematic_news_synthesis(
 
     if total_articles == 0:
         overall_title = "아직 수집된 뉴스가 없습니다"
-        overall_opinion = "상단 [전체 정보 새로고침]을 실행하면 국내외 언론·공시 기사를 전수 판독해 분야별 종합의견을 작성합니다."
+        overall_observation = "수집된 국내외 언론·공시 기사가 없습니다."
+        overall_advice = "상단 [전체 정보 새로고침]을 실행하면 국내외 언론·공시 기사를 전수 판독해 분야별 종합의견을 작성합니다."
+        overall_opinion = overall_advice
         overall_tone = "neutral"
     else:
         if total_cau > total_pos * 1.2:
@@ -625,11 +627,13 @@ def build_thematic_news_synthesis(
             f"수집 기사·공시 {total_articles}건(요약 포함 {with_summary_count}건·제목 {headline_only_count}건) 분류 → "
             f"중복 {max(0, total_articles - total_issues)}건 통합 → 고유 이슈 {total_issues}개 ({len(themes)}대 분야)"
         )
-        overall_opinion = (
+        overall_observation = (
             f"수집된 기사·공시의 제목과 요약문을 대조해 동일 사안의 중복 보도를 묶어 집계한 결과, 현재 언론과 시장의 관심은 "
             f"{', '.join(most_discussed)} 순으로 집중되어 있으며 전체 논조는 {mood_phrase}입니다. "
-            f"가장 많이 다뤄진 대표 이슈는 {', '.join(top3_headlines)}입니다. {advice_phrase}"
+            f"가장 많이 다뤄진 대표 이슈는 {', '.join(top3_headlines)}입니다."
         )
+        overall_advice = advice_phrase
+        overall_opinion = f"{overall_observation} {advice_phrase}"
 
     return {
         "total_articles": total_articles,
@@ -640,6 +644,8 @@ def build_thematic_news_synthesis(
         "supportive_total": total_pos,
         "caution_total": total_cau,
         "overall_title": overall_title,
+        "overall_observation": overall_observation,
+        "overall_advice": overall_advice,
         "overall_opinion": overall_opinion,
         "overall_tone": overall_tone,
         "ai_provider": ai_provider_label,

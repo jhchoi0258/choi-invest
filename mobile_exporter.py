@@ -155,18 +155,27 @@ def _build_industry_static_html(app_mod: Any) -> str:
         <main>자료를 불러오는 중입니다…</main><dialog></dialog><script>{offline_patch}</script></body></html>"""
 
 
+EXPORT_FAILED_LOCK = BASE_DIR / "data" / "export_swap_failed.lock"
+
+
+def _replace_staged_file(src: Path, dst: Path) -> None:
+    src.replace(dst)
+
+
 def export_mobile_bundle() -> dict[str, Any]:
     """
     Generate:
       1) `exports/mobile_dashboard.html`: Local-only standalone single HTML file (gitignored!)
       2) `docs/`: GitHub Pages / Cloudflare Pages ready static PWA site (`index.html`, `industry.html`, `manifest.webmanifest`, `app-icon.svg`, `version.json`)
-    Both `index.html` and `industry.html` are rendered & verified in memory FIRST and replaced together atomically.
+    Both `index.html` and `industry.html` are rendered & verified in memory FIRST; if any mid-swap error occurs,
+    the entire `docs/` file set rolls back atomically to its exact prior bytes and sets `EXPORT_FAILED_LOCK` to block publishing.
     """
     import os as _os
     import app
 
     EXPORT_DIR.mkdir(exist_ok=True)
     DOCS_DIR.mkdir(exist_ok=True)
+    (BASE_DIR / "data").mkdir(exist_ok=True)
 
     # 1. Build and validate BOTH public cloud HTML artifacts in memory before touching docs/
     cloud_index = app.render_dashboard(
@@ -183,7 +192,7 @@ def export_mobile_bundle() -> dict[str, Any]:
     assert_no_private_leak(industry_static)
     assert_no_private_leak(version_json)
 
-    # 2. Stage all docs/ files to PID-scoped .tmp files, then replace together
+    # 2. Snapshot prior docs/ bytes in memory, stage new files, and roll back ALL files if any swap fails
     pid_tag = f".{_os.getpid()}.tmp"
     staged_pairs = [
         (DOCS_DIR / f"index.html{pid_tag}", DOCS_DIR / "index.html", cloud_index),
@@ -193,11 +202,40 @@ def export_mobile_bundle() -> dict[str, Any]:
         (DOCS_DIR / f"version.json{pid_tag}", DOCS_DIR / "version.json", version_json),
         (DOCS_DIR / f".nojekyll{pid_tag}", DOCS_DIR / ".nojekyll", ""),
     ]
+    prior_bytes: dict[Path, bytes | None] = {
+        final_path: (final_path.read_bytes() if final_path.exists() else None)
+        for _, final_path, _ in staged_pairs
+    }
     try:
         for tmp_path, _, content in staged_pairs:
             tmp_path.write_text(content, encoding="utf-8")
         for tmp_path, final_path, _ in staged_pairs:
-            tmp_path.replace(final_path)
+            _replace_staged_file(tmp_path, final_path)
+        if EXPORT_FAILED_LOCK.exists():
+            try:
+                EXPORT_FAILED_LOCK.unlink()
+            except OSError:
+                pass
+    except Exception as exc:
+        # Atomic full-set rollback: restore every file in docs/ to its exact pre-export state & block cloud publish
+        for _, final_path, _ in staged_pairs:
+            old_b = prior_bytes.get(final_path)
+            try:
+                if old_b is None:
+                    if final_path.exists():
+                        final_path.unlink()
+                else:
+                    final_path.write_bytes(old_b)
+            except OSError:
+                pass
+        try:
+            EXPORT_FAILED_LOCK.write_text(
+                json.dumps({"failed_at": datetime.now().astimezone().isoformat(timespec="seconds"), "error": str(exc)}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
+        raise
     finally:
         for tmp_path, _, _ in staged_pairs:
             if tmp_path.exists():

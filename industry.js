@@ -48,12 +48,17 @@ function formatEasyMoney(n, isKorea) {
 }
 
 function isIndustryRecValid(snap, nowMs) {
-  if (!snap || snap.decisionReady === false) return false
-  const raw = String(snap.updatedAt || snap.collected || "").trim()
+  if (!snap || snap.decisionReady !== true) return false
+  if (snap.decisionMode !== undefined && snap.decisionMode !== "full" && snap.decisionMode !== "limited") return false
+  const raw = typeof snap.updatedAt === "string" ? snap.updatedAt.trim() : ""
   if (!raw) return false
   const ts = Date.parse(raw)
   if (!Number.isFinite(ts)) return false
   const now = Number.isFinite(nowMs) ? nowMs : Date.now()
+  if (snap.expiresAt !== undefined && snap.expiresAt !== null && String(snap.expiresAt).trim() !== "") {
+    const expTs = Date.parse(String(snap.expiresAt).trim())
+    if (!Number.isFinite(expTs) || now > expTs) return false
+  }
   const age = now - ts
   return age >= 0 && age <= 84 * 3600 * 1000
 }
@@ -91,7 +96,7 @@ function briefing() {
       ? `<details style="margin-top:0.5rem"><summary>최근 발표 완료 일정 (${pastCal.length}건)</summary>${pastCal.map(e => `<div class="story"><small>${escapeText(e.date)} · 발표 완료</small><br>${link(e.source_url, e.name)}</div>`).join("")}</details>`
       : "")
   )
-  return `<section class="outlook"><small>시장 자료 수집 시각　${escapeText(snapshot.updatedAt || snapshot.collected || "-")} · 729개 국면 시나리오 연동</small>
+  return `<section class="outlook"><small>시장 자료 수집 시각　${escapeText(snapshot.fileUpdatedAt || snapshot.collected || snapshot.updatedAt || "-")} · 729개 국면 시나리오 연동</small>
   ${staleBanner}
   <h1>${escapeText(fh.title || "금리·신용·시중 유동성은 어떻게 움직였나")}</h1>
   <p style="color:#dbeafe;margin-bottom:1rem">${escapeText(fh.meaning || "주식시장의 큰 물줄기를 결정하는 핵심 거시 지표와 유력 시나리오를 한눈에 점검합니다.")}</p>

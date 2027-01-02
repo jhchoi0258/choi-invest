@@ -2127,6 +2127,500 @@ console.log('V16_JS_OK');
             else:
                 self.assertEqual(out_json, baseline_membership, f"Cluster membership drifted at seed={h_seed}, shuffle={shuf_seed}")
 
+    def test_v17_priority1_strict_decision_modes_and_zero_action_leak_all_views(self) -> None:
+        import json
+        import subprocess
+        from datetime import datetime, timedelta
+        from html.parser import HTMLParser
+        from pathlib import Path
+        from investment_engine import sanitize_analysis_for_public
+
+        base_dir = Path(__file__).resolve().parent
+
+        # 1) Screener-only fresh timestamp or failed refresh `started_at` must NOT extend decision validity when macro is >84h old
+        now_dt = datetime.now().astimezone()
+        old_macro_iso = (now_dt - timedelta(hours=90)).isoformat(timespec="seconds")
+        fresh_now_iso = now_dt.isoformat(timespec="seconds")
+        stale_core_analysis = {
+            **sanitize_analysis_for_public(app.load_analysis()),
+            "external_snapshot": {"generated_at": old_macro_iso, "live_item_count": 20, "items": []},
+            "daily_digest": {"summary": {"generated_at": fresh_now_iso, "usable_item_count": 40}, "items": []},
+            "deep_research": {"generated_at": fresh_now_iso, "items": [{"ticker": "MSFT", "price": 450}]},
+            "regulatory_snapshot": {"generated_at": fresh_now_iso, "items": [{"ticker": "MSFT", "revenue": 100}]},
+            "screener": {"generated_at": fresh_now_iso, "items": []},
+            "refresh_status": {"status": "실패", "started_at": fresh_now_iso, "finished_at": None},
+        }
+        stamp_info = app.latest_data_stamp(stale_core_analysis)
+        self.assertFalse(stamp_info.get("decision_valid", True), "90h-old macro snapshot must invalidate decision even if screener/started_at is fresh")
+
+        # 2) Unevaluated / unknown / missing decision_center status must fail closed (never allowed just because '보류' is absent)
+        for bad_status in ("미평가", "", "알 수 없음"):
+            unk_analysis = {
+                **sanitize_analysis_for_public(app.load_analysis()),
+                "decision_center": {"status": bad_status, "quality_score": 85.0},
+            }
+            unk_html = app.render_dashboard(result=unk_analysis, mobile_standalone=True, public_cloud=True)
+            self.assertIn('data-decision-ready="0"', unk_html.split("<head>")[0], f"Status {bad_status!r} must set data-decision-ready=0")
+
+        # 3) Visible text scan across Outlook/Stocks/News when fail-closed (No-JS or expired): zero behavioral directives
+        pub_html = app.render_dashboard(mobile_standalone=True, industry_href="industry.html", pwa_relative=True, public_cloud=True)
+
+        class _TabVisibleParser(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__()
+                self.skip_depth = 0
+                self.stack: list[tuple[str, bool, str]] = []
+                self.chunks: list[str] = []
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                if tag in {"script", "style", "template", "dialog"}:
+                    self.skip_depth += 1
+                    return
+                void_tags = {"meta", "link", "img", "input", "br", "hr", "source", "area", "col", "param"}
+                amap = dict(attrs)
+                cls = set((amap.get("class") or "").split())
+                el_id = amap.get("id") or ""
+                # Skip manual calculator/checklist tab-action tool definitions; inspect header + outlook + stocks + news
+                hidden = ("live-rec-only" in cls) or ("hidden" in amap) or (el_id == "tab-action")
+                if tag not in void_tags:
+                    p_hid = self.stack[-1][1] if self.stack else False
+                    self.stack.append((tag, p_hid or hidden, el_id))
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag in {"script", "style", "template", "dialog"}:
+                    self.skip_depth = max(0, self.skip_depth - 1)
+                    return
+                for idx in range(len(self.stack) - 1, -1, -1):
+                    if self.stack[idx][0] == tag:
+                        del self.stack[idx:]
+                        break
+
+            def handle_data(self, data: str) -> None:
+                if self.skip_depth > 0 or (self.stack and self.stack[-1][1]):
+                    return
+                t = data.strip()
+                if t:
+                    self.chunks.append(t)
+
+        vp = _TabVisibleParser()
+        vp.feed(pub_html)
+        visible_txt = "\n".join(vp.chunks)
+        for banned_action in (
+            "중립, 분할 진입",
+            "위험자산 우호, 선별 접근",
+            "진입 속도를 조절하세요",
+            "목표 현금 비중을 지키며",
+            "성급한 물타기를 자제하세요",
+            "분할 접근하세요",
+            "분할매수 유리",
+            "권장 비중:",
+            "선별 매수 후보",
+            "소규모 탐색 진입",
+        ):
+            self.assertNotIn(banned_action, visible_txt, f"Behavioral phrase leaked in fail-closed/expired view: {banned_action}")
+
+        # 4) industry.js must reject missing/null decisionReady AND empty updatedAt even when collected is fresh!
+        node_str = self._find_node_binary()
+        if node_str:
+            js_check = r"""
+const fs = require('fs');
+const indSrc = fs.readFileSync('industry.js', 'utf8');
+const fnMatch = indSrc.match(/function isIndustryRecValid\([\s\S]*?\n\}/);
+if (!fnMatch) throw new Error('isIndustryRecValid missing');
+eval(fnMatch[0]);
+const now = Date.parse('2027-01-02T14:00:00+09:00');
+const freshIso = '2027-01-02T12:00:00+09:00';
+if (isIndustryRecValid({ updatedAt: freshIso, collected: freshIso }, now)) {
+  throw new Error('Missing decisionReady was allowed!');
+}
+if (isIndustryRecValid({ decisionReady: null, updatedAt: freshIso, collected: freshIso }, now)) {
+  throw new Error('Null decisionReady was allowed!');
+}
+if (isIndustryRecValid({ decisionReady: true, decisionMode: 'full', updatedAt: '', collected: freshIso }, now)) {
+  throw new Error('Empty updatedAt fell back to collected!');
+}
+if (!isIndustryRecValid({ decisionReady: true, decisionMode: 'full', updatedAt: freshIso, expiresAt: '2027-01-06T00:00:00+09:00' }, now)) {
+  throw new Error('Valid full decision state rejected!');
+}
+console.log('IND_GATE_OK');
+"""
+            out = subprocess.check_output([node_str, "-e", js_check], cwd=str(base_dir), text=True, encoding="utf-8").strip()
+            self.assertEqual(out, "IND_GATE_OK")
+
+    def test_v17_priority2_net_liquidity_and_tga_exact_28d_wednesday_and_holiday_rrp(self) -> None:
+        from unittest.mock import patch
+        import data_connectors as dconn
+
+        # 1) 21-day (2026-12-09) and 35-day (2026-11-25) without exact 28-day (2026-12-02) MUST be withheld ('보류')
+        for wrong_prior in ("2026-12-09", "2026-11-25"):
+            def _mock_span(series_id: str, api_key: str, limit: int = 40, wp: str = wrong_prior):
+                return [
+                    {"date": "2026-12-30", "value": 6800000.0 if series_id != "RRPONTSYD" else 100.0},
+                    {"date": wp, "value": 6750000.0 if series_id != "RRPONTSYD" else 120.0},
+                ]
+            with patch.object(dconn, "fred_history", side_effect=_mock_span):
+                liq = dconn._fred_net_liquidity("dummy")
+                self.assertIsNone(liq["score"], f"Span {wrong_prior} should be withheld in Net Liquidity")
+                self.assertEqual(liq["data_status"], "보류")
+                tga_items = dconn._fred_tga_items("dummy")
+                tga_chg = next(it for it in tga_items if it["name"] == "Treasury Cash 20D Change")
+                self.assertIsNone(tga_chg["score"], f"Span {wrong_prior} should be withheld in TGA 4W Change")
+
+        # 2) All-Tuesday dates (2026-12-29 & 2026-12-01, exact 28d apart but Tuesdays!) MUST be withheld
+        def _mock_tuesdays(series_id: str, api_key: str, limit: int = 40):
+            return [
+                {"date": "2026-12-29", "value": 6800000.0 if series_id != "RRPONTSYD" else 100.0},
+                {"date": "2026-12-01", "value": 6750000.0 if series_id != "RRPONTSYD" else 120.0},
+            ]
+        with patch.object(dconn, "fred_history", side_effect=_mock_tuesdays):
+            tue_liq = dconn._fred_net_liquidity("dummy")
+            self.assertIsNone(tue_liq["score"], "Non-Wednesday series must be withheld")
+            self.assertEqual(tue_liq["data_status"], "보류")
+
+        # 3) 1-day-prior RRP (2026-12-29) on a NORMAL non-holiday Wednesday (2026-12-30) MUST be withheld!
+        def _mock_non_holiday_rrp_lag(series_id: str, api_key: str, limit: int = 40):
+            if series_id == "RRPONTSYD":
+                return [{"date": "2026-12-29", "value": 100.0}, {"date": "2026-12-02", "value": 110.0}]
+            return [{"date": "2026-12-30", "value": 6800000.0}, {"date": "2026-12-02", "value": 6750000.0}]
+        with patch.object(dconn, "fred_history", side_effect=_mock_non_holiday_rrp_lag):
+            nh_liq = dconn._fred_net_liquidity("dummy")
+            self.assertIsNone(nh_liq["score"], "1-day RRP lag on non-holiday Wednesday 2026-12-30 must be withheld")
+
+        # 4) 1-day-prior RRP (2024-12-24) on a CONFIRMED US Federal Holiday Wednesday (Christmas 2024-12-25, prior 2024-11-27) IS allowed!
+        def _mock_christmas_wednesday(series_id: str, api_key: str, limit: int = 40):
+            if series_id == "RRPONTSYD":
+                return [{"date": "2024-12-24", "value": 100.0}, {"date": "2024-11-27", "value": 110.0}]
+            return [{"date": "2024-12-25", "value": 6800000.0}, {"date": "2024-11-27", "value": 6750000.0}]
+        with patch.object(dconn, "fred_history", side_effect=_mock_christmas_wednesday):
+            hol_liq = dconn._fred_net_liquidity("dummy")
+            self.assertIsNotNone(hol_liq["score"], "Confirmed Christmas Wednesday holiday RRP Tuesday close should pass")
+            self.assertIn("prior_components_dates", hol_liq)
+            self.assertEqual(len(hol_liq["components_dates"]) + len(hol_liq["prior_components_dates"]), 6)
+
+        # 5) Fallback to previous complete Wednesday when latest WALCL Wednesday lacks WDTGAL marks is_prior_complete_week=True
+        def _mock_prior_complete_week(series_id: str, api_key: str, limit: int = 40):
+            if series_id == "WALCL":
+                return [
+                    {"date": "2026-12-30", "value": 6820000.0},
+                    {"date": "2026-12-23", "value": 6800000.0},
+                    {"date": "2026-11-25", "value": 6750000.0},
+                ]
+            return [
+                {"date": "2026-12-23", "value": 800000.0 if series_id == "WDTGAL" else 100.0},
+                {"date": "2026-11-25", "value": 790000.0 if series_id == "WDTGAL" else 110.0},
+            ]
+        with patch.object(dconn, "fred_history", side_effect=_mock_prior_complete_week):
+            fb_liq = dconn._fred_net_liquidity("dummy")
+            self.assertIsNotNone(fb_liq["score"])
+            self.assertTrue(fb_liq.get("is_prior_complete_week"))
+            self.assertEqual(fb_liq.get("data_status"), "직전 완결주")
+
+    def test_v17_priority3_temp_chart_preserves_zero_and_excludes_missing(self) -> None:
+        import subprocess
+        from pathlib import Path
+        from investment_engine import DirectionResult, sanitize_analysis_for_public
+
+        base_dir = Path(__file__).resolve().parent
+        base = sanitize_analysis_for_public(app.load_analysis())
+
+        # 1) Server-side Python: all-0 scores must render 0.0점 (NEVER 50.0점), and all-None must render '미산출'
+        zero_analysis = {
+            **base,
+            "market": DirectionResult("방어적 대응", 0.0, "극단 경색", 90.0, 90.0, 20, 22),
+            "history": [{"date": "2027-01-01", "market_score": 0.0}, {"date": "2027-01-02", "market_score": 0.0}],
+            "backtest": {
+                "status": "검증 완료",
+                "buckets": [],
+                "daily_series": [{"d": f"2026-12-{d:02d}", "s": 0.0, "sp": 5900.0, "ks": 2400.0} for d in range(1, 25)],
+                "weekly_series": [{"d": f"2026-11-{d:02d}", "s": 0.0, "sp": 5900.0, "ks": 2400.0} for d in (6, 13, 20, 27)],
+            },
+        }
+        zero_sec = app.render_temp_trend_section(zero_analysis)
+        self.assertIn("0.0점 ~ 0.0점", zero_sec)
+        self.assertIn("10년 평균 0.0점", zero_sec)
+        self.assertNotIn("50.0점 ~ 50.0점", zero_sec)
+
+        empty_analysis = {
+            **base,
+            "market": DirectionResult("판단 보류", None, "수집 전", 0.0, 0.0, 0, 22),  # type: ignore[arg-type]
+            "history": [],
+            "backtest": {
+                "status": "아직 검증 전",
+                "buckets": [],
+                "daily_series": [{"d": "2026-12-29", "s": None}, {"d": "2026-12-30", "s": None}],
+                "weekly_series": [],
+            },
+        }
+        empty_sec = app.render_temp_trend_section(empty_analysis)
+        self.assertIn("미산출", empty_sec)
+
+        # 2) Client-side JS: all-0 points -> 0.0점; mixed [0, null, 20] -> avg 10.0점; all-null -> '미산출'
+        node_str = self._find_node_binary()
+        if node_str:
+            js_chart_test = r"""
+const fs = require('fs');
+const src = fs.readFileSync('dashboard.js', 'utf8');
+const start = src.indexOf('function initMarketTempChart()');
+const end = src.indexOf('initMarketTempChart();') + 'initMarketTempChart();'.length;
+const chartCode = src.slice(start, end);
+
+function runWithPayload(payloadObj) {
+  const els = {
+    'market-temp-json': { textContent: JSON.stringify(payloadObj) },
+    'temp-chart-stage': { innerHTML: '' },
+    'temp-chart-inspector': { innerHTML: '', textContent: '' },
+    'temp-range-kpi-title': { textContent: '' },
+    'temp-range-kpi-val': { textContent: '' },
+    'temp-range-kpi-sub': { innerHTML: '', textContent: '' },
+    'temp-zone-kpi-title': { textContent: '' },
+    'temp-zone-mini-bar': { innerHTML: '' },
+    'temp-zone-kpi-sub': { textContent: '' },
+    'temp-overlay-legend': { hidden: false, innerHTML: '' },
+  };
+  const document = {
+    getElementById: (id) => els[id] || null,
+    querySelectorAll: () => [],
+  };
+  eval(chartCode);
+  return els;
+}
+
+// All-zero test
+const zEls = runWithPayload({
+  daily: [{ d: '2026-12-29', s: 0, sp: 5900 }, { d: '2026-12-30', s: 0, sp: 5910 }, { d: '2026-12-31', s: 0, sp: 5920 }],
+  weekly: [{ d: '2026-12-18', s: 0, sp: 5900 }, { d: '2026-12-25', s: 0, sp: 5920 }],
+  milestones: [],
+});
+if (zEls['temp-range-kpi-val'].textContent !== '0.0점 ~ 0.0점') {
+  throw new Error('JS zero range converted to 50: ' + zEls['temp-range-kpi-val'].textContent);
+}
+if (!zEls['temp-range-kpi-sub'].innerHTML.includes('0.0점') || zEls['temp-range-kpi-sub'].innerHTML.includes('50.0점')) {
+  throw new Error('JS zero avg converted to 50: ' + zEls['temp-range-kpi-sub'].innerHTML);
+}
+if (!zEls['temp-chart-inspector'].innerHTML.includes('0.0점')) {
+  throw new Error('JS zero inspector converted to 50: ' + zEls['temp-chart-inspector'].innerHTML);
+}
+
+// Mixed [0, null, 20] -> null excluded, avg = 10.0, range = 0.0 ~ 20.0
+const mEls = runWithPayload({
+  daily: [{ d: '2026-12-29', s: 0, sp: 5900 }, { d: '2026-12-30', s: null, sp: 5910 }, { d: '2026-12-31', s: 20, sp: 5920 }],
+  weekly: [],
+  milestones: [],
+});
+if (mEls['temp-range-kpi-val'].textContent !== '0.0점 ~ 20.0점') {
+  throw new Error('JS mixed range wrong: ' + mEls['temp-range-kpi-val'].textContent);
+}
+if (!mEls['temp-range-kpi-sub'].innerHTML.includes('10.0점')) {
+  throw new Error('JS mixed avg did not exclude null: ' + mEls['temp-range-kpi-sub'].innerHTML);
+}
+
+// All-null -> 미산출
+const nEls = runWithPayload({
+  daily: [{ d: '2026-12-29', s: null }, { d: '2026-12-30', s: undefined }, { d: '2026-12-31', s: '' }],
+  weekly: [],
+  milestones: [],
+});
+if (!nEls['temp-range-kpi-val'].textContent.includes('미산출')) {
+  throw new Error('JS all-null did not show 미산출: ' + nEls['temp-range-kpi-val'].textContent);
+}
+console.log('CHART_ZERO_OK');
+"""
+            out = subprocess.check_output([node_str, "-e", js_chart_test], cwd=str(base_dir), text=True, encoding="utf-8").strip()
+            self.assertEqual(out, "CHART_ZERO_OK")
+
+    def test_v17_priority4_atomic_export_mid_swap_rollback_and_strict_allowlist_staging(self) -> None:
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        import cloud_sync as csync
+        import mobile_exporter as mex
+
+        # 1) Inject failure on 2nd file swap -> ALL files in docs/ must roll back to OLD set & cloud_sync must block!
+        with tempfile.TemporaryDirectory() as tmp_root_str:
+            tmp_root = Path(tmp_root_str)
+            tmp_docs = tmp_root / "docs"
+            tmp_exports = tmp_root / "exports"
+            tmp_docs.mkdir(parents=True)
+            (tmp_docs / "index.html").write_text("OLD_INDEX_V15", encoding="utf-8")
+            (tmp_docs / "industry.html").write_text("OLD_INDUSTRY_V15", encoding="utf-8")
+            (tmp_docs / "version.json").write_text('{"version":"OLD_V15"}', encoding="utf-8")
+
+            call_counter = {"n": 0}
+            real_swap = getattr(mex, "_replace_staged_file", None)
+
+            def _fail_on_second_swap(src: Path, dst: Path) -> None:
+                call_counter["n"] += 1
+                if call_counter["n"] == 2:
+                    raise OSError("Simulated mid-swap disk failure on 2nd file")
+                src.replace(dst)
+
+            with (
+                patch.object(mex, "DOCS_DIR", tmp_docs),
+                patch.object(mex, "EXPORT_DIR", tmp_exports),
+                patch.object(mex, "MOBILE_SINGLE_FILE", tmp_exports / "mobile_dashboard.html"),
+                patch.object(mex, "_replace_staged_file", side_effect=_fail_on_second_swap, create=True),
+            ):
+                with self.assertRaises((OSError, RuntimeError)):
+                    mex.export_mobile_bundle()
+
+            self.assertEqual((tmp_docs / "index.html").read_text(encoding="utf-8"), "OLD_INDEX_V15")
+            self.assertEqual((tmp_docs / "industry.html").read_text(encoding="utf-8"), "OLD_INDUSTRY_V15")
+            self.assertEqual((tmp_docs / "version.json").read_text(encoding="utf-8"), '{"version":"OLD_V15"}')
+
+        # 2) Strict allowlist: unapproved path `local-notes.md` MUST be rejected by validate_public_bundle_safety
+        notes_violations = csync.validate_public_bundle_safety(["local-notes.md"])
+        self.assertTrue(bool(notes_violations), "Unapproved local-notes.md must be flagged as violation")
+
+        # 3) sync_public_pwa_to_cloud must abort WITHOUT altering staging if unapproved files are already staged in Git index
+        def _fake_git(git_bin: str, args: list[str], timeout: int = 45):
+            class _Res:
+                def __init__(self, rc: int = 0, out: str = "") -> None:
+                    self.returncode = rc
+                    self.stdout = out
+                    self.stderr = ""
+            if args[:2] == ["remote", "get-url"]:
+                return _Res(0, "https://github.com/example/repo.git\n")
+            if args[:3] == ["diff", "--cached", "--name-only"]:
+                return _Res(0, "local-notes.md\n")
+            if args[0] in {"add", "commit", "reset", "push"}:
+                raise AssertionError(f"git {args[0]} must NOT run when pre-existing unapproved file is staged!")
+            return _Res(0, "")
+
+        with tempfile.TemporaryDirectory() as tmp_status_dir:
+            with (
+                patch.object(csync, "_run_git", side_effect=_fake_git),
+                patch.object(csync, "CLOUD_SYNC_STATUS_PATH", Path(tmp_status_dir) / "status.json"),
+                patch.dict("os.environ", {"GITHUB_ACTIONS": "false"}),
+            ):
+                res = csync.sync_public_pwa_to_cloud("unit-test")
+                self.assertFalse(res["pushed"])
+                self.assertIn("차단", res["status"])
+
+        # 4) cloud_github_upload.ps1 must NOT use wildcard `*.md` staging
+        ps1_txt = (Path(__file__).resolve().parent / "cloud_github_upload.ps1").read_text(encoding="utf-8")
+        self.assertNotIn('"*.md"', ps1_txt)
+
+    def test_v17_priority5_calculators_currency_switch_gap_precision_and_backtest_honesty(self) -> None:
+        import subprocess
+        from pathlib import Path
+        import backtest_engine as bte
+
+        base_dir = Path(__file__).resolve().parent
+        pub_html = app.render_dashboard(mobile_standalone=True, public_cloud=True)
+
+        # 1) Backtest & Action Table honesty checks
+        self.assertNotIn("눌림목 시 분할매수 승률이 가장 높은 구간", pub_html)
+        self.assertNotIn("방어 성공", pub_html)
+        self.assertIn("방어 비중", pub_html)
+        self.assertIn("신호 관측 기간", pub_html)
+        self.assertIn("실제 시가 체결 기간", pub_html)
+        self.assertIn("고정 주식 55%", pub_html)
+
+        bt_src = (base_dir / "backtest_engine.py").read_text(encoding="utf-8")
+        self.assertNotIn("방어 성공", bt_src)
+
+        # 2) JS Calculators: Split-Buy 4-decimal USD (10.3041), currency switch clears stale price (75000 KRW -> USD), and 1.25% gap shown without -1.3% rounding distortion
+        node_str = self._find_node_binary()
+        if node_str:
+            js_p5 = r"""
+const fs = require('fs');
+const src = fs.readFileSync('dashboard.js', 'utf8');
+const calcStart = src.indexOf('// Calculators (Position Size');
+const calcEnd = src.indexOf('async function runPanelAction');
+const calcCode = src.slice(calcStart, calcEnd);
+
+const listeners = {};
+const els = {};
+function mk(id, val='') {
+  listeners[id] = {};
+  els[id] = {
+    value: String(val), textContent: '', innerHTML: '', placeholder: '', disabled: false, style: {}, title: '',
+    addEventListener: (ev, fn) => { (listeners[id][ev] = listeners[id][ev] || []).push(fn); }
+  };
+}
+['calc-account','calc-risk-pct','calc-entry','calc-stop','calc-fx','calc-max-weight','calc-currency','calc-qty','calc-position','calc-loss','calc-constraint',
+ 'split-budget','split-price','split-gap','split-mode','split-currency','split-fx','split-plan-body','split-plan-summary'].forEach(id => mk(id));
+els['split-budget'].value = '3000000'; els['split-price'].value = '75000'; els['split-gap'].value = '5';
+els['split-mode'].value = 'equal'; els['split-currency'].value = 'KRW'; els['split-fx'].value = '1400';
+els['calc-account'].value = '10000000'; els['calc-risk-pct'].value = '0.5'; els['calc-max-weight'].value = '15';
+els['calc-currency'].value = 'KRW'; els['calc-fx'].value = '1400'; els['calc-entry'].value = '75000'; els['calc-stop'].value = '70000';
+
+const document = { getElementById: (id) => els[id] || null, querySelectorAll: () => [] };
+eval(calcCode);
+
+// A) Switching split-currency from KRW (75000) to USD must clear split-price instead of treating 75000 as $75,000!
+els['split-currency'].value = 'USD';
+(listeners['split-currency']['change'] || []).forEach(fn => fn());
+if (els['split-price'].value !== '') {
+  throw new Error('Currency switch KRW->USD did not clear split-price: ' + els['split-price'].value);
+}
+if (els['split-plan-body'].innerHTML.includes('75,000')) {
+  throw new Error('75,000 KRW was treated as $75,000 after USD switch!');
+}
+
+// B) Split-Buy accepts 4-decimal USD price 10.3041 (unified with Position calculator!)
+els['split-price'].value = '10.3041'; els['split-gap'].value = '5';
+calculateSplitPlan();
+if (!els['split-plan-summary'].innerHTML.includes('주')) {
+  throw new Error('Split-Buy rejected 4-decimal USD 10.3041: ' + els['split-plan-summary'].textContent);
+}
+
+// C) 1.25% gap shows configured -1.25% AND actual post-rounding drop % separately (never -1.3% distortion!)
+els['split-currency'].value = 'KRW';
+(listeners['split-currency']['change'] || []).forEach(fn => fn());
+els['split-price'].value = '1000'; els['split-gap'].value = '1.25';
+calculateSplitPlan();
+if (!els['split-plan-body'].innerHTML.includes('1.25%')) {
+  throw new Error('Configured 1.25% gap missing or rounded to 1.3%: ' + els['split-plan-body'].innerHTML);
+}
+if (!els['split-plan-body'].innerHTML.includes('실제')) {
+  throw new Error('Post-rounding actual drop % label missing: ' + els['split-plan-body'].innerHTML);
+}
+console.log('CALC_P5_OK');
+"""
+            out = subprocess.check_output([node_str, "-e", js_p5], cwd=str(base_dir), text=True, encoding="utf-8").strip()
+            self.assertEqual(out, "CALC_P5_OK")
+
+    def test_v17_full_digest_521_articles_hashseed_and_shuffle_invariance(self) -> None:
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        base_dir = Path(__file__).resolve().parent
+        full_seed_script = (
+            "import json, os, random, news_synthesizer as ns\n"
+            "raw = json.loads(open('data/daily_digest.json', encoding='utf-8').read()).get('items', []) if os.path.exists('data/daily_digest.json') else []\n"
+            "tagged = [{**it, '_orig_idx': idx} for idx, it in enumerate(raw) if isinstance(it, dict)]\n"
+            "shuf = int(os.environ.get('SHUFFLE_SEED', '0'))\n"
+            "if shuf > 0:\n"
+            "    random.Random(shuf).shuffle(tagged)\n"
+            "clusters = ns._cluster_articles(tagged)\n"
+            "out = [(cl['lead']['_orig_idx'], sorted(a['_orig_idx'] for a in cl['articles'])) for cl in clusters]\n"
+            "print(json.dumps({'n': len(clusters), 'c': out}))\n"
+        )
+        baseline = None
+        for seed in range(1, 13):
+            shuf = 0 if seed == 1 else (seed * 13 + 7)
+            env = {
+                **os.environ,
+                "PYTHONUTF8": "1",
+                "PYTHONIOENCODING": "utf-8",
+                "PYTHONHASHSEED": str(seed),
+                "SHUFFLE_SEED": str(shuf),
+            }
+            res = subprocess.check_output(
+                [sys.executable, "-X", "utf8", "-c", full_seed_script],
+                cwd=str(base_dir),
+                env=env,
+                text=True,
+                encoding="utf-8",
+            ).strip()
+            if baseline is None:
+                baseline = res
+            else:
+                self.assertEqual(res, baseline, f"Full-snapshot cluster membership drifted at seed={seed}, shuf={shuf}")
+
 
 if __name__ == "__main__":
     unittest.main()

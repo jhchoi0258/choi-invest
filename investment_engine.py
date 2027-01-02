@@ -465,11 +465,14 @@ def build_risk_alerts(analysis: dict[str, Any]) -> list[dict[str, Any]]:
             for it in b_items[:3]
         )
         more_txt = f" 등 {len(b_items)}개 항목" if len(b_items) > 3 else ""
+        observation_txt = f"{preview}{more_txt}에서 시장 부담 신호가 관측됩니다."
         compressed.append(
             {
                 "level": KO["high"] if worst_eff <= 40 else KO["medium"],
                 "theme": theme_title,
                 "source": source_display,
+                "observation": observation_txt,
+                "advice": advice,
                 "message": f"{preview}{more_txt}에서 시장 부담 신호로 봅니다. {advice}",
                 "score": round(lead["raw_score"], 1),
                 "grouped_count": len(b_items),
@@ -2106,11 +2109,20 @@ def build_decision_center(quality: dict[str, Any], market: DirectionResult) -> d
     }
 
 
+VALID_DECISION_MODES = {
+    "의사결정 보조 사용 가능": "full",
+    "제한적 사용": "limited",
+}
+
+
 def apply_decision_gate(result: dict[str, Any]) -> None:
-    center = result.get("decision_center", {})
-    status = center.get("status")
-    if status == "판단 보류":
-        reason = center.get("guidance", "데이터 확인이 먼저입니다.")
+    center = result.setdefault("decision_center", {})
+    raw_status = str(center.get("status") or "").strip()
+    mode = VALID_DECISION_MODES.get(raw_status, "blocked")
+    center["mode"] = mode
+    if mode == "blocked":
+        center["status"] = "판단 보류" if raw_status in {"", "판단 보류"} else f"판단 보류 ({raw_status})"
+        reason = center.get("guidance") or "운용 판단 상태가 확인되지 않아 신규 매수·비중 권고를 중단합니다."
         for row in result.get("sector_analysis", []):
             row["action"] = "판단 보류"
             row["action_reason"] = reason
@@ -2130,11 +2142,19 @@ def apply_decision_gate(result: dict[str, Any]) -> None:
             entry_plan = row.setdefault("entry_plan", {})
             entry_plan["action"] = "신규매수 판단 보류"
             entry_plan["entry"] = reason
-    elif status == "제한적 사용":
+    elif mode == "limited":
+        lim_guide = center.get("guidance", "일부 원천 지연·누락이 있어 소액 관찰 및 공시 원문 재확인만 허용됩니다.")
         for row in result.get("sector_analysis", []):
-            if any(word in str(row.get("action", "")) for word in ["확대", "매수"]):
+            if any(word in str(row.get("action", "")) for word in ["확대", "매수", "우위"]):
                 row["action"] = "관찰·소액 점검"
-                row["action_reason"] = center.get("guidance", "분할 관찰만 검토하세요.")
+                row["action_reason"] = lim_guide
+        desk = result.get("research_desk", {})
+        for row in desk.get("equity_research", []):
+            if any(word in str(row.get("opinion", "")) for word in ["매수", "보유"]):
+                row["opinion"] = "제한적 관찰 후보"
+            entry_plan = row.setdefault("entry_plan", {})
+            if any(word in str(entry_plan.get("action", "")) for word in ["매수", "진입", "확대"]):
+                entry_plan["action"] = "소액 관찰 (원문 확인 필수)"
 
 
 def build_event_radar(analysis: dict[str, Any]) -> list[dict[str, Any]]:

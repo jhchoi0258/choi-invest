@@ -511,6 +511,10 @@ def run_historical_backtest() -> dict[str, Any]:
 
     sim_start_date = ""
     sim_end_date = ""
+    exec_start_us = ""
+    exec_start_kr = ""
+    exec_end_us = ""
+    exec_end_kr = ""
     holiday_split_exec_weeks = 0
     for i in range(warmup, n - 1):
         ex_enter = week_executions[i]
@@ -518,8 +522,12 @@ def run_historical_backtest() -> dict[str, Any]:
         if ex_enter is None or ex_exit is None:
             continue
         if not sim_start_date:
-            sim_start_date = f"US:{ex_enter['sp500_date']}/KR:{ex_enter['kospi_date']}"
-        sim_end_date = f"US:{ex_exit['sp500_date']}/KR:{ex_exit['kospi_date']}"
+            exec_start_us = str(ex_enter["sp500_date"])
+            exec_start_kr = str(ex_enter["kospi_date"])
+            sim_start_date = f"US:{exec_start_us}/KR:{exec_start_kr}"
+        exec_end_us = str(ex_exit["sp500_date"])
+        exec_end_kr = str(ex_exit["kospi_date"])
+        sim_end_date = f"US:{exec_end_us}/KR:{exec_end_kr}"
         if ex_enter["sp500_date"] != ex_enter["kospi_date"]:
             holiday_split_exec_weeks += 1
 
@@ -585,14 +593,14 @@ def run_historical_backtest() -> dict[str, Any]:
     forward_sample_weeks = sum(int(b.get("sample_weeks", 0)) for b in buckets_out)
     unsettled_weeks = max(0, len(bh_rets) - forward_sample_weeks)
     summary_ko = (
-        f"최근 약 10년({aligned_dates[warmup]} ~ {aligned_dates[-1]}, 주간 체결 시뮬레이션 {len(bh_rets)}주 · 3개월 선행 수익률 확정 표본 {forward_sample_weeks}주, "
+        f"최근 약 10년(신호 관측 기간 {aligned_dates[warmup]} ~ {aligned_dates[-1]} · 실제 시가 체결 기간 US {exec_start_us}~{exec_end_us} / KR {exec_start_kr}~{exec_end_kr}, 주간 체결 시뮬레이션 {len(bh_rets)}주 · 3개월 선행 수익률 확정 표본 {forward_sample_weeks}주, "
         f"최근 {unsettled_weeks}주는 3개월 미도래 제외) 한·미 거래소 현지 일자 기준으로 정렬한 6종 시장 대용치(금리·신용·추세·VIX·환율)를 사용해 "
         f"금요일 글로벌 마감까지의 관측 종가로 신호 산출 → 각 시장의 다음 실거래일 시가 독립 체결(단독 휴장 시 개장 시장 먼저 체결·휴장 시장 익영업일 시가 체결 {holiday_split_exec_weeks}주 반영), "
-        f"한·미 지수 간 비중 재조정을 포함한 편도 거래비용 0.15%(국면 전환 {rebalance_count}회 · 전략 누적 비용 {cumulative_fee_pct:.2f}%p / 고정 55% {fixed55_fee_pct:.2f}%p / 100% 리밸런싱 {bh_fee_pct:.2f}%p 동일 기준 차감) 및 현금 이자(연 2.4%)로 검증했습니다. "
+        f"한·미 지수 간 비중 재조정을 포함한 편도 거래비용 0.15%(국면 전환 {rebalance_count}회 · 전략 누적 비용 {cumulative_fee_pct:.2f}%p / 고정 주식 55% {fixed55_fee_pct:.2f}%p / 100% 리밸런싱 {bh_fee_pct:.2f}%p 동일 기준 차감) 및 현금 이자(연 2.4%)로 검증했습니다. "
         f"주식 100%(50:50 주간 리밸런싱) 대비 최대낙폭(MDD)을 {bh_stats['mdd_pct']}% → {strat_stats['mdd_pct']}%({mdd_reduction_pct:+.1f}%p 완화), "
-        f"동일 중립 비중 고정(주식 55%·현금 45%, MDD {fixed55_stats['mdd_pct']}% · 연복리 {fixed55_stats['cagr_pct']}% · 샤프 {fixed55_stats['sharpe']}) 대비 MDD {mdd_reduction_vs_fixed_pct:+.1f}%p 차이로 "
+        f"동일 중립 비중 고정(고정 주식 55%·현금 45%, MDD {fixed55_stats['mdd_pct']}% · 연복리 {fixed55_stats['cagr_pct']}% · 샤프 {fixed55_stats['sharpe']}) 대비 MDD {mdd_reduction_vs_fixed_pct:+.1f}%p 차이로 "
         f"연복리 {strat_stats['cagr_pct']}% · 샤프 {strat_stats['sharpe']} · 칼마 {strat_stats['calmar']}(평균 주식 비중 {avg_equity_weight_pct}%)를 기록했습니다. "
-        f"(주간 -1.5% 이상 급락 {crisis_total_weeks}주 중 {crisis_defense_weeks}주 방어 성공 · {crisis_missed_weeks}주 중립/우호 구간 발생 · 방어 구간 중 +1.5% 반등 {defensive_up_weeks}주. "
+        f"(주간 -1.5% 초과 하락 {crisis_total_weeks}주 중 방어 비중(30%) 적용 {crisis_defense_weeks}주 · 중립/우호 비중 유지 {crisis_missed_weeks}주 · 방어 비중 구간 중 +1.5% 초과 상승 {defensive_up_weeks}주. "
         f"한계 고지: 본 검증은 10년 일간 이력이 존재하는 시장 가격 6종 대용치 모형이며 실제 호가 스프레드·슬리피지·배당·세금·원달러 환헤지 비용 및 거시지표 사후 수정분은 반영되지 않은 시뮬레이션 가정입니다.)"
     )
 
@@ -658,6 +666,10 @@ def run_historical_backtest() -> dict[str, Any]:
         "date_end": aligned_dates[-1],
         "execution_start": sim_start_date,
         "execution_end": sim_end_date,
+        "execution_start_us": exec_start_us,
+        "execution_start_kr": exec_start_kr,
+        "execution_end_us": exec_end_us,
+        "execution_end_kr": exec_end_kr,
         "evaluated_weeks": len(bh_rets),
         "forward_sample_weeks": forward_sample_weeks,
         "holiday_split_exec_weeks": holiday_split_exec_weeks,

@@ -57,19 +57,75 @@ git branch -M main
 git rm --cached --ignore-unmatch data/app_settings.json data/kis_token.json data/portfolio.json data/account_cash.json data/trade_journal.json data/alert_history.json data/api_diagnostics.json data/cloud_sync_status.json investment_direction_report.xlsx investment_direction_report_ko.xlsx 2>$null | Out-Null
 git rm -r --cached --ignore-unmatch exports reports 2>$null | Out-Null
 
-# Explicit public allowlist staging (whole-tree staging prohibited)
+# Abort without altering user's index if unapproved files are already staged
+$preStaged = (git diff --cached --name-only)
 $publicPaths = @(
   ".gitignore",
-  ".github/workflows",
-  "*.py",
-  "*.css",
-  "*.js",
-  "*.md",
-  "*.bat",
-  "*.ps1",
+  ".github/workflows/daily_mobile_publish.yml",
+  "API_INTEGRATION_GUIDE.md",
+  "CRAWLING_SOURCES_KO.md",
+  "MOBILE_CLOUD_GUIDE.md",
+  "README.md",
   "config.json",
+  "data_sources.json",
   "sample_data.json",
-  "docs",
+  "ai_analyzer.py",
+  "alert_notifier.py",
+  "api_diagnostics.py",
+  "app.py",
+  "app_settings.py",
+  "backtest_engine.py",
+  "cloud_github_upload.bat",
+  "cloud_github_upload.ps1",
+  "cloud_sync.py",
+  "create_weekly_report.bat",
+  "daily_collector.py",
+  "dashboard.css",
+  "dashboard.js",
+  "data_connectors.py",
+  "deep_research.py",
+  "excel_report.py",
+  "forecast_engine.py",
+  "industry.css",
+  "industry.js",
+  "investment_engine.py",
+  "kis_connector.py",
+  "mobile_exporter.py",
+  "news_synthesizer.py",
+  "open_source_integrations.py",
+  "portfolio.py",
+  "refresh_all.py",
+  "refresh_all_data.bat",
+  "register_scheduler.bat",
+  "regulatory_data.py",
+  "run_collection_once.bat",
+  "run_daily_collection.ps1",
+  "run_daily_collection_forever.bat",
+  "run_python.bat",
+  "run_server.bat",
+  "scheduler_manager.py",
+  "start_dashboard.bat",
+  "start_dashboard.ps1",
+  "stock_screener.py",
+  "stop_dashboard.bat",
+  "stop_dashboard.ps1",
+  "test_investment_program.py",
+  "ticker_lookup.py",
+  "trade_journal.py",
+  "unregister_scheduler.bat",
+  "update_ai_analysis.bat",
+  "update_deep_research.bat",
+  "update_excel_report.bat",
+  "update_external_data.bat",
+  "update_mobile_app.bat",
+  "update_regulatory_data.bat",
+  "weekly_report.py",
+  "docs/index.html",
+  "docs/industry.html",
+  "docs/manifest.webmanifest",
+  "docs/app-icon.svg",
+  "docs/version.json",
+  "docs/.nojekyll",
   "data/watchlist.json",
   "data/external_snapshot.json",
   "data/daily_digest.json",
@@ -81,9 +137,15 @@ $publicPaths = @(
   "data/score_history.json",
   "data/alert_dedup_state.json"
 )
+foreach ($st in $preStaged) {
+  $normSt = ($st -replace '\\', '/').Trim()
+  if ($normSt -and ($publicPaths -notcontains $normSt)) {
+    Write-Host "`n[보안 중단] 승인 목록 밖의 스테이징 파일($normSt)이 감지되어 기존 스테이징을 변경하지 않고 업로드를 중단합니다." -ForegroundColor Red
+    exit 1
+  }
+}
 foreach ($rel in $publicPaths) {
-  $matched = Get-Item -Path $rel -ErrorAction SilentlyContinue
-  if ($matched) {
+  if (Test-Path -LiteralPath $rel) {
     git add -- $rel 2>$null | Out-Null
   }
 }
