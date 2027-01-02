@@ -32,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.13"
+APP_VERSION = "2027.01.02.14"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -2003,7 +2003,7 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
       <div class="stock-grid" id="stock-cards-grid">{''.join(cards)}</div>
 
       <details class="drawer" id="watchlist">
-        <summary>📋 관심종목 전체 요약 표 & 종목 삭제 관리</summary>
+        <summary>📋 {'관심종목 전체 요약 표' if read_only else '관심종목 전체 요약 표 &amp; 종목 삭제 관리'}</summary>
         {render_watchlist(result)}
       </details>
     </section>
@@ -2809,6 +2809,7 @@ def render_dashboard(
     refresh = result.get("refresh_status") or read_refresh_status()
     progress = max(0, min(100, int(refresh.get("progress", 0) or 0)))
     decision_status = str(center.get("status", "미평가"))
+    short_decision = "보조 사용 가능" if "보조 사용 가능" in decision_status else decision_status
     stocks_count = len(result.get("research_desk", {}).get("equity_research", []) or result.get("stocks", []))
 
     css_text = (BASE_DIR / "dashboard.css").read_text(encoding="utf-8")
@@ -2861,7 +2862,7 @@ def render_dashboard(
           <p>복잡한 경제 숫자의 '진짜 의미'와 앞으로 가장 유력한 '미래 시나리오'를 한눈에 보여줍니다 · 데이터 기준일 {esc(result.get('as_of'))} (v{APP_VERSION})</p>
         </div>
       </div>
-      <button type="button" id="mobile-tools-toggle" class="mobile-tools-toggle" aria-expanded="false">⚙️ 글자·화면·사전</button>
+      <button type="button" id="mobile-tools-toggle" class="mobile-tools-toggle" aria-expanded="false">⚙️ 화면·사전</button>
       <div class="toolbar-group" id="top-toolbar-group">
         <div class="font-controls" role="group" aria-label="글자 크기 조절">
           <button type="button" data-font-btn="md" class="on">가 기본</button>
@@ -2879,10 +2880,10 @@ def render_dashboard(
   <div class="status-strip">
     <div class="status-strip-inner">
       <div class="status-pills">
-        <span class="status-pill"><i class="dot {tone_class(decision_status)}"></i> <span class="hide-mobile">현재 운용 판단: </span><strong>{esc(decision_status)}</strong></span>
-        <span class="status-pill">🌡️ <span class="hide-mobile">시장 </span>온도 <strong>{fmt(market.score, 1)}점</strong> ({esc(market.label)})</span>
+        <span class="status-pill"><i class="dot {tone_class(decision_status)}"></i> <span class="hide-mobile">현재 운용 판단: <strong>{esc(decision_status)}</strong></span><strong class="show-mobile-inline">{esc(short_decision)}</strong></span>
+        <span class="status-pill">🌡️ <span class="hide-mobile">시장 </span>온도 <strong>{fmt(market.score, 1)}점</strong><span class="hide-mobile"> ({esc(market.label)})</span></span>
         <span class="status-pill hide-mobile">🛡️ 데이터 신뢰도 <strong>{fmt(center.get('quality_score'), 1)}점</strong></span>
-        <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">방금 갱신</strong> <small id="js-updated-hm" style="color:var(--muted)">({esc(fresh['updated_hm'])})</small></span>
+        <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">방금 갱신</strong> <small id="js-updated-hm" class="hide-mobile" style="color:var(--muted)">({esc(fresh['updated_hm'])})</small></span>
         <span class="status-pill hide-mobile">🕒 <strong class="js-refresh-status">{esc(refresh.get('status', '-'))}</strong></span>
       </div>
       {quick_right}
@@ -2916,8 +2917,8 @@ def render_dashboard(
         <small>분할매수 플래너 · 내 계좌 위험점검</small>
       </button>
       <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="news">
-        <strong>📰 4. 핵심 뉴스 &amp; 설정</strong>
-        <small>6대 분야별 종합의견 · Gemini/API</small>
+        <strong>📰 4. {'핵심 뉴스 &amp; 신뢰도' if public_cloud else '핵심 뉴스 &amp; 설정'}</strong>
+        <small>{'6대 분야별 종합의견 · 주요 일정 · 데이터 신뢰도' if public_cloud else '6대 분야별 종합의견 · Gemini/API'}</small>
       </button>
     </div>
   </nav>

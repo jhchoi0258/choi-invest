@@ -1269,6 +1269,8 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertNotIn('method="post"', cloud_html.lower())
         self.assertNotIn("2026-12-23 · 거시 발표", cloud_html)
         self.assertNotIn("API 실제 연결 진단", cloud_html)
+        self.assertNotIn("종목 삭제 관리", cloud_html)
+        self.assertNotIn("Gemini/API", cloud_html)
         self.assertIn("기업 체력 점수", cloud_html)
         self.assertIn("타이밍", cloud_html)
 

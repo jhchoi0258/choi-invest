@@ -78,14 +78,66 @@
 
   // Main 4-Tab Switching (Desktop Top Tabs + Mobile Bottom App Bar synced, with per-tab scroll memory)
   const tabScrollMemory = { outlook: 0, stocks: 0, action: 0, news: 0 };
+  const visitedTabs = new Set();
   let activeTabName = "outlook";
+  let isSwitchingTab = false;
+
+  function getScrollTop() {
+    return Math.max(
+      window.scrollY || 0,
+      window.pageYOffset || 0,
+      document.scrollingElement ? document.scrollingElement.scrollTop : 0,
+      document.documentElement ? document.documentElement.scrollTop : 0,
+      document.body ? document.body.scrollTop : 0
+    );
+  }
+
+  function setScrollTop(y, smooth = false) {
+    const target = Math.max(0, Math.round(Number(y) || 0));
+    if (smooth) {
+      window.scrollTo({ top: target, behavior: "smooth" });
+      if (document.body && document.body.scrollTop > 0 && document.body.scrollTo) {
+        document.body.scrollTo({ top: target, behavior: "smooth" });
+      }
+      return;
+    }
+    const root = document.documentElement;
+    const prevBehavior = root ? root.style.scrollBehavior : "";
+    if (root) root.style.scrollBehavior = "auto";
+    window.scrollTo(0, target);
+    if (document.scrollingElement) document.scrollingElement.scrollTop = target;
+    if (root) root.scrollTop = target;
+    if (document.body) document.body.scrollTop = target;
+    requestAnimationFrame(() => {
+      window.scrollTo(0, target);
+      if (document.scrollingElement) document.scrollingElement.scrollTop = target;
+      if (root) {
+        root.scrollTop = target;
+        root.style.scrollBehavior = prevBehavior;
+      }
+      if (document.body && document.body.scrollTop !== target) {
+        document.body.scrollTop = target;
+      }
+    });
+  }
+
+  function recordCurrentScroll() {
+    if (!isSwitchingTab && VALID_TABS.includes(activeTabName)) {
+      tabScrollMemory[activeTabName] = getScrollTop();
+    }
+  }
+  window.addEventListener("scroll", recordCurrentScroll, { passive: true });
+  document.addEventListener("scroll", recordCurrentScroll, { passive: true, capture: true });
 
   function activateTab(tabName, updateHash = true, scrollTargetId = null) {
     const chosen = VALID_TABS.includes(tabName) ? tabName : "outlook";
-    const isSameTabClick = updateHash && chosen === activeTabName && !scrollTargetId;
-    if (VALID_TABS.includes(activeTabName) && activeTabName !== chosen) {
-      tabScrollMemory[activeTabName] = window.scrollY || document.documentElement.scrollTop || 0;
+    const isSameTabClick = updateHash && chosen === activeTabName && !scrollTargetId && visitedTabs.has(chosen);
+    if (VALID_TABS.includes(activeTabName) && activeTabName !== chosen && visitedTabs.has(activeTabName)) {
+      tabScrollMemory[activeTabName] = Math.max(tabScrollMemory[activeTabName] || 0, getScrollTop());
     }
+    const firstVisitToChosen = !visitedTabs.has(chosen);
+    visitedTabs.add(chosen);
+    isSwitchingTab = true;
     activeTabName = chosen;
     document.querySelectorAll(".tab-btn, .mobile-nav-btn[data-tab-target]").forEach((btn) => {
       const active = btn.dataset.tabTarget === chosen;
@@ -102,11 +154,14 @@
       if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
     } else if (isSameTabClick) {
       tabScrollMemory[chosen] = 0;
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      setScrollTop(0, true);
     } else if (updateHash) {
-      const savedY = tabScrollMemory[chosen] || 0;
-      window.scrollTo({ top: savedY, behavior: "auto" });
+      const targetY = firstVisitToChosen ? 0 : tabScrollMemory[chosen] || 0;
+      setScrollTop(targetY, false);
     }
+    setTimeout(() => {
+      isSwitchingTab = false;
+    }, 60);
   }
 
   document.querySelectorAll("[data-tab-target]").forEach((btn) => {
@@ -1062,14 +1117,15 @@
   });
   const backTopBtn = document.getElementById("back-to-top-btn");
   if (backTopBtn) {
-    window.addEventListener(
-      "scroll",
-      () => {
-        backTopBtn.hidden = (window.scrollY || document.documentElement.scrollTop || 0) < 420;
-      },
-      { passive: true }
-    );
-    backTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    const toggleBackTop = () => {
+      backTopBtn.hidden = getScrollTop() < 420;
+    };
+    window.addEventListener("scroll", toggleBackTop, { passive: true });
+    document.addEventListener("scroll", toggleBackTop, { passive: true, capture: true });
+    backTopBtn.addEventListener("click", () => {
+      tabScrollMemory[activeTabName] = 0;
+      setScrollTop(0, true);
+    });
   }
 
   const isStandalone = document.body.dataset.standalone === "1" || location.protocol === "file:";
@@ -1100,15 +1156,19 @@
       if (!isoStr) return "최신 기준";
       const ts = Date.parse(isoStr);
       if (Number.isNaN(ts)) return "최신 기준";
+      const compact = window.innerWidth <= 768;
       const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-      if (diffSec < 90) return "방금 갱신됨";
+      if (diffSec < 90) return compact ? "방금 갱신" : "방금 갱신됨";
       const mins = Math.floor(diffSec / 60);
-      if (mins < 60) return `${mins}분 전 갱신`;
+      if (mins < 60) return compact ? `${mins}분 전` : `${mins}분 전 갱신`;
       const hrs = Math.floor(mins / 60);
       const remMins = mins % 60;
-      if (hrs < 24) return remMins > 0 ? `${hrs}시간 ${remMins}분 전 갱신` : `${hrs}시간 전 갱신`;
+      if (hrs < 24) {
+        if (compact) return `${hrs}시간 전`;
+        return remMins > 0 ? `${hrs}시간 ${remMins}분 전 갱신` : `${hrs}시간 전 갱신`;
+      }
       const days = Math.floor(hrs / 24);
-      return `${days}일 전 갱신`;
+      return compact ? `${days}일 전` : `${days}일 전 갱신`;
     }
 
     function updateAgeDisplay() {
