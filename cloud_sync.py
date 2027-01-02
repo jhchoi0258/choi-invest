@@ -154,7 +154,7 @@ def sync_public_pwa_to_cloud(reason: str = "pc-auto") -> dict[str, Any]:
             }
         )
 
-    _run_git(git_bin, ["pull", "--rebase", "--autostash", "-X", "ours", "origin", "main"], timeout=45)
+    _run_git(git_bin, ["pull", "--rebase", "--autostash", "-X", "theirs", "origin", "main"], timeout=45)
     push_res = _run_git(git_bin, ["push", "origin", "main"], timeout=45)
     if push_res.returncode != 0:
         return _save_cloud_sync_status(
