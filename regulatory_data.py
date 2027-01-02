@@ -62,7 +62,10 @@ SEC_TAGS = {
     "current_liabilities": ["LiabilitiesCurrent"],
     "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
     "operating_cashflow": ["NetCashProvidedByUsedInOperatingActivities"],
-    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
+    "capex": [
+        "PaymentsToAcquirePropertyPlantAndEquipment",
+        "PaymentsToAcquireProductiveAssets",
+    ],
 }
 
 
@@ -180,13 +183,14 @@ def load_sec_ticker_map(refresh: bool = False) -> dict[str, str]:
 def fact_rows(companyfacts: dict[str, Any], tags: list[str]) -> list[dict[str, Any]]:
     facts = companyfacts.get("facts", {}).get("us-gaap", {})
     combined: list[dict[str, Any]] = []
-    for tag in tags:
+    for tag_idx, tag in enumerate(tags):
         fact = facts.get(tag, {})
         units = fact.get("units", {})
         rows = units.get("USD") or units.get("shares") or []
+        tag_prio = len(tags) - tag_idx
         for row in rows:
             if row.get("form") in {"10-Q", "10-K", "20-F", "40-F"}:
-                combined.append({**row, "_tag": tag})
+                combined.append({**row, "_tag": tag, "_tag_prio": tag_prio})
     unique: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
     for row in combined:
         key = (
@@ -197,9 +201,26 @@ def fact_rows(companyfacts: dict[str, Any], tags: list[str]) -> list[dict[str, A
             str(row.get("frame", "")),
         )
         current = unique.get(key)
-        if not current or (bool(row.get("frame")), str(row.get("filed", ""))) > (bool(current.get("frame")), str(current.get("filed", ""))):
+        cand_rank = (bool(row.get("frame")), str(row.get("filed", "")), int(row.get("_tag_prio", 0)))
+        cur_rank = (bool(current.get("frame")), str(current.get("filed", "")), int(current.get("_tag_prio", 0))) if current else None
+        if not current or cand_rank > cur_rank:
             unique[key] = row
     return sorted(unique.values(), key=lambda row: (str(row.get("end", "")), str(row.get("filed", "")), bool(row.get("frame"))))
+
+
+def _describe_duration_days(days: int | None) -> str:
+    if days is None:
+        return ""
+    d = int(days)
+    if 60 <= d <= 120:
+        return "최근 분기(3개월)"
+    if 165 <= d <= 205:
+        return "반기 누적(6개월)"
+    if 250 <= d <= 295:
+        return "3분기 누적(9개월)"
+    if 345 <= d <= 380:
+        return "연간(12개월)"
+    return f"{d}일 기간"
 
 
 def fact_duration_days(row: dict[str, Any]) -> int | None:
@@ -311,10 +332,32 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
         else None
     )
     free_cashflow = None
-    if operating_cashflow["value"] is not None and capex["value"] is not None:
-        free_cashflow = operating_cashflow["value"] - abs(capex["value"])
-    elif operating_cashflow["value"] is not None:
-        free_cashflow = operating_cashflow["value"]
+    op_cf_val = operating_cashflow["value"]
+    capex_val = capex["value"]
+    op_cf_days = operating_cashflow.get("period_days")
+    capex_days = capex.get("period_days")
+    same_cf_period = bool(
+        operating_cashflow.get("period")
+        and operating_cashflow.get("period") == capex.get("period")
+    )
+    same_cf_duration = bool(
+        op_cf_days is not None
+        and capex_days is not None
+        and abs(int(op_cf_days) - int(capex_days)) <= 7
+    )
+    matched_capex = abs(capex_val) if (capex_val is not None and same_cf_period and same_cf_duration) else None
+    if op_cf_val is not None and matched_capex is not None:
+        free_cashflow = op_cf_val - matched_capex
+        free_cashflow_note = "영업활동현금흐름 - 설비투자(동일 기간 단순 FCF)"
+    else:
+        free_cashflow_note = "동일 기간 설비투자(CapEx) XBRL 항목 미확인으로 단순 FCF 산출 생략"
+    fcf_ocf_ratio = (
+        round(free_cashflow / abs(op_cf_val) * 100, 1)
+        if (free_cashflow is not None and op_cf_val)
+        else None
+    )
+    cf_ann_factor = 365.0 / int(op_cf_days) if (op_cf_days and 60 <= int(op_cf_days) <= 300) else 1.0
+    annualized_fcf = round(free_cashflow * cf_ann_factor, 2) if free_cashflow is not None else None
     p_days = revenue.get("period_days") or 365
     comp_days = revenue.get("comparison_period_days")
     ann_factor = 365.0 / p_days if 60 <= int(p_days) <= 300 else 1.0
@@ -338,9 +381,13 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
         "market": "US",
         "period": revenue.get("period") or assets.get("period"),
         "statement_type": revenue.get("form") or assets.get("form"),
+        "period_basis": _describe_duration_days(revenue.get("period_days")),
         "comparison_period": revenue.get("comparison_period"),
         "period_days": revenue.get("period_days"),
         "comparison_period_days": revenue.get("comparison_period_days"),
+        "cashflow_period": operating_cashflow.get("period"),
+        "cashflow_period_days": op_cf_days,
+        "cashflow_period_basis": _describe_duration_days(op_cf_days),
         "revenue": revenue["value"],
         "revenue_yoy": pct_change(revenue["value"], revenue["prior"]),
         "recent_quarter_revenue_yoy": pct_change(revenue["value"], revenue["prior"]) if is_quarterly else None,
@@ -348,6 +395,7 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
         "operating_margin": latest_op_margin,
         "recent_quarter_op_margin": latest_op_margin if is_quarterly else None,
         "margin_momentum_pp": margin_momentum_pp,
+        "margin_momentum_basis": "yoy_quarter" if is_quarterly else "yoy_annual",
         "net_income": net_income["value"],
         "net_margin": ratio(net_income["value"], revenue["value"]),
         "net_income_yoy": pct_change(net_income["value"], net_income["prior"]),
@@ -357,8 +405,12 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
         "current_ratio": current_ratio,
         "roe": est_roe,
         "debt_ratio": ratio(liabilities["value"], assets["value"]),
-        "operating_cashflow": operating_cashflow["value"],
+        "operating_cashflow": op_cf_val,
+        "capex": matched_capex,
         "free_cashflow": free_cashflow,
+        "free_cashflow_note": free_cashflow_note,
+        "fcf_ocf_ratio": fcf_ocf_ratio,
+        "annualized_fcf": annualized_fcf,
         "events": recent_sec_events(submissions),
         "source": "SEC EDGAR XBRL",
         "source_url": f"https://www.sec.gov/edgar/browse/?CIK={cik}",
@@ -472,22 +524,27 @@ def dart_account(
         _, row = max(candidates, key=lambda item: item[0])
         raw_thstrm = safe_number(row.get("thstrm_amount"))
         raw_frmtrm = safe_number(row.get("frmtrm_amount"))
+        raw_frmtrm_q = safe_number(row.get("frmtrm_q_amount"))
         cum_current = safe_number(row.get("thstrm_add_amount"))
         cum_prior = safe_number(row.get("frmtrm_add_amount"))
         has_cum = cum_current is not None
         current = cum_current if has_cum else raw_thstrm
-        prior = cum_prior if cum_prior is not None else raw_frmtrm
+        prior = cum_prior if cum_prior is not None else (None if has_cum else raw_frmtrm)
+        comp_period = str(row.get("frmtrm_add_nm") or row.get("frmtrm_nm") or "") if has_cum else str(row.get("frmtrm_nm") or "")
+        q_comp_period = str(row.get("frmtrm_q_nm") or "") if has_cum else ""
         return {
             "value": current,
             "prior": prior,
             "q_value": raw_thstrm if has_cum else None,
-            "q_prior": raw_frmtrm if has_cum else None,
+            "q_prior": raw_frmtrm_q if has_cum else None,
             "name": row.get("account_nm", ""),
             "account_id": row.get("account_id", ""),
-            "period": row.get("thstrm_nm", ""),
+            "period": row.get("thstrm_add_nm") or row.get("thstrm_nm", "") if has_cum else row.get("thstrm_nm", ""),
+            "comparison_period": comp_period,
+            "q_comparison_period": q_comp_period,
             "period_basis": "누적" if has_cum else "당기",
         }
-    return {"value": None, "prior": None, "q_value": None, "q_prior": None, "name": "", "period": ""}
+    return {"value": None, "prior": None, "q_value": None, "q_prior": None, "name": "", "period": "", "comparison_period": "", "q_comparison_period": ""}
 
 
 def fetch_dart_events(api_key: str, corp_code: str, limit: int = 8) -> list[dict[str, Any]]:
@@ -552,39 +609,78 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
         {"CF"},
     )
     free_cf = None
-    if op_cf["value"] is not None and capex["value"] is not None:
-        free_cf = op_cf["value"] - abs(capex["value"])
-    elif op_cf["value"] is not None:
-        free_cf = op_cf["value"]
+    matched_capex = abs(capex["value"]) if capex["value"] is not None else None
+    if op_cf["value"] is not None and matched_capex is not None:
+        free_cf = op_cf["value"] - matched_capex
+        free_cf_note = "영업활동현금흐름 - 유형자산취득(동일 기간 단순 FCF)"
+    else:
+        free_cf_note = "동일 기간 설비투자(유형자산 취득) 계정 미확인으로 단순 FCF 산출 생략"
+    fcf_ocf_ratio = (
+        round(free_cf / abs(op_cf["value"]) * 100, 1)
+        if (free_cf is not None and op_cf["value"])
+        else None
+    )
 
-    # Annualize cumulative interim ROE (11013=1Q -> x4, 11012=2Q -> x2, 11014=3Q -> x4/3, 11011=Annual -> x1)
+    # Annualize cumulative interim ROE & FCF (11013=1Q -> x4, 11012=2Q -> x2, 11014=3Q -> x4/3, 11011=Annual -> x1)
     ann_mult = {"11013": 4.0, "11012": 2.0, "11014": 4.0 / 3.0, "11011": 1.0}.get(str(report_code), 1.0)
+    annualized_fcf = round(free_cf * ann_mult, 2) if free_cf is not None else None
     raw_roe = ratio(net_income["value"], equity["value"])
     est_roe = round(raw_roe * ann_mult, 2) if raw_roe is not None else None
 
+    report_period_labels = {
+        "11013": "1분기(3개월)",
+        "11012": "반기 누적(6개월)",
+        "11014": "3분기 누적(9개월)",
+        "11011": "연간(12개월)",
+    }
+    readable_basis = report_period_labels.get(str(report_code), revenue.get("period_basis", ""))
+
     cum_op_margin = ratio(operating_income["value"], revenue["value"])
     q_op_margin = ratio(operating_income.get("q_value"), revenue.get("q_value"))
+    prior_q_op_margin = ratio(operating_income.get("q_prior"), revenue.get("q_prior"))
     q_rev_yoy = pct_change(revenue.get("q_value"), revenue.get("q_prior"))
     margin_momentum_pp = (
         round(q_op_margin - cum_op_margin, 2)
         if (q_op_margin is not None and cum_op_margin is not None and str(report_code) != "11011")
         else None
     )
+    margin_yoy_quarter_pp = (
+        round(q_op_margin - prior_q_op_margin, 2)
+        if (q_op_margin is not None and prior_q_op_margin is not None)
+        else None
+    )
 
+    interim_comp_labels = {
+        "11013": f"{int(year) - 1}년 1분기(동기)",
+        "11012": f"{int(year) - 1}년 반기 누적(동기)",
+        "11014": f"{int(year) - 1}년 3분기 누적(동기)",
+    }
+    bs_prior_nm = next(
+        (str(r.get("frmtrm_nm") or r.get("frmtrm_dt") or "").strip() for r in rows if (r.get("frmtrm_nm") or r.get("frmtrm_dt"))),
+        "",
+    )
+    fallback_comp = interim_comp_labels.get(str(report_code)) or bs_prior_nm or f"{int(year) - 1}년 동기"
     row = {
         "ticker": ticker,
         "name": name or ticker,
         "market": "Korea",
         "period": str(revenue.get("period") or (rows[0].get("thstrm_nm") if rows else "") or year),
+        "comparison_period": str(revenue.get("comparison_period") or fallback_comp),
+        "q_comparison_period": str(revenue.get("q_comparison_period") or ""),
         "statement_type": f"{report_code}/{fs_div}",
-        "period_basis": revenue.get("period_basis", ""),
+        "report_code": str(report_code),
+        "period_basis": readable_basis,
+        "cashflow_period_basis": readable_basis,
         "revenue": revenue["value"],
+        "recent_quarter_revenue": revenue.get("q_value"),
         "revenue_yoy": pct_change(revenue["value"], revenue["prior"]),
         "recent_quarter_revenue_yoy": q_rev_yoy,
         "operating_income": operating_income["value"],
         "operating_margin": cum_op_margin,
         "recent_quarter_op_margin": q_op_margin,
         "margin_momentum_pp": margin_momentum_pp,
+        "margin_momentum_basis": "quarter_vs_cum" if margin_momentum_pp is not None else "",
+        "margin_yoy_quarter_pp": margin_yoy_quarter_pp,
         "net_income": net_income["value"],
         "net_margin": ratio(net_income["value"], revenue["value"]),
         "net_income_yoy": pct_change(net_income["value"], net_income["prior"]),
@@ -595,7 +691,11 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
         "roe": est_roe,
         "debt_ratio": ratio(liabilities["value"], assets["value"]),
         "operating_cashflow": op_cf["value"],
+        "capex": matched_capex,
         "free_cashflow": free_cf,
+        "free_cashflow_note": free_cf_note,
+        "fcf_ocf_ratio": fcf_ocf_ratio,
+        "annualized_fcf": annualized_fcf,
         "events": fetch_dart_events(api_key, corp_code),
         "source": "OpenDART 재무제표",
         "source_url": f"https://dart.fss.or.kr/dsab007/main.do?option=corp&selectKey={corp_code}",

@@ -125,12 +125,13 @@ def fred_release_calendar(api_key: str, days: int = 45) -> list[dict[str, Any]]:
         "U.S. International Trade in Goods and Services": "미국 상품·서비스 무역수지",
         "Manufacturing and Trade Inventories and Sales": "미국 기업재고·판매",
     }
+    today_iso = today.isoformat()
     events: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for row in payload.get("release_dates", []):
         name = str(row.get("release_name") or "")
         date = str(row.get("date") or "")[:10]
-        if not date or name not in major_releases:
+        if not date or date < today_iso or name not in major_releases:
             continue
         key = (date, name)
         if key in seen:
@@ -149,18 +150,52 @@ def fred_release_calendar(api_key: str, days: int = 45) -> list[dict[str, Any]]:
     return events
 
 
-def previous_value(rows: list[dict[str, Any]], days: int) -> dict[str, Any] | None:
+def previous_value(
+    rows: list[dict[str, Any]],
+    days: int,
+    min_span_days: int | None = None,
+) -> dict[str, Any] | None:
     if not rows:
         return None
     latest_date = datetime.fromisoformat(str(rows[0]["date"])[:10]).date()
     target = latest_date - timedelta(days=days)
+    min_span = min_span_days if min_span_days is not None else max(1, int(days * 0.75))
     for row in rows:
         try:
-            if datetime.fromisoformat(str(row["date"])[:10]).date() <= target:
+            row_date = datetime.fromisoformat(str(row["date"])[:10]).date()
+            if row_date <= target:
                 return row
         except ValueError:
             continue
-    return rows[-1] if len(rows) > 1 else None
+    if len(rows) > 1:
+        try:
+            oldest_date = datetime.fromisoformat(str(rows[-1]["date"])[:10]).date()
+            if (latest_date - oldest_date).days >= min_span:
+                return rows[-1]
+        except ValueError:
+            pass
+    return None
+
+
+def _row_on_or_before(
+    rows: list[dict[str, Any]],
+    target_date_str: str,
+    max_lag_days: int = 7,
+) -> dict[str, Any] | None:
+    try:
+        target = datetime.fromisoformat(str(target_date_str)[:10]).date()
+    except ValueError:
+        return None
+    for row in rows:
+        try:
+            row_date = datetime.fromisoformat(str(row["date"])[:10]).date()
+        except ValueError:
+            continue
+        if row_date <= target:
+            if (target - row_date).days <= max_lag_days:
+                return row
+            return None
+    return None
 
 
 def bls_history(series_id: str) -> list[dict[str, Any]]:
@@ -799,41 +834,63 @@ def _fred_item(
 
 def _fred_net_liquidity(api_key: str) -> dict[str, Any]:
     fed = fred_history("WALCL", api_key, 40)
-    rrp = fred_history("RRPONTSYD", api_key, 60)
-    tga = fred_history("WTREGEN", api_key, 40)
-    fed_old = previous_value(fed, 28)
-    rrp_old = previous_value(rrp, 28)
-    tga_old = previous_value(tga, 28)
-    if not all([fed_old, rrp_old, tga_old]):
-        raise RuntimeError("4주 전 순유동성 계산값이 부족합니다.")
-    current = fed[0]["value"] / 1000 - rrp[0]["value"] - tga[0]["value"] / 1000
-    prior = fed_old["value"] / 1000 - rrp_old["value"] - tga_old["value"] / 1000
+    rrp = fred_history("RRPONTSYD", api_key, 90)
+    tga_series = "WDTGAL"
+    try:
+        tga = fred_history("WDTGAL", api_key, 40)
+    except Exception:
+        tga = fred_history("WTREGEN", api_key, 40)
+        tga_series = "WTREGEN"
+    anchor_date = min(str(fed[0]["date"])[:10], str(tga[0]["date"])[:10])
+    fed_cur = _row_on_or_before(fed, anchor_date, 7)
+    tga_cur = _row_on_or_before(tga, anchor_date, 7)
+    rrp_cur = _row_on_or_before(rrp, anchor_date, 7)
+    if not all([fed_cur, tga_cur, rrp_cur]):
+        raise RuntimeError("순유동성 수요일 동일 기준일 정렬값이 부족합니다.")
+    fed_anchor_index = next((i for i, r in enumerate(fed) if r["date"] == fed_cur["date"]), 0)
+    fed_old = previous_value(fed[fed_anchor_index:], 28, min_span_days=21)
+    if not fed_old:
+        raise RuntimeError("4주 전 순유동성 기준일(WALCL) 관측값이 부족합니다.")
+    prior_anchor = str(fed_old["date"])[:10]
+    tga_old = _row_on_or_before(tga, prior_anchor, 7)
+    rrp_old = _row_on_or_before(rrp, prior_anchor, 7)
+    if not all([tga_old, rrp_old]):
+        raise RuntimeError("4주 전 순유동성(TGA·역레포) 동일 기준일 관측값이 부족합니다.")
+    current = fed_cur["value"] / 1000.0 - rrp_cur["value"] - tga_cur["value"] / 1000.0
+    prior = fed_old["value"] / 1000.0 - rrp_old["value"] - tga_old["value"] / 1000.0
     return _source_item(
         "FRED",
         "US Net Liquidity 4W",
         {
-            "date": fed[0]["date"],
+            "date": fed_cur["date"],
+            "prior_date": prior_anchor,
             "value": current - prior,
             "level": round(current, 2),
-            "calculation": "Fed assets - reverse repo - TGA, 4W change",
+            "tga_series": tga_series,
+            "components_dates": {
+                "walcl": fed_cur["date"],
+                "tga": tga_cur["date"],
+                "rrp": rrp_cur["date"],
+            },
+            "calculation": f"Fed assets(WALCL) - RRP(RRPONTSYD) - TGA({tga_series}), aligned Wednesday 4W(28D) change",
         },
         score_net_liquidity_change,
         "USD bn / 4W",
-        "연준 자산에서 역레포와 재무부 현금을 차감한 순유동성의 4주 변화를 봅니다.",
+        "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다.",
         "https://fred.stlouisfed.org/graph/?g=1AUrf",
     )
 
 
 def _fred_dollar_change(api_key: str) -> dict[str, Any]:
     rows = fred_history("DTWEXBGS", api_key, 60)
-    prior = previous_value(rows, 28)
+    prior = previous_value(rows, 28, min_span_days=21)
     if not prior or not prior["value"]:
         raise RuntimeError("달러 지수 4주 변화 계산값이 부족합니다.")
     change = (rows[0]["value"] / prior["value"] - 1) * 100
     return _source_item(
         "FRED",
         "US Trade Weighted Dollar 4W",
-        {"date": rows[0]["date"], "value": change, "level": round(rows[0]["value"], 3)},
+        {"date": rows[0]["date"], "prior_date": prior["date"], "value": change, "level": round(rows[0]["value"], 3)},
         score_dollar_change,
         "% / 4W",
         "광의 달러의 4주 변화로 글로벌 금융여건과 신흥국 부담을 확인합니다.",
@@ -842,21 +899,28 @@ def _fred_dollar_change(api_key: str) -> dict[str, Any]:
 
 
 def _fred_tga_items(api_key: str) -> list[dict[str, Any]]:
-    rows = fred_history("WTREGEN", api_key, 40)
-    prior = previous_value(rows, 28)
+    series_id = "WDTGAL"
+    try:
+        rows = fred_history("WDTGAL", api_key, 40)
+    except Exception:
+        rows = fred_history("WTREGEN", api_key, 40)
+        series_id = "WTREGEN"
+    prior = previous_value(rows, 28, min_span_days=21)
     if not prior:
         raise RuntimeError("TGA 4주 변화 계산값이 부족합니다.")
     level = rows[0]["value"] / 1000
     change_value = (rows[0]["value"] - prior["value"]) / 1000
-    source_url = "https://fred.stlouisfed.org/series/WTREGEN"
+    source_url = f"https://fred.stlouisfed.org/series/{series_id}"
     return [
         _source_item(
-            "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": level}, None, "USD bn",
-            "미 재무부 일반계정 잔액으로 유동성 흡수 여력을 확인합니다.", source_url
+            "FRED", "Treasury Cash Balance", {"date": rows[0]["date"], "value": level, "series": series_id}, None, "USD bn",
+            "미 재무부 일반계정(수요일 마감 잔액)으로 유동성 흡수 여력을 확인합니다.", source_url
         ),
         _source_item(
-            "FRED", "Treasury Cash 20D Change", {"date": rows[0]["date"], "value": change_value}, score_tga_change,
-            "USD bn / 20D", "TGA 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
+            "FRED", "Treasury Cash 20D Change",
+            {"date": rows[0]["date"], "prior_date": prior["date"], "value": change_value, "series": series_id, "name": "미 재무부 현금(TGA) 4주 변화"},
+            score_tga_change,
+            "USD bn / 4W", "TGA 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다.", source_url
         ),
     ]
 
@@ -1406,8 +1470,19 @@ def build_external_snapshot(quick_only: bool = False) -> dict[str, Any]:
 
     live_count = sum(1 for item in items if not item.get("cache_retained"))
     successful = sum(1 for row in provider_status if row.get("status") == "성공")
+    today_iso = datetime.now().strftime("%Y-%m-%d")
     if not economic_calendar:
         economic_calendar = previous.get("economic_calendar", [])
+    seen_cal: set[tuple[str, str]] = set()
+    filtered_cal: list[dict[str, Any]] = []
+    for ev in economic_calendar:
+        ev_date = str(ev.get("date") or "")[:10]
+        ev_name = str(ev.get("name") or "").strip()
+        if not ev_date or ev_date < today_iso or (ev_date, ev_name) in seen_cal:
+            continue
+        seen_cal.add((ev_date, ev_name))
+        filtered_cal.append(ev)
+    economic_calendar = sorted(filtered_cal, key=lambda r: str(r.get("date") or ""))
     snapshot: dict[str, Any] = {
         "generated_at": generated_at,
         "status": "완료" if live_count else "수집 실패",

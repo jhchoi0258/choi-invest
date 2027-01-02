@@ -47,29 +47,72 @@ def build_pwa_manifest(start_url: str = "/") -> dict[str, Any]:
     }
 
 
+def _collect_private_canary_strings() -> list[str]:
+    """Collect local personal strings (masked account numbers, custom holding notes/journal lessons) that must NEVER appear in public `docs/`."""
+    data_dir = BASE_DIR / "data"
+    forbidden: list[str] = []
+    cash_path = data_dir / "account_cash.json"
+    if cash_path.exists():
+        try:
+            cash_obj = json.loads(cash_path.read_text(encoding="utf-8"))
+            masked = str(cash_obj.get("account_masked") or "").strip()
+            if len(masked) >= 5:
+                forbidden.append(masked)
+        except (OSError, json.JSONDecodeError):
+            pass
+    for fname, keys in (
+        ("portfolio.json", ("thesis", "invalidation", "note")),
+        ("trade_journal.json", ("lesson", "reason", "mistake")),
+    ):
+        fpath = data_dir / fname
+        if not fpath.exists():
+            continue
+        try:
+            raw = json.loads(fpath.read_text(encoding="utf-8"))
+            rows = raw if isinstance(raw, list) else (raw.get("holdings") or raw.get("items") or [])
+            for r in rows:
+                if not isinstance(r, dict):
+                    continue
+                for k_name in keys:
+                    txt = str(r.get(k_name) or "").strip()
+                    if len(txt) >= 10:
+                        forbidden.append(txt)
+        except (OSError, json.JSONDecodeError):
+            pass
+    return list(dict.fromkeys(forbidden))
+
+
+def assert_no_private_leak(html_text: str, extra_forbidden: list[str] | None = None) -> None:
+    checks = _collect_private_canary_strings() + list(extra_forbidden or [])
+    for token in checks:
+        if token and token in html_text:
+            raise RuntimeError("공개 클라우드 발행본 개인정보 보호 검증 실패: 개인 메모 또는 계좌 식별 문자열이 감지되어 생성을 중단했습니다.")
+
+
 def export_mobile_bundle() -> dict[str, Any]:
     """
     Generate:
-      1) `exports/mobile_dashboard.html`: 100% standalone single HTML file (KakaoTalk / Drive / iCloud friendly)
+      1) `exports/mobile_dashboard.html`: Local-only standalone single HTML file (gitignored!)
       2) `docs/`: GitHub Pages / Cloudflare Pages ready static PWA site (`index.html`, `industry.html`, `manifest.webmanifest`, `app-icon.svg`)
-    Zero API keys or secrets are ever included.
+    Zero API keys, account numbers, holdings, or derived personal portfolio/journal data are ever included in `docs/`.
     """
     import app
 
     EXPORT_DIR.mkdir(exist_ok=True)
     DOCS_DIR.mkdir(exist_ok=True)
 
-    # 1. Single portable HTML file
+    # 1. Local-only single portable HTML file (gitignored)
     single_html = app.render_dashboard(mobile_standalone=True, industry_href="#tab-stocks")
     MOBILE_SINGLE_FILE.write_text(single_html, encoding="utf-8")
 
-    # 2. Cloud Static PWA site (docs/) — public_cloud=True scrubs personal holdings/cash/journal
+    # 2. Cloud Static PWA site (docs/) — public_cloud=True deep-sanitizes all personal data & derived metrics
     cloud_index = app.render_dashboard(
         mobile_standalone=True,
         industry_href="industry.html",
         pwa_relative=True,
         public_cloud=True,
     )
+    assert_no_private_leak(cloud_index)
     (DOCS_DIR / "index.html").write_text(cloud_index, encoding="utf-8")
     (DOCS_DIR / "app-icon.svg").write_text(APP_ICON_SVG, encoding="utf-8")
     (DOCS_DIR / "manifest.webmanifest").write_text(
@@ -82,11 +125,11 @@ def export_mobile_bundle() -> dict[str, Any]:
     )
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # Build standalone industry.html with embedded snapshot JSON so /industry also works when PC is off!
+    # Build standalone industry.html with embedded public snapshot JSON so /industry also works when PC is off!
     try:
         style = (BASE_DIR / "industry.css").read_text(encoding="utf-8")
         script = (BASE_DIR / "industry.js").read_text(encoding="utf-8")
-        ind_payload = json.dumps(app.industry_data(), ensure_ascii=False).replace("</", "<\\/")
+        ind_payload = json.dumps(app.industry_data(public_cloud=True), ensure_ascii=False).replace("</", "<\\/")
         offline_patch = (
             f"const __EMBEDDED_INDUSTRY__ = {ind_payload};\n"
             + script.replace(
@@ -98,7 +141,7 @@ def export_mobile_bundle() -> dict[str, Any]:
             .replace('href="/#', 'href="index.html#')
         )
         industry_static = f"""<!doctype html><html lang="ko"><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+        <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
         <title>산업·기업 연구실 · 모바일 클라우드판</title><style>{style}</style>
         <body data-font="md"><header><nav>
         <a class="back-pill" href="index.html">← 메인 전망판으로</a>
@@ -110,6 +153,7 @@ def export_mobile_bundle() -> dict[str, Any]:
         </div>
         </nav></header>
         <main>자료를 불러오는 중입니다…</main><dialog></dialog><script>{offline_patch}</script></body></html>"""
+        assert_no_private_leak(industry_static)
         (DOCS_DIR / "industry.html").write_text(industry_static, encoding="utf-8")
     except OSError:
         pass

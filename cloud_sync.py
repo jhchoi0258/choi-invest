@@ -36,6 +36,8 @@ FORBIDDEN_FILE_TOKENS = (
     "api_diagnostics",
     "alert_history",
     "cloud_sync_status",
+    "exports/",
+    "investment_direction_report_ko.xlsx",
 )
 
 FORBIDDEN_CONTENT_TOKENS = (

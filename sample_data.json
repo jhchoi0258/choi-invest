@@ -149,16 +149,16 @@
     "liquidity": [
       {
         "name": "US Net Liquidity 4W",
-        "value": 54.798,
+        "value": 32.616,
         "unit": "USD bn / 4W",
-        "score": 70,
-        "signal": "Net liquidity expanding",
+        "score": 58,
+        "signal": "Net liquidity stable",
         "last_updated": "2026-12-30",
         "source": "FRED",
         "source_url": "https://fred.stlouisfed.org/graph/?g=1AUrf",
         "official": true,
         "data_status": "최신",
-        "purpose": "연준 자산에서 역레포와 재무부 현금을 차감한 순유동성의 4주 변화를 봅니다."
+        "purpose": "연준 자산에서 역레포와 재무부 현금(동일 수요일 마감 잔액 기준)을 차감한 순유동성의 4주(28일) 변화를 봅니다."
       },
       {
         "name": "US HY OAS",
@@ -188,16 +188,16 @@
       },
       {
         "name": "Treasury Cash 20D Change",
-        "value": -63.27,
-        "unit": "USD bn / 20D",
+        "value": -19.476,
+        "unit": "USD bn / 4W",
         "score": 55,
         "signal": "Neutral",
         "last_updated": "2026-12-30",
         "source": "FRED",
-        "source_url": "https://fred.stlouisfed.org/series/WTREGEN",
+        "source_url": "https://fred.stlouisfed.org/series/WDTGAL",
         "official": true,
         "data_status": "최신",
-        "purpose": "TGA 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다."
+        "purpose": "TGA 4주(28일) 증가는 유동성 흡수, 감소는 공급 방향으로 해석합니다."
       },
       {
         "name": "US Trade Weighted Dollar 4W",
@@ -216,7 +216,7 @@
     "crypto": [
       {
         "name": "Bitcoin 200D Trend",
-        "value": 0.6915,
+        "value": 0.6934,
         "unit": "현재가/200일선",
         "score": 38,
         "signal": "Risk appetite weak",
@@ -229,7 +229,7 @@
       },
       {
         "name": "Stablecoin Supply Trend",
-        "value": -0.44,
+        "value": -0.42,
         "unit": "% 30D",
         "score": 46,
         "signal": "Slightly weakening",
@@ -419,16 +419,16 @@
       },
       {
         "name": "Treasury Cash Balance",
-        "value": 899.43,
+        "value": 925.189,
         "unit": "USD bn",
         "score": 50,
         "signal": "수준 확인",
         "last_updated": "2026-12-30",
         "source": "FRED",
-        "source_url": "https://fred.stlouisfed.org/series/WTREGEN",
+        "source_url": "https://fred.stlouisfed.org/series/WDTGAL",
         "official": true,
         "data_status": "최신",
-        "purpose": "미 재무부 일반계정 잔액으로 유동성 흡수 여력을 확인합니다."
+        "purpose": "미 재무부 일반계정(수요일 마감 잔액)으로 유동성 흡수 여력을 확인합니다."
       }
     ],
     "indices": [

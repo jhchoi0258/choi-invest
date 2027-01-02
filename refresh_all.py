@@ -178,7 +178,11 @@ def run_refresh_all() -> dict[str, Any]:
     execute("보유 포트폴리오 시세 동기화", sync_portfolio_prices, lambda value: value.get("updated", 0))
     execute("SEC·OpenDART 원문 재무", collect_regulatory_data, lambda value: len(value.get("items", [])))
     execute("관심종목 심층·수급 데이터", collect_deep_research, lambda value: len(value.get("items", [])))
-    execute("한·미 36대 주도주 스크리너", run_stock_screener, lambda value: value.get("scanned_count", 0))
+    execute(
+        "한·미 36대 주도주 스크리너",
+        lambda: run_stock_screener(load_analysis().get("sector_analysis")),
+        lambda value: value.get("scanned_count", 0),
+    )
     execute("10년 과거 데이터 백테스트", _ensure_fresh_backtest, lambda value: value.get("evaluated_weeks", 0))
     execute("Gemini AI 종합 분석", collect_ai_analysis, lambda value: 1 if value.get("status") == "완료" else 0)
 

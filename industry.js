@@ -61,17 +61,28 @@ function briefing() {
     <small>관측일 ${escapeText(r.date)} · ${link(r.source_url, r.source)} ${r.cache_retained ? "· 이전 캐시값" : ""}</small></div>`
   })
   const scenCards = topScens.map((s, idx) => `<div style="background:rgba(255,255,255,0.1);padding:0.9rem 1rem;border-radius:10px;border:1px solid rgba(255,255,255,0.18)">
-    <small style="color:#fde68a;font-weight:700">${idx + 1}순위 · 확률 ${escapeText(s.probability)}%</small>
+    <small style="color:#fde68a;font-weight:700">${idx + 1}순위 · 모형 비중 ${escapeText(s.probability)}%</small>
     <b style="display:block;font-size:1.02rem;color:#fff;margin:0.2rem 0">${escapeText(s.name)}</b>
     <small style="color:#dbeafe">${escapeText(s.cash_guide || "")}</small>
   </div>`).join("")
+  const todayIso = kstDay()
+  const upcomingCal = (snapshot.calendar || []).filter(e => String(e.date || "").slice(0, 10) >= todayIso)
+  const pastCal = (snapshot.calendar || []).filter(e => String(e.date || "").slice(0, 10) < todayIso)
+  const calHtml = (
+    (upcomingCal.length
+      ? upcomingCal.map(e => `<div class="story"><span class="badge gain">예정</span> ${escapeText(e.date)}<br><strong>${link(e.source_url, e.name)}</strong></div>`).join("")
+      : "<p>현재 예정된 주요 경제 발표 일정이 없습니다.</p>") +
+    (pastCal.length
+      ? `<details style="margin-top:0.5rem"><summary>최근 발표 완료 일정 (${pastCal.length}건)</summary>${pastCal.map(e => `<div class="story"><small>${escapeText(e.date)} · 발표 완료</small><br>${link(e.source_url, e.name)}</div>`).join("")}</details>`
+      : "")
+  )
   return `<section class="outlook"><small>시장 자료 수집 시각　${escapeText(snapshot.collected || "-")} · 729개 국면 시나리오 연동</small>
   <h1>${escapeText(fh.title || "금리·신용·시중 유동성은 어떻게 움직였나")}</h1>
   <p style="color:#dbeafe;margin-bottom:1rem">${escapeText(fh.meaning || "주식시장의 큰 물줄기를 결정하는 핵심 거시 지표와 유력 시나리오를 한눈에 점검합니다.")}</p>
   ${scenCards ? `<div class="grid" style="margin-bottom:1rem">${scenCards}</div>` : ""}
   <div class="grid">${highlights.map(r => `<div><small>${escapeText(r.name)}</small><h3>${escapeText(r.value)} ${escapeText(r.unit)}</h3><span>${escapeText(r.signal)} · ${escapeText(r.date)}</span></div>`).join("")}</div></section>
   <div class="split"><section><h2 class="rule">전체 지표별 최근 변화</h2><small style="margin-bottom:0.8rem">이 브라우저에서 열어 본 최근 30회 수집 기록 중 이전 관측값이 있으면 화살표(→)로 변화를 함께 보여줍니다.</small>${lines.join("") || "시장 자료가 없습니다."}</section>
-  <aside><div class="panel"><h2 style="margin-top:0" class="rule">📅 주요 경제 발표 일정</h2>${snapshot.calendar.map(e => `<div class="story">${escapeText(e.date)}<br><strong>${link(e.source_url, e.name)}</strong></div>`).join("") || "<p>저장된 경제 일정이 없습니다.</p>"}</div>
+  <aside><div class="panel"><h2 style="margin-top:0" class="rule">📅 주요 경제 발표 일정</h2>${calHtml}</div>
   <div class="panel" style="margin-top:1rem"><h2 style="margin-top:0" class="rule">🗞️ 수집일별 거시경제 뉴스</h2>${Object.keys(days).sort().reverse().map(day => {
     const hits = matches("금리|유동성|환율|유가|물가|yield|interest rate|liquidity|crude oil|inflation", day)
     return hits.length ? `<details style="margin-bottom:0.5rem"><summary>${dateLabel(day)} · ${hits.length}건</summary>${news(hits)}</details>` : ""
@@ -135,12 +146,12 @@ function mapView() {
     const domestic = rows.filter(c => c.market === "Korea").length
     const values = rows.map(c => c.month).filter(Number.isFinite)
     const total = values.reduce((sum, n) => sum + Math.round(n * 100), 0)
-    const avg = values.length ? pct(Math.round(total / values.length) / 100) : "—"
+    const avg = values.length ? `관심종목 ${values.length}개 평균 ${pct(Math.round(total / values.length) / 100)}` : "연결 관심종목 없음"
     return `<button class="industryLine" data-route="sector/${i}">
       <b style="font-size:1.05rem">${s[1]}</b>
-      <strong class="badge ${total < 0 ? "loss" : total > 0 ? "gain" : ""}">1개월 ${avg}</strong>
+      <strong class="badge ${values.length && total < 0 ? "loss" : values.length && total > 0 ? "gain" : ""}">1개월 ${avg}</strong>
       <span><b style="color:var(--ink)">${s[2]}</b><small>흐름: ${s[3]} · 핵심지표: ${s[4]}</small></span>
-      <small>관심기업: 국내 ${domestic} · 미국 ${rows.length - domestic}<br>오늘 기사 ${matches(s[5]).length}건</small>
+      <small>연결 관심기업: 국내 ${domestic} · 미국 ${rows.length - domestic}<br>선택일 기사 ${matches(s[5]).length}건</small>
     </button>`
   }).join("")).join("")
 }
@@ -233,12 +244,12 @@ function bindDirectory() {
             ${button("company/" + c.ticker, `${c.label} (${c.ticker})`, "primary")}
             <span class="badge ${(c.month || 0) >= 0 ? "gain" : "loss"}">1개월 ${pct(c.month)}</span>
           </div>
-          <small style="margin-top:0.45rem">${priceStr ? `현재가 <b>${escapeText(priceStr)}</b> · ` : ""}공시 매출 <b>${formatEasyMoney(c.revenue, isKr)}</b> (전년비 ${pct(c.revenue_yoy)})</small>
+          <small style="margin-top:0.45rem">${priceStr ? `현재가 <b>${escapeText(priceStr)}</b> · ` : ""}공시 매출${c.period_basis ? `(${escapeText(c.period_basis)})` : ""} <b>${formatEasyMoney(c.revenue, isKr)}</b> (전년비 ${pct(c.revenue_yoy)})</small>
           ${c.meaning ? `<p style="font-size:0.88rem;color:var(--ink);margin-top:0.45rem">💡 ${escapeText(c.meaning)}</p>` : ""}
         </div>
         <div>
           <div><strong>연결 산업 및 핵심 지표:</strong><br>${themes(c).map(s => `<span class="badge" style="margin:2px 4px 2px 0">${escapeText(s[1])}: ${escapeText(s[4])}</span>`).join("") || "공시 실적과 주가 추이 비교"}</div>
-          <small style="margin-top:0.35rem">다음 실적 예정: <b>${escapeText(c.earnings || "미정")}</b> · 선택일 관련 기사 <b>${mentions(c).length}건</b></small>
+          <small style="margin-top:0.35rem">다음 실적: <b>${escapeText(c.earnings ? (c.earnings_estimated ? `${c.earnings} (예정·추정)` : c.earnings) : "미정")}</b> · 선택일 관련 기사 <b>${mentions(c).length}건</b></small>
           ${c.events.length ? `<details style="margin-top:0.45rem;padding:0.5rem 0.75rem"><summary style="font-size:0.88rem">최근 공시 기록 (${c.events.length}건)</summary>${c.events.map(e => `<p style="font-size:0.85rem;margin:0.3rem 0">${escapeText(e.date)} · ${link(e.url, e.title || e.type)}</p>`).join("")}</details>` : ""}
         </div>
       </div>`
@@ -354,11 +365,12 @@ function company(c) {
   const related = sectors.flatMap((s, i) => s[6].split(" ").includes(c.ticker) ? [button("sector/" + i, "🏭 " + s[1])] : [])
   const list = mentions(c)
   const priceText = Number.isFinite(c.price) ? `${c.price.toLocaleString("ko-KR")} ${c.currency || (isKr ? "KRW" : "USD")}` : "확인 필요"
+  const earnText = c.earnings ? (c.earnings_estimated ? `${c.earnings} (정기시즌 추정)` : c.earnings) : "미정"
   return `<div class="panel" style="margin-bottom:1.2rem">
       <div class="row">
         <div>
           <h1>${escapeText(c.label)} <small style="display:inline;font-weight:500">(${escapeText(c.ticker)} · ${escapeText(c.name)})</small></h1>
-          <p style="margin:0">현재가 <b>${escapeText(priceText)}</b> · 최근 1개월 <span class="${(c.month || 0) >= 0 ? "gain" : "loss"}">${pct(c.month)}</span> · 다음 실적 예정 <b>${escapeText(c.earnings || "미정")}</b></p>
+          <p style="margin:0">현재가 <b>${escapeText(priceText)}</b> · 최근 1개월 <span class="${(c.month || 0) >= 0 ? "gain" : "loss"}">${pct(c.month)}</span> · 다음 실적 <b>${escapeText(earnText)}</b></p>
         </div>
         <div style="display:flex;gap:0.45rem;flex-wrap:wrap">
           ${related.join("")}
@@ -370,7 +382,7 @@ function company(c) {
     </div>
 
     <div class="panel" style="margin-bottom:1.2rem">
-      <div class="row"><h2 style="margin:0">📊 최근 공식 공시 실적 (읽기 쉬운 단위 변환)</h2><span>${escapeText(c.period || "기간 확인 필요")} · ${escapeText(c.statement_type || "")} · ${link(c.source_url, c.source || "공시 원문")}</span></div>
+      <div class="row"><h2 style="margin:0">📊 최근 공식 공시 실적 (${escapeText(c.period_basis || "공시 기준")})</h2><span>${escapeText(c.period || "기간 확인 필요")} · ${escapeText(c.statement_type || "")} · ${link(c.source_url, c.source || "공시 원문")}</span></div>
       <div class="grid" style="margin-top:0.9rem">
         ${[
           ["공시 매출액", formatEasyMoney(c.revenue, isKr)],
@@ -418,7 +430,10 @@ function sector(i) {
 
 function render() {
   const [route, id] = location.hash.slice(1).split("/")
-  if (route === "day" && Object.hasOwn(days, id)) selected = id
+  if ((route === "day" || route === "study") && Object.hasOwn(days, id)) {
+    selected = id
+    try { sessionStorage.setItem("industry.selected.day", id) } catch {}
+  }
   const item = companies.find(c => c.ticker === id)
   let tab = Number(route) || 0
   let html
@@ -506,7 +521,9 @@ async function start() {
     snapshot = data
     rememberMarket()
     days = data.days
-    selected = Object.keys(days).sort().pop()
+    let savedDay = ""
+    try { savedDay = sessionStorage.getItem("industry.selected.day") || "" } catch {}
+    selected = (savedDay && Object.hasOwn(days, savedDay)) ? savedDay : Object.keys(days).sort().pop()
     asOf = data.asOf
     companies = data.companies.map(c => ({ ...c, label: names[c.ticker] || c.name || c.ticker }))
     window.onhashchange = render

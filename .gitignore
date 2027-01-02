@@ -15,6 +15,11 @@ data/*_failed_*.json
 data/*.tmp
 data/*.xml
 
+# Local personal single-file, Excel, & CSV exports (docs/ is the sanitized public artifact)
+exports/
+reports/*.html
+investment_direction_report_ko.xlsx
+
 # Python bytecode, scratch node_modules & OS caches
 __pycache__/
 *.py[cod]

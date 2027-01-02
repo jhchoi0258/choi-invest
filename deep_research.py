@@ -7,9 +7,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # pragma: no cover
+    ZoneInfo = None  # type: ignore[assignment]
 
 from app_settings import get_api_key
 from investment_engine import load_analysis
@@ -84,35 +89,81 @@ def round_num(value: Any, digits: int = 2) -> Any:
         return value
 
 
+def _exchange_session_date(timestamp: int, symbol: str, tz_name: str = "") -> str:
+    if ZoneInfo is not None and tz_name:
+        try:
+            return datetime.fromtimestamp(int(timestamp), tz=ZoneInfo(tz_name)).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+    dt_utc = datetime.fromtimestamp(int(timestamp), tz=timezone.utc)
+    sym_up = symbol.upper()
+    if sym_up.endswith((".KS", ".KQ")) or sym_up in {"^KS11", "^KQ11"} or "Seoul" in tz_name:
+        return (dt_utc + timedelta(hours=9)).strftime("%Y-%m-%d")
+    if "London" in tz_name or sym_up == "KRW=X":
+        y = dt_utc.year
+        mar31 = datetime(y, 3, 31, 1, 0, tzinfo=timezone.utc)
+        bst_start = mar31 - timedelta(days=(mar31.weekday() + 1) % 7)
+        oct31 = datetime(y, 10, 31, 1, 0, tzinfo=timezone.utc)
+        bst_end = oct31 - timedelta(days=(oct31.weekday() + 1) % 7)
+        offset_h = 1 if bst_start <= dt_utc < bst_end else 0
+        return (dt_utc + timedelta(hours=offset_h)).strftime("%Y-%m-%d")
+    y = dt_utc.year
+    mar1 = datetime(y, 3, 1, 7, 0, tzinfo=timezone.utc)
+    first_sun_mar = mar1 + timedelta(days=(6 - mar1.weekday()) % 7)
+    dst_start = first_sun_mar + timedelta(days=7)
+    nov1 = datetime(y, 11, 1, 6, 0, tzinfo=timezone.utc)
+    dst_end = nov1 + timedelta(days=(6 - nov1.weekday()) % 7)
+    offset_h = -4 if dst_start <= dt_utc < dst_end else -5
+    return (dt_utc + timedelta(hours=offset_h)).strftime("%Y-%m-%d")
+
+
+def _compute_field_coverage(row: dict[str, Any]) -> int:
+    has_pe = row.get("forward_pe") not in (None, "") or row.get("trailing_pe") not in (None, "")
+    other_fields = [
+        "price",
+        "price_to_book",
+        "profit_margin",
+        "revenue_growth",
+        "return_on_equity",
+        "debt_to_equity",
+        "current_ratio",
+        "beta",
+        "earnings_date",
+    ]
+    present = (1 if has_pe else 0) + sum(row.get(k_f) not in (None, "") for k_f in other_fields)
+    return round(present / (1 + len(other_fields)) * 100)
+
+
 def chart_metrics(symbol: str) -> dict[str, Any]:
     payload = yahoo_chart(symbol)
     result = payload["chart"]["result"][0]
+    meta_tz = str((result.get("meta") or {}).get("exchangeTimezoneName") or "")
     quote = result["indicators"]["quote"][0]
     timestamps = result.get("timestamp") or []
-    history: list[dict[str, Any]] = []
+    by_date: dict[str, dict[str, Any]] = {}
     for index, timestamp in enumerate(timestamps):
         close = (quote.get("close") or [])[index] if index < len(quote.get("close") or []) else None
         if close is None:
             continue
-        history.append(
-            {
-                "date": datetime.fromtimestamp(int(timestamp)).strftime("%Y-%m-%d"),
-                "open": round_num((quote.get("open") or [])[index]) if index < len(quote.get("open") or []) else None,
-                "high": round_num((quote.get("high") or [])[index]) if index < len(quote.get("high") or []) else None,
-                "low": round_num((quote.get("low") or [])[index]) if index < len(quote.get("low") or []) else None,
-                "close": round_num(close),
-                "volume": round_num((quote.get("volume") or [])[index], 0) if index < len(quote.get("volume") or []) else None,
-            }
-        )
+        day_str = _exchange_session_date(int(timestamp), symbol, meta_tz)
+        by_date[day_str] = {
+            "date": day_str,
+            "open": round_num((quote.get("open") or [])[index]) if index < len(quote.get("open") or []) else None,
+            "high": round_num((quote.get("high") or [])[index]) if index < len(quote.get("high") or []) else None,
+            "low": round_num((quote.get("low") or [])[index]) if index < len(quote.get("low") or []) else None,
+            "close": round_num(close),
+            "volume": round_num((quote.get("volume") or [])[index], 0) if index < len(quote.get("volume") or []) else None,
+        }
+    history = [by_date[d] for d in sorted(by_date)]
     closes = [float(row["close"]) for row in history]
     if not closes:
         return {}
     last = closes[-1]
 
     def ret(days: int) -> Any:
-        if len(closes) <= days or closes[-days] == 0:
+        if len(closes) <= days or closes[-days - 1] == 0:
             return None
-        return round((last / closes[-days] - 1) * 100, 2)
+        return round((last / closes[-days - 1] - 1) * 100, 2)
 
     sma50 = sum(closes[-50:]) / min(50, len(closes))
     sma200 = sum(closes[-200:]) / min(200, len(closes))
@@ -125,10 +176,12 @@ def chart_metrics(symbol: str) -> dict[str, Any]:
     volatility = None
     if returns:
         mean = sum(returns) / len(returns)
-        variance = sum((row - mean) ** 2 for row in returns) / len(returns)
+        variance = sum((row - mean) ** 2 for row in returns) / max(1, len(returns) - 1) if len(returns) > 1 else 0.0
         volatility = round((variance ** 0.5) * (252 ** 0.5) * 100, 2)
     return {
         "price": round_num(last),
+        "chart_close": round_num(last),
+        "chart_as_of": history[-1]["date"],
         "return_1m": ret(21),
         "return_3m": ret(63),
         "return_6m": ret(126),
@@ -233,8 +286,8 @@ def finnhub_bundle(symbol: str, api_key: str) -> dict[str, Any]:
         "exchange": profile.get("exchange") or "US",
         "market_cap": round_num(profile.get("marketCapitalization") * 1_000_000 if profile.get("marketCapitalization") else None),
         "price": quote.get("c"),
-        "trailing_pe": metric.get("peNormalizedAnnual") or metric.get("peBasicExclExtraTTM"),
-        "forward_pe": metric.get("forwardPE") or metric.get("peTTM"),
+        "trailing_pe": metric.get("peTTM") or metric.get("peNormalizedAnnual") or metric.get("peBasicExclExtraTTM"),
+        "forward_pe": metric.get("forwardPE"),
         "price_to_book": metric.get("pbAnnual") or metric.get("pbQuarterly"),
         "enterprise_to_ebitda": metric.get("evEbitdaTTM") or metric.get("enterpriseValueEbitdaAnnual"),
         "beta": metric.get("beta"),
@@ -339,8 +392,6 @@ def collect_ticker(symbol: str, name: str = "", fast_quotes_only: bool = False) 
                     row["price"] = us_q["price"]
                 if row.get("trailing_pe") in (None, "") and us_q.get("per"):
                     row["trailing_pe"] = us_q["per"]
-                if row.get("forward_pe") in (None, "") and us_q.get("per"):
-                    row["forward_pe"] = us_q["per"]
                 if row.get("price_to_book") in (None, "") and us_q.get("pbr"):
                     row["price_to_book"] = us_q["pbr"]
                 if row.get("market_cap") in (None, "") and us_q.get("market_cap"):
@@ -359,8 +410,6 @@ def collect_ticker(symbol: str, name: str = "", fast_quotes_only: bool = False) 
                 row["price"] = kis_q["price"]
             if row.get("trailing_pe") in (None, "") and kis_q.get("per"):
                 row["trailing_pe"] = kis_q["per"]
-            if row.get("forward_pe") in (None, "") and kis_q.get("per"):
-                row["forward_pe"] = kis_q["per"]
             if row.get("price_to_book") in (None, "") and kis_q.get("pbr"):
                 row["price_to_book"] = kis_q["pbr"]
             if row.get("market_cap") in (None, "") and kis_q.get("market_cap"):
@@ -425,11 +474,7 @@ def collect_ticker(symbol: str, name: str = "", fast_quotes_only: bool = False) 
             "label": c_label,
             "tone": c_tone,
         }
-    core_fields = [
-        "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
-        "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
-    ]
-    row["field_coverage"] = round(sum(row.get(key) not in (None, "") for key in core_fields) / len(core_fields) * 100)
+    row["field_coverage"] = _compute_field_coverage(row)
     if not row.get("price"):
         raise RuntimeError("현재가와 차트 데이터를 수집하지 못했습니다.")
     return row
@@ -467,6 +512,13 @@ def merge_recent_detail_cache(current: dict[str, Any], previous: dict[str, Any])
     retained: list[str] = []
     for field in DEEP_CACHE_FIELDS:
         if current.get(field) in (None, "", {}) and previous.get(field) not in (None, "", {}):
+            if field == "forward_pe":
+                if (
+                    previous.get("forward_pe") == previous.get("trailing_pe")
+                    and "Yahoo Finance +" not in str(previous.get("source") or "")
+                    and "Finnhub" not in str(previous.get("source") or "")
+                ):
+                    continue
             if field == "earnings_date" and (
                 previous.get("earnings_estimated")
                 or (
@@ -481,11 +533,7 @@ def merge_recent_detail_cache(current: dict[str, Any], previous: dict[str, Any])
         current["cached_fields"] = retained
         current["cached_fields_as_of"] = previous.get("updated_at")
         current["source"] = f"{current.get('source', '')} + 직전 상세 캐시".strip(" +")
-    core_fields = [
-        "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
-        "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
-    ]
-    current["field_coverage"] = round(sum(current.get(key) not in (None, "") for key in core_fields) / len(core_fields) * 100)
+    current["field_coverage"] = _compute_field_coverage(current)
     return current
 
 
@@ -531,6 +579,8 @@ def enrich_from_regulatory_filing(current: dict[str, Any], reg_row: dict[str, An
     _fill("earnings_growth", reg_row.get("net_income_yoy"))
     _fill("return_on_equity", reg_row.get("roe"))
     _fill("free_cashflow", reg_row.get("free_cashflow"))
+    _fill("annualized_fcf", reg_row.get("annualized_fcf"))
+    _fill("fcf_ocf_ratio", reg_row.get("fcf_ocf_ratio"))
     _fill("current_ratio", reg_row.get("current_ratio"))
     if current.get("earnings_date") in (None, "") and str(current.get("ticker", "")).upper().endswith((".KS", ".KQ")):
         current["earnings_date"] = estimate_kr_next_earnings_date()
@@ -550,11 +600,7 @@ def enrich_from_regulatory_filing(current: dict[str, Any], reg_row: dict[str, An
         reg_src = str(reg_row.get("source") or "공시 원문")
         if reg_src not in str(current.get("source") or ""):
             current["source"] = f"{current.get('source', '')} + {reg_src}".strip(" +")
-    core_fields = [
-        "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
-        "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
-    ]
-    current["field_coverage"] = round(sum(current.get(key) not in (None, "") for key in core_fields) / len(core_fields) * 100)
+    current["field_coverage"] = _compute_field_coverage(current)
     return current
 
 
@@ -608,11 +654,7 @@ def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> di
                     if emp_beta is not None:
                         row["beta"] = emp_beta
                 row = merge_recent_detail_cache(row, previous_by_ticker.get(ticker, {}))
-                core_fields = [
-                    "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
-                    "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
-                ]
-                row["field_coverage"] = round(sum(row.get(k_f) not in (None, "") for k_f in core_fields) / len(core_fields) * 100)
+                row["field_coverage"] = _compute_field_coverage(row)
                 items.append(row)
                 transient = str(row.get("finnhub_warning", ""))
                 if transient and any(endpoint in transient for endpoint in ["stock/metric", "stock/profile2", "quote", "calendar/earnings"]):

@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import email.utils
 import re
 from collections import Counter
+from datetime import datetime, timedelta, timezone
 from typing import Any
+
+KST_TZ = timezone(timedelta(hours=9))
 
 
 STOPWORDS = {
@@ -222,10 +226,57 @@ def _classify_theme(title: str, summary: str, category_hint: str) -> str:
     return "global_geopolitics"
 
 
+def _normalize_published_kst(value: Any) -> str:
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    if re.match(r"^\d{4}-\d{2}-\d{2}$", raw):
+        return raw
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(KST_TZ)
+        return dt.strftime("%Y-%m-%d")
+    except ValueError:
+        pass
+    try:
+        dt = email.utils.parsedate_to_datetime(raw)
+        if dt.tzinfo is not None:
+            dt = dt.astimezone(KST_TZ)
+        return dt.strftime("%Y-%m-%d")
+    except (TypeError, ValueError):
+        pass
+    m = re.search(r"(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})", raw)
+    if m:
+        return f"{int(m.group(1)):04d}-{int(m.group(2)):02d}-{int(m.group(3)):02d}"
+    return raw[:10]
+
+
+def _filing_identity(item: dict[str, Any]) -> str:
+    url = str(item.get("url") or "")
+    source = str(item.get("source") or "").lower()
+    cat = str(item.get("category") or "").lower()
+    title = _clean(item.get("title"))
+    rcp_match = re.search(r"rcpNo=(\d+)", url)
+    if rcp_match:
+        return f"dart:{rcp_match.group(1)}"
+    sec_match = re.search(r"/edgar/data/(\d+)/(\d+)/", url)
+    if sec_match:
+        return f"sec:{sec_match.group(1)}:{sec_match.group(2)}"
+    if "opendart" in source or "sec" in source or "disclosure" in cat:
+        corp_match = re.match(r"^\[([^\]]+)\]", title)
+        pub = _normalize_published_kst(item.get("published"))
+        if corp_match:
+            return f"filing:{corp_match.group(1).strip()}:{title}:{pub}"
+        if url:
+            return f"filing:{url}"
+    return ""
+
+
 def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """
-    Read every article's title & summary, group near-identical wire stories into single event clusters,
-    and keep representative title, summary synthesis, coverage count, and aggregated stance.
+    Read every article's title & summary, group near-identical wire stories into single event clusters
+    deterministically (100% PYTHONHASHSEED-invariant), while keeping distinct corporate filings separate.
     """
     usable = [
         item for item in items
@@ -234,22 +285,35 @@ def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         and _clean(item.get("title"))
         and "수집 실패" not in str(item.get("title"))
     ]
-    # Sort by impact_score descending so the highest-quality article leads each cluster
-    usable.sort(key=lambda x: float(x.get("impact_score") or 0), reverse=True)
+    usable.sort(
+        key=lambda x: (
+            -float(x.get("impact_score") or 0),
+            _normalize_published_kst(x.get("published")),
+            _clean(x.get("title")),
+            str(x.get("url") or ""),
+        )
+    )
 
     clusters: list[dict[str, Any]] = []
     for item in usable:
         title = _clean(item.get("title"))
         summary = _clean(item.get("summary"))
         tokens = _tokenize_for_similarity(title, summary)
+        filing_id = _filing_identity(item)
         matched_cluster = None
         for cl in clusters:
+            if filing_id or cl["filing_id"]:
+                if filing_id and filing_id == cl["filing_id"]:
+                    matched_cluster = cl
+                    break
+                continue
             if _similarity(tokens, cl["tokens"]) >= 0.40:
                 matched_cluster = cl
                 break
         if matched_cluster is not None:
             matched_cluster["articles"].append(item)
-            matched_cluster["tokens"] |= set(list(tokens)[:8])
+            # Sorted deterministic token union prevents PYTHONHASHSEED order drift!
+            matched_cluster["tokens"] |= set(sorted(tokens)[:8])
             matched_cluster["sources"].add(str(item.get("source") or "언론"))
             st = str(item.get("stance") or "중립")
             matched_cluster["stance_counts"][st] += 1
@@ -260,12 +324,13 @@ def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
             clusters.append(
                 {
                     "lead": item,
+                    "filing_id": filing_id,
                     "title": title,
                     "best_summary": summary,
                     "url": item.get("url", ""),
-                    "published": str(item.get("published") or "")[:10],
+                    "published": _normalize_published_kst(item.get("published")),
                     "impact_score": float(item.get("impact_score") or 0),
-                    "tokens": tokens,
+                    "tokens": set(sorted(tokens)),
                     "articles": [item],
                     "sources": {str(item.get("source") or "언론")},
                     "stance_counts": Counter({st: 1}),
@@ -284,10 +349,16 @@ def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         else:
             cl["stance"] = lead_stance
         cl["coverage_count"] = len(cl["articles"])
-        # Boost priority slightly when multiple distinct outlets report the same major issue
         cl["cluster_score"] = round(min(99.0, cl["impact_score"] + min(12, (cl["coverage_count"] - 1) * 2.5)), 1)
 
-    clusters.sort(key=lambda c: (c["cluster_score"], c["coverage_count"]), reverse=True)
+    clusters.sort(
+        key=lambda c: (
+            -c["cluster_score"],
+            -c["coverage_count"],
+            c["title"],
+            c["url"],
+        )
+    )
     return clusters
 
 
@@ -319,7 +390,7 @@ def _extract_top_keywords(clusters: list[dict[str, Any]], limit: int = 6) -> lis
     freq: Counter[str] = Counter()
     for cl in clusters:
         weight = max(1, min(4, cl["coverage_count"]))
-        for tok in cl["tokens"]:
+        for tok in sorted(cl["tokens"]):
             if len(tok) < 2 or tok.isdigit() or tok in STOPWORDS:
                 continue
             if tok.isascii() and len(tok) <= 3 and tok not in ALLOWED_SHORT_EN_KEYWORDS:
@@ -328,7 +399,8 @@ def _extract_top_keywords(clusters: list[dict[str, Any]], limit: int = 6) -> lis
             if canon in STOPWORDS:
                 continue
             freq[canon] += weight
-    return [word for word, _ in freq.most_common(limit)]
+    ordered = sorted(freq.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [word for word, _ in ordered[:limit]]
 
 
 def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[str, Any]]) -> dict[str, Any]:
@@ -463,6 +535,13 @@ def build_thematic_news_synthesis(
     clusters = _cluster_articles(items)
     total_articles = sum(c["coverage_count"] for c in clusters)
     total_issues = len(clusters)
+    with_summary_count = sum(
+        1
+        for cl in clusters
+        for art in cl["articles"]
+        if len(_clean(art.get("summary"))) >= 15
+    )
+    headline_only_count = max(0, total_articles - with_summary_count)
 
     by_theme: dict[str, list[dict[str, Any]]] = {t["id"]: [] for t in THEME_DEFINITIONS}
     for cl in clusters:
@@ -524,15 +603,20 @@ def build_thematic_news_synthesis(
             mood_phrase = f"우호 보도({total_pos}건)와 주의 보도({total_cau}건)가 팽팽히 맞서는 '재료 혼조' 분위기"
             advice_phrase = "호재와 악재가 업종별로 뚜렷이 갈리고 있으므로 시장 전체를 한 방향으로 단정하기보다 아래 분야별 종합의견을 보고 순풍이 부는 업종만 선별적으로 접근하세요."
 
-        overall_title = f"원문 기사 {total_articles}건 전수 판독 → 중복 {max(0, total_articles - total_issues)}건 통합 → 고유 핵심이슈 {total_issues}개 ({len(themes)}대 분야 종합의견)"
+        overall_title = (
+            f"수집 기사·공시 {total_articles}건(요약 포함 {with_summary_count}건·제목 {headline_only_count}건) 분류 → "
+            f"중복 {max(0, total_articles - total_issues)}건 통합 → 고유 이슈 {total_issues}개 ({len(themes)}대 분야)"
+        )
         overall_opinion = (
-            f"오늘 수집된 전체 기사를 하나씩 대조해 같은 사건의 중복 기사를 묶어 분석한 결과, 현재 언론과 시장의 관심은 "
+            f"수집된 기사·공시의 제목과 요약문을 대조해 동일 사안의 중복 보도를 묶어 집계한 결과, 현재 언론과 시장의 관심은 "
             f"{', '.join(most_discussed)} 순으로 집중되어 있으며 전체 논조는 {mood_phrase}입니다. "
-            f"가장 많이 보도된 대표 이슈는 {', '.join(top3_headlines)}입니다. {advice_phrase}"
+            f"가장 많이 다뤄진 대표 이슈는 {', '.join(top3_headlines)}입니다. {advice_phrase}"
         )
 
     return {
         "total_articles": total_articles,
+        "with_summary_count": with_summary_count,
+        "headline_only_count": headline_only_count,
         "unique_issues": total_issues,
         "duplicate_collapsed": max(0, total_articles - total_issues),
         "supportive_total": total_pos,

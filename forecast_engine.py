@@ -119,16 +119,16 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
     if cpi is not None and cpi >= 3.2:
         if oil_ratio is not None and oil_ratio <= 0.97:
             infl_meaning = (
-                f"미국 소비자물가({cpi:.1f}%)는 목표치(2%)보다 아직 높지만, 국제유가({oil_ratio:.2f}배)가 장기 평균 아래로 안정되어 추가 원가 인플레이션 충격은 제한적입니다. "
+                f"미국 소비자물가(CPI {cpi:.1f}%, 연준 공식 목표는 PCE 2% 기준)는 아직 높은 편이지만, 국제유가({oil_ratio:.2f}배)가 장기 평균 아래로 안정되어 추가 원가 인플레이션 충격은 제한적입니다. "
                 "가격 결정력이 높은 우량 기업이 유리합니다."
             )
         else:
             infl_meaning = (
-                f"미국 소비자물가({cpi:.1f}%)가 목표치(2%)보다 아직 높아 금리가 쉽게 내려가지 못하는 '끈적한 물가' 상태입니다. "
+                f"미국 소비자물가(CPI {cpi:.1f}%, 연준 공식 목표는 PCE 2% 기준)가 아직 높아 금리가 쉽게 내려가지 못하는 '끈적한 물가' 상태입니다. "
                 "가격 결정력이 있는 독점적 기업이 원가 상승을 이겨냅니다."
             )
     elif cpi is not None:
-        infl_meaning = f"물가 상승률({cpi:.1f}%)이 안정권에 가까워져 중앙은행이 시장에 우호적으로 대응할 여지가 넓어졌습니다."
+        infl_meaning = f"소비자물가 상승률(CPI {cpi:.1f}%, 연준 목표 PCE 2% 참고)이 안정권에 가까워져 중앙은행이 시장에 우호적으로 대응할 여지가 넓어졌습니다."
     else:
         infl_meaning = "물가와 국제유가 흐름을 통해 기업 원가 부담과 금리 방향을 함께 확인하는 지표입니다."
     infl_fig = " · ".join(
@@ -557,6 +557,20 @@ def simulate_scenarios(drivers: list[dict[str, Any]], analysis: dict[str, Any]) 
         l = driver_by_id.get("liquidity", {})
         s = driver_by_id.get("sentiment", {})
         f = driver_by_id.get("fx", {})
+        tail_prob = normalized.get("credit_liquidity_shock", 0.0)
+        if tail_prob >= 20.0:
+            tail_why = (
+                f"금리·물가·신용·변동성 지표가 동시에 악화되어 복합 신용·유동성 경색 모형 비중({tail_prob:.1f}% · {l.get('key_figure')})이 최상위 경계 구간으로 치솟았습니다. "
+                "현금 비중 확대와 손절 기준 준수를 최우선으로 두어야 합니다."
+            )
+        elif tail_prob >= 10.0:
+            tail_why = (
+                f"신용·변동성({l.get('key_figure')}) 긴장도가 평소보다 높아져 복합 유동성 충격 비중({tail_prob:.1f}%)이 유의미하게 상승했습니다. "
+                "레버리지를 피하고 현금 완충력을 점검해야 합니다."
+            )
+        else:
+            tail_why = f"현재 신용·변동성({l.get('key_figure')}) 기준 모형 상대 비중({tail_prob:.1f}%)은 낮지만, 돌발 충격 시 계좌 생존을 위해 항상 대비해야 할 꼬리위험입니다."
+
         reasons = {
             "higher_longer_quality": f"현재 금리·물가({r.get('key_figure')})는 부담스럽지만, 신용·자금 여건({l.get('key_figure')})과 경기 체력이 안정적이어서 폭락보다 우량 실적주 선별 장세가 나타날 조건이 가장 강합니다.",
             "rate_valuation_digestion": f"금리 압력({r.get('key_figure')}) 대비 주요 지수와 기술주 가격 부담이 누적되어 단기 숨고르기가 나타날 개연성이 높습니다.",
@@ -567,11 +581,11 @@ def simulate_scenarios(drivers: list[dict[str, Any]], analysis: dict[str, Any]) 
             "growth_scare_defensive": f"고용·실물 경기({g.get('key_figure')})가 예상보다 빠르게 식을 경우 시장의 관심이 금리보다 실적 둔화 우려로 옮겨갈 수 있습니다.",
             "dollar_easing_kr_catchup": f"달러 강세가 진정({f.get('key_figure')})될 경우 상대적으로 덜 오른 한국 우량주로 수급이 유입될 여지가 있습니다.",
             "event_flush_reset": "주요 경제지표 및 실적 발표 일정과 뉴스 경계감이 맞물려 단기 변동성 소화 후 방향을 잡을 가능성을 반영했습니다.",
-            "credit_liquidity_shock": f"현재 신용·변동성({l.get('key_figure')}) 기준 즉시 발생 확률은 낮지만, 돌발 충격 시 계좌 생존을 위해 항상 대비해야 할 꼬리위험입니다.",
+            "credit_liquidity_shock": tail_why,
         }
-        return reasons.get(key, "6대 거시·수급·심리 축의 결합 확률 분포에서 도출된 시나리오입니다.")
+        return reasons.get(key, "6대 거시·수급·심리 축의 상태 점수 분포에서 도출된 시나리오입니다.")
 
-    ranked_keys = sorted(normalized.keys(), key=lambda k: normalized[k], reverse=True)
+    ranked_keys = sorted(normalized.keys(), key=lambda k: (-normalized[k], k))
     all_rows = []
     for idx, key in enumerate(ranked_keys):
         meta = SCENARIO_CATALOG[key]
@@ -586,20 +600,24 @@ def simulate_scenarios(drivers: list[dict[str, Any]], analysis: dict[str, Any]) 
             }
         )
 
-    top_scenarios = [row for row in all_rows if row["id"] != "credit_liquidity_shock"][:4]
+    # Unified ranking: never hide credit_liquidity_shock when crisis inputs push it into Top 4!
+    top_scenarios = all_rows[:4]
     for idx, row in enumerate(top_scenarios):
-        row["rank_label"] = "1순위 · 가장 유력한 기본 시나리오" if idx == 0 else f"{idx + 1}순위 유력 시나리오"
+        row["rank_label"] = "1순위 · 가장 높은 모형 가중 시나리오" if idx == 0 else f"{idx + 1}순위 시나리오"
 
     tail_row = next((row for row in all_rows if row["id"] == "credit_liquidity_shock"), all_rows[-1])
+    tail_in_top = any(row["id"] == "credit_liquidity_shock" for row in top_scenarios)
     indep_tail_pct = round(indep_tail_mass / max(1e-9, indep_total_mass) * 100.0, 1)
     return {
         "evaluated_combinations": total_paths,
         "archetype_count": len(SCENARIO_CATALOG),
-        "correlation_model": "6×6 거시 동조화 행렬(금리·물가·환율·신용·VIX 연쇄 반응) + 복합 위기 팻테일(Fat-Tail) 보정 적용",
+        "weight_terminology": "모형 상대 가중치(6축 휴리스틱 상태 분포 기반, 통계적 실측 확률 아님)",
+        "correlation_model": "6×6 거시 동조화 커널(금리·물가·환율·신용·VIX 연쇄 반응) + 복합 위기 꼬리 가중 보정(휴리스틱 시나리오 모형)",
         "independent_tail_pct": indep_tail_pct,
         "correlated_tail_pct": tail_row["probability"],
         "top_scenarios": top_scenarios,
         "tail_risk": tail_row,
+        "tail_in_top_scenarios": tail_in_top,
         "all_scenarios": all_rows,
     }
 
@@ -651,10 +669,15 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
             parts.append(f"본업 영업이익률이 {op_margin:.1f}% 수준으로 확인됩니다.")
 
         if margin_mom is not None and q_op_margin is not None:
+            margin_basis_lbl = (
+                "전년 동기 대비"
+                if str(filing.get("margin_momentum_basis") or "") in {"yoy_quarter", "yoy_annual"}
+                else "올해 누적 평균 대비"
+            )
             if margin_mom >= 1.5:
-                parts.append(f"특히 가장 최근 분기(3개월 단독) 영업이익률이 {q_op_margin:.1f}%로 연 누적 대비 {margin_mom:+.1f}%p 높아져 분기 이익 모멘텀이 가속 중입니다.")
+                parts.append(f"특히 가장 최근 분기(3개월 단독) 영업이익률이 {q_op_margin:.1f}%로 {margin_basis_lbl} {margin_mom:+.1f}%p 높아져 분기 이익 모멘텀이 개선 중입니다.")
             elif margin_mom <= -2.0:
-                parts.append(f"최근 분기(3개월 단독) 영업이익률({q_op_margin:.1f}%)이 연 누적 대비 {margin_mom:+.1f}%p 낮아져 단기 마진 둔화 여부를 다음 실적에서 점검해야 합니다.")
+                parts.append(f"최근 분기(3개월 단독) 영업이익률({q_op_margin:.1f}%)이 {margin_basis_lbl} {margin_mom:+.1f}%p 낮아져 단기 마진 둔화 여부를 다음 실적에서 점검해야 합니다.")
 
         if dist_200 is not None:
             if dist_200 > 22:
@@ -701,13 +724,15 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
 
         stock_scenarios = [
             {
-                "type": "기본·유력",
-                "tone": "caution" if p_base >= p_bull else "neutral",
-                "name": "실적 확인하며 박스권·완만한 우상향",
+                "base_type": "박스권·확인",
+                "type": "박스권·확인",
+                "tone": "caution",
+                "name": "실적 확인하며 박스권·완만한 흐름",
                 "prob": p_base,
                 "desc": f"단기 급등락보다 {band_text} 범위 내에서 매물을 소화하며 다음 분기 실적을 확인하는 흐름",
             },
             {
+                "base_type": "긍정 돌파",
                 "type": "긍정 돌파",
                 "tone": "positive",
                 "name": "실적·수급 호조로 전고점 상승 시도",
@@ -715,14 +740,16 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
                 "desc": "업황 수요 강세와 금리 안정이 맞물리며 기관·외국인 매수세로 추세가 한 단계 레벨업되는 흐름",
             },
             {
+                "base_type": "하방 주의",
                 "type": "하방 주의",
                 "tone": "negative",
                 "name": "거시 역풍·차익실현에 따른 가격 조정",
                 "prob": p_bear,
-                "desc": "금리 부담이나 실적 기대치 미달로 200일선 부근까지 지지력을 테스트하러 내려오는 흐름",
+                "desc": "금리 부담이나 실적 기대치 미달로 주요 지지선 부근까지 지지력을 테스트하러 내려오는 흐름",
             },
         ]
-        stock_scenarios.sort(key=lambda x: x["prob"], reverse=True)
+        stock_scenarios.sort(key=lambda x: (-x["prob"], x["base_type"]))
+        stock_scenarios[0]["type"] = f"1순위 · {stock_scenarios[0]['base_type']}"
 
         outlooks[ticker] = {
             "plain_meaning": plain_meaning,
@@ -741,42 +768,61 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
 
     top1 = simulation["top_scenarios"][0]
     top2 = simulation["top_scenarios"][1] if len(simulation["top_scenarios"]) > 1 else top1
-    decision_status = str((analysis.get("decision_center") or {}).get("status") or "미평가")
+    decision_center = analysis.get("decision_center") or {}
+    decision_status = str(decision_center.get("status") or "미평가")
+    is_hold_gate = "보류" in decision_status
     market = analysis.get("market")
-    m_score = float(getattr(market, "score", 50.0) or 50.0)
+    raw_m_score = getattr(market, "score", None)
+    m_score = float(raw_m_score) if raw_m_score is not None else 50.0
 
     strongest = max(drivers, key=lambda d: d["score"])
     weakest = min(drivers, key=lambda d: d["score"])
 
-    if "보류" in decision_status:
-        headline_title = f"[데이터 갱신 권장] 참고 시나리오는 「{top1['name']}」 ({top1['probability']}%) 입니다"
+    if is_hold_gate:
+        headline_title = "[판단 보류 · 데이터 갱신 필요] 최신 유효 지표 확보 전 신규 매수·비중 확대를 중단합니다"
         headline_meaning = (
-            "일부 데이터 갱신이 필요해 신규 매수 문구는 보류된 상태입니다. "
-            f"직전 수집 데이터 기준으로는 '{strongest['title'][2:]}'({strongest['score']}점)이 버팀목이고 "
-            f"'{weakest['title'][2:]}'({weakest['score']}점)이 부담 요인입니다. [전체 정보 새로고침] 후 최신 시나리오를 확인하세요."
+            f"{decision_center.get('guidance') or '데이터 수집 공백이나 기한 만료가 감지되어 투자 비중 권고를 보류했습니다.'} "
+            f"직전 수집본 참고 시나리오는 「{top1['name']}」(모형 비중 {top1['probability']}%)이나, [전체 정보 새로고침]으로 최신 지표를 확인한 뒤 판단하세요."
         )
+        effective_cash_guide = "판단 보류 — 데이터 갱신 및 원문 확인 전 신규 비중 조정 보류"
+        quick_3lines = [
+            f"① 현재 운용 판단: {effective_cash_guide}",
+            "② 우선 확인 조치: 상단 [전체 정보 새로고침] 실행 및 4번 탭 데이터 수집·API 연결 상태를 먼저 복구하세요.",
+            "③ 오늘 피할 행동: 지연·누락된 지표를 근거로 한 신규 매수나 종목 추격 진입을 삼가세요.",
+        ]
+        action_takeaway = {
+            "badge": "실전 행동 결론",
+            "tone": "negative",
+            "title": effective_cash_guide,
+            "meaning": "데이터 수집·유효성 기준이 충족될 때까지 기존 보유 현황과 공식 공시 원문 점검만 허용됩니다.",
+        }
     else:
-        headline_title = f"현재 가장 유력한 흐름은 「{top1['name']}」 ({top1['probability']}%) 입니다"
+        headline_title = f"현재 모형 가중 1순위 흐름은 「{top1['name']}」 (비중 {top1['probability']}%) 입니다"
         headline_meaning = (
             f"지금 시장은 '{strongest['title'][2:]}'({strongest['score']}점)이 버팀목이 되는 반면, "
             f"'{weakest['title'][2:]}'({weakest['score']}점)이 발목을 잡는 구조입니다. "
-            f"따라서 1순위 시나리오({top1['probability']}%)와 2순위 '{top2['name']}'({top2['probability']}%)를 함께 염두에 두고 대응하는 것이 가장 현명합니다."
+            f"따라서 1순위 시나리오(모형 비중 {top1['probability']}%)와 2순위 '{top2['name']}'({top2['probability']}%)를 함께 염두에 두고 대응하는 것이 가장 현명합니다."
         )
-
-    sectors = analysis.get("sector_analysis") or []
-    lead_sectors = [s.get("name") for s in sectors[:2] if s.get("name")]
-    screener_items = ((analysis.get("screener") or {}).get("items") or [])
-    lead_picks = [f"{r.get('name')}(타이밍 {r.get('discovery_score')}점)" for r in screener_items if r.get("signal_tone") == "positive"][:3]
-
-    quick_3lines = [
-        f"① 자산 배분 원칙: {top1['cash_guide']}",
-        f"② 우선 주목 대상: {', '.join(lead_sectors) if lead_sectors else '실적 우량 대장주'}" + (f" · 발굴 상위 {', '.join(lead_picks)}" if lead_picks else ""),
-        "③ 오늘 피할 행동: " + (
-            "급등한 종목의 추격 매수와 한 번에 몰빵 진입을 피하고 2~3회 분할 가격대를 지켜 대응하세요."
-            if m_score >= 48
-            else "바닥 예단 물타기와 레버리지(빚투)를 삼가고 현금과 손절 기준선을 최우선으로 지키세요."
-        ),
-    ]
+        effective_cash_guide = top1["cash_guide"]
+        sectors = analysis.get("sector_analysis") or []
+        lead_sectors = [s.get("name") for s in sectors[:2] if s.get("name")]
+        screener_items = ((analysis.get("screener") or {}).get("items") or [])
+        lead_picks = [f"{r.get('name')}(타이밍 {r.get('discovery_score')}점)" for r in screener_items if r.get("signal_tone") == "positive"][:3]
+        quick_3lines = [
+            f"① 자산 배분 원칙: {effective_cash_guide}",
+            f"② 우선 주목 대상: {', '.join(lead_sectors) if lead_sectors else '실적 우량 대장주'}" + (f" · 발굴 상위 {', '.join(lead_picks)}" if lead_picks else ""),
+            "③ 오늘 피할 행동: " + (
+                "급등한 종목의 추격 매수와 한 번에 몰빵 진입을 피하고 2~3회 분할 가격대를 지켜 대응하세요."
+                if m_score >= 48
+                else "바닥 예단 물타기와 레버리지(빚투)를 삼가고 현금과 손절 기준선을 최우선으로 지키세요."
+            ),
+        ]
+        action_takeaway = {
+            "badge": "실전 행동 결론",
+            "tone": "caution" if m_score < 60 else "positive",
+            "title": effective_cash_guide,
+            "meaning": f"{top1['action_plan']}" + (f" (현재 상대 우위 업종: {', '.join(lead_sectors)})" if lead_sectors else ""),
+        }
 
     takeaways = [
         {
@@ -791,22 +837,18 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
             "title": f"{weakest['title'][2:]} ({weakest['key_figure']})",
             "meaning": weakest["meaning"],
         },
-        {
-            "badge": "실전 행동 결론",
-            "tone": "caution" if m_score < 60 else "positive",
-            "title": top1["cash_guide"],
-            "meaning": f"{top1['action_plan']}" + (f" (현재 상대 우위 업종: {', '.join(lead_sectors)})" if lead_sectors else ""),
-        },
+        action_takeaway,
     ]
 
     return {
         "headline": {
             "title": headline_title,
             "meaning": headline_meaning,
-            "cash_guide": top1["cash_guide"],
+            "cash_guide": effective_cash_guide,
             "primary_scenario_name": top1["name"],
             "primary_probability": top1["probability"],
             "quick_3lines": quick_3lines,
+            "decision_gated": is_hold_gate,
         },
         "takeaways": takeaways,
         "drivers": drivers,

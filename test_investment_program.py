@@ -289,16 +289,21 @@ class InvestmentProgramTests(unittest.TestCase):
 
     @patch("data_connectors.fetch_json")
     def test_economic_calendar_keeps_only_major_scheduled_releases(self, mocked_fetch) -> None:
+        future_d1 = (datetime.now().date() + timedelta(days=5)).isoformat()
+        future_d2 = (datetime.now().date() + timedelta(days=15)).isoformat()
+        past_d = (datetime.now().date() - timedelta(days=10)).isoformat()
         mocked_fetch.return_value = {
             "release_dates": [
-                {"date": "2026-08-12", "release_name": "Consumer Price Index", "release_id": 10},
-                {"date": "2026-08-12", "release_name": "Research Consumer Price Index", "release_id": 11},
-                {"date": "2026-08-12", "release_name": "FOMC Press Release", "release_id": 12},
-                {"date": "2026-09-01", "release_name": "Job Openings and Labor Turnover Survey", "release_id": 192},
+                {"date": past_d, "release_name": "Consumer Price Index", "release_id": 10},
+                {"date": future_d1, "release_name": "Consumer Price Index", "release_id": 10},
+                {"date": future_d1, "release_name": "Research Consumer Price Index", "release_id": 11},
+                {"date": future_d1, "release_name": "FOMC Press Release", "release_id": 12},
+                {"date": future_d2, "release_name": "Job Openings and Labor Turnover Survey", "release_id": 192},
             ]
         }
         events = fred_release_calendar("test-key")
         self.assertEqual([event["name"] for event in events], ["미국 소비자물가지수(CPI)", "미국 구인·이직보고서(JOLTS)"])
+        self.assertTrue(all(event["date"] >= datetime.now().date().isoformat() for event in events))
         self.assertTrue(all("source_name" in event for event in events))
 
     def test_korean_dashboard_renders_core_workflow(self) -> None:
@@ -314,7 +319,7 @@ class InvestmentProgramTests(unittest.TestCase):
             "2. 유망 산업 &amp; 종목 전망",
             "3. 실전 대응 &amp; 계산기",
             "4. 핵심 뉴스 &amp; 설정",
-            "앞으로 가장 확률이 높은 미래 시나리오 TOP 4",
+            "앞으로 모형 가중치가 가장 높은 미래 시나리오 TOP 4",
             "전망을 좌우하는 6대 핵심 동력과 진짜 의미",
             "3단계 분할매수 자동 플래너",
             "선택한 종목 나란히 비교하기",
@@ -389,7 +394,7 @@ class InvestmentProgramTests(unittest.TestCase):
         ids = [item["id"] for item in api_diagnostics.INTEGRATIONS]
         self.assertIn("gemini", ids)
         html = app.render_dashboard()
-        self.assertIn("분야별 뉴스 전수 분석 &amp; 종합의견 브리핑", html)
+        self.assertIn("분야별 뉴스·공시 분류 &amp; 종합의견 브리핑", html)
         self.assertIn("Google Gemini API Key", html)
 
     def test_svg_sparkline_and_dday_helpers(self) -> None:
@@ -1273,6 +1278,327 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertNotIn("Gemini/API", cloud_html)
         self.assertIn("기업 체력 점수", cloud_html)
         self.assertIn("타이밍", cloud_html)
+
+    def test_codex_forensic_audit_p0_and_p1_regressions(self) -> None:
+        import json
+        import subprocess
+        import sys
+        from datetime import datetime, timedelta
+        from pathlib import Path
+        from unittest.mock import patch
+
+        import backtest_engine as bte
+        import data_connectors as dconn
+        import deep_research as dr
+        import forecast_engine as fe
+        import mobile_exporter as mex
+        import news_synthesizer as ns
+        import regulatory_data as rd
+        import stock_screener as sscr
+        from investment_engine import (
+            DirectionResult,
+            annotate_market_regime,
+            build_historical_portfolio_risk,
+            deep_metric_score,
+            sanitize_analysis_for_public,
+        )
+
+        # P0-1: Daily->Weekly resampling has zero +1 week shift & bounded 5-day holiday forward-fill
+        synthetic_daily: dict[str, dict[str, dict[str, float]]] = {k: {} for k in bte.SERIES_SPECS}
+        cur_dt = datetime(2025, 1, 2).date()
+        px = 5000.0
+        for step in range(380):
+            if cur_dt.weekday() <= 4:
+                d_str = cur_dt.isoformat()
+                px += 5.0
+                for k_sym, mult in (("sp500", 1.0), ("kospi", 0.5), ("us10y", 0.0008), ("vix", 0.003), ("hyg", 0.015), ("usdkrw", 0.28)):
+                    val = round(px * mult, 3)
+                    synthetic_daily[k_sym][d_str] = {"open": val - 0.5 * mult, "close": val}
+            cur_dt += timedelta(days=1)
+        daily_rows, week_end_indices = bte.align_daily_and_weekly_series(synthetic_daily)
+        daily_by_date = {r["date"]: r for r in daily_rows}
+        self.assertGreater(len(week_end_indices), 45)
+        for w_idx in week_end_indices:
+            w_row = daily_rows[w_idx]
+            d_row = daily_by_date[w_row["date"]]
+            self.assertEqual(w_row["sp500"], d_row["sp500"])
+            self.assertEqual(w_row["kospi"], d_row["kospi"])
+            self.assertEqual(w_row["vix"], d_row["vix"])
+            self.assertLessEqual(datetime.fromisoformat(w_row["date"]).weekday(), 4)
+
+        # P0-2: SEC PaymentsToAcquireProductiveAssets + strict period/duration match + no OCF->FCF fallback
+        fake_companyfacts_nvda = {
+            "entityName": "NVIDIA CORP",
+            "facts": {
+                "us-gaap": {
+                    "RevenueFromContractWithCustomerExcludingAssessedTax": {
+                        "units": {
+                            "USD": [
+                                {"start": "2025-07-28", "end": "2025-10-26", "val": 35082000000, "form": "10-Q", "fp": "Q3", "frame": "CY2025Q3", "filed": "2025-11-20"},
+                                {"start": "2026-07-27", "end": "2026-10-25", "val": 57006000000, "form": "10-Q", "fp": "Q3", "frame": "CY2026Q3", "filed": "2026-11-19"},
+                            ]
+                        }
+                    },
+                    "OperatingIncomeLoss": {
+                        "units": {
+                            "USD": [
+                                {"start": "2025-07-28", "end": "2025-10-26", "val": 21869000000, "form": "10-Q", "fp": "Q3", "frame": "CY2025Q3", "filed": "2025-11-20"},
+                                {"start": "2026-07-27", "end": "2026-10-25", "val": 36010000000, "form": "10-Q", "fp": "Q3", "frame": "CY2026Q3", "filed": "2026-11-19"},
+                            ]
+                        }
+                    },
+                    "NetIncomeLoss": {
+                        "units": {
+                            "USD": [
+                                {"start": "2026-07-27", "end": "2026-10-25", "val": 31910000000, "form": "10-Q", "fp": "Q3", "frame": "CY2026Q3", "filed": "2026-11-19"},
+                            ]
+                        }
+                    },
+                    "Assets": {"units": {"USD": [{"end": "2026-10-25", "val": 161148000000, "form": "10-Q", "fp": "Q3", "filed": "2026-11-19"}]}},
+                    "Liabilities": {"units": {"USD": [{"end": "2026-10-25", "val": 42251000000, "form": "10-Q", "fp": "Q3", "filed": "2026-11-19"}]}},
+                    "StockholdersEquity": {"units": {"USD": [{"end": "2026-10-25", "val": 118897000000, "form": "10-Q", "fp": "Q3", "filed": "2026-11-19"}]}},
+                    "NetCashProvidedByUsedInOperatingActivities": {
+                        "units": {
+                            "USD": [
+                                {"start": "2026-01-26", "end": "2026-10-25", "val": 122675000000, "form": "10-Q", "fp": "Q3", "filed": "2026-11-19"},
+                            ]
+                        }
+                    },
+                    # Stale 2020 tag must NEVER be subtracted from 2026 OCF!
+                    "PaymentsToAcquirePropertyPlantAndEquipment": {
+                        "units": {
+                            "USD": [
+                                {"start": "2020-01-27", "end": "2020-07-26", "val": 372000000, "form": "10-Q", "fp": "Q2", "filed": "2020-08-21"},
+                            ]
+                        }
+                    },
+                    "PaymentsToAcquireProductiveAssets": {
+                        "units": {
+                            "USD": [
+                                {"start": "2026-01-26", "end": "2026-10-25", "val": 8856000000, "form": "10-Q", "fp": "Q3", "filed": "2026-11-19"},
+                            ]
+                        }
+                    },
+                }
+            },
+        }
+        with patch.object(rd, "fetch_json", side_effect=[fake_companyfacts_nvda, {"cik": "1045810", "filings": {"recent": {}}}]):
+            nvda_sec = rd.collect_sec_company("NVDA", "0001045810")
+            self.assertEqual(nvda_sec["free_cashflow"], 113819000000.0)
+            self.assertEqual(nvda_sec["period_basis"], "최근 분기(3개월)")
+            self.assertEqual(nvda_sec["cashflow_period_basis"], "3분기 누적(9개월)")
+            self.assertEqual(nvda_sec["margin_momentum_basis"], "yoy_quarter")
+
+        # Missing CapEx leaves free_cashflow=None instead of copying operating_cashflow
+        no_capex_facts = json.loads(json.dumps(fake_companyfacts_nvda))
+        del no_capex_facts["facts"]["us-gaap"]["PaymentsToAcquireProductiveAssets"]
+        with patch.object(rd, "fetch_json", side_effect=[no_capex_facts, {"cik": "1045810", "filings": {"recent": {}}}]):
+            no_capex_sec = rd.collect_sec_company("NVDA", "0001045810")
+            self.assertIsNone(no_capex_sec["free_cashflow"])
+
+        # OpenDART frmtrm_q_amount 3M YoY & comparison_period
+        dart_q_rows = [
+            {
+                "sj_div": "CIS",
+                "account_id": "ifrs-full_Revenue",
+                "account_nm": "매출액",
+                "thstrm_nm": "제 58 기 3분기",
+                "thstrm_add_nm": "제 58 기 3분기 누적",
+                "frmtrm_add_nm": "제 57 기 3분기 누적",
+                "frmtrm_q_nm": "제 57 기 3분기",
+                "thstrm_amount": "195000000000000",
+                "frmtrm_q_amount": "86000000000000",
+                "thstrm_add_amount": "500000000000000",
+                "frmtrm_add_amount": "240000000000000",
+            }
+        ]
+        d_acc = rd.dart_account(dart_q_rows, ["ifrs-full_Revenue"], ["매출액"])
+        self.assertEqual(d_acc["q_value"], 195000000000000.0)
+        self.assertEqual(d_acc["q_prior"], 86000000000000.0)
+        self.assertEqual(d_acc["comparison_period"], "제 57 기 3분기 누적")
+        self.assertAlmostEqual(rd.pct_change(d_acc["q_value"], d_acc["q_prior"]) or 0, 126.74, places=1)
+
+        # P0-3: Future date rejected + 0.0 market score preserved + '판단 보류' suppresses allocation weights & picks
+        ann_future = annotate_market_regime(
+            {"macro": [{"name": "US 10Y Yield", "value": 4.2, "score": 65, "last_updated": "2099-01-01T00:00:00", "data_status": "공식"}]}
+        )
+        self.assertFalse(ann_future["macro"][0]["usable"])
+        self.assertEqual(ann_future["macro"][0]["freshness"], "관측일 오류")
+
+        gated_forecast = fe.build_forecast_report(
+            {
+                "market": DirectionResult("판단 보류", 0.0, "수집 부족"),
+                "decision_center": {"status": "판단 보류", "guidance": "수집 공백 확인"},
+                "market_regime": {},
+                "daily_digest": {"summary": {}},
+                "sector_analysis": [{"name": "반도체/AI", "score": 65.0}],
+                "screener": {"items": [{"name": "삼성전자", "discovery_score": 62.0, "signal_tone": "positive"}]},
+                "research_desk": {"equity_research": []},
+            }
+        )
+        self.assertTrue(gated_forecast["headline"]["decision_gated"])
+        self.assertIn("판단 보류", gated_forecast["headline"]["cash_guide"])
+        self.assertNotIn("삼성전자", " ".join(gated_forecast["headline"]["quick_3lines"]))
+
+        # P0-4: Crisis scenario rank unification (all 6 axes = 33 -> credit_liquidity_shock is #1 in top_scenarios!)
+        crisis_drivers = [
+            {
+                "id": ax_id,
+                "title": f"🚨 {ax_id}",
+                "score": 33.0,
+                "probs": fe._state_probabilities(33.0),
+                "key_figure": "경색",
+                "meaning": "악화",
+                "tone": "negative",
+                "state_label": "역풍",
+            }
+            for ax_id in ("rates", "inflation", "growth", "liquidity", "sentiment", "fx")
+        ]
+        crisis_sim = fe.simulate_scenarios(crisis_drivers, {"research_desk": {"event_radar": []}})
+        self.assertEqual(crisis_sim["top_scenarios"][0]["id"], "credit_liquidity_shock")
+        self.assertEqual(crisis_sim["top_scenarios"][0]["rank"], 1)
+        self.assertTrue(crisis_sim["tail_in_top_scenarios"])
+
+        # P0-6: Synthetic canary personal data leak test across sanitize_analysis_for_public & render_dashboard(public_cloud=True)
+        canary_holding_note = "CANARY_PRIVATE_THESIS_998877"
+        canary_journal_note = "CANARY_PRIVATE_JOURNAL_554433"
+        canary_account_mask = "9876****-01"
+        base_analysis = app.load_analysis()
+        dirty_analysis = {
+            **base_analysis,
+            "portfolio_analysis": {
+                "holdings": [{"ticker": "NVDA", "name": "NVIDIA", "quantity": 777, "value": 777123456.0, "thesis": canary_holding_note}],
+                "total_value": 777123456.0,
+                "total_cost": 555000000.0,
+                "unrealized_pnl": 222123456.0,
+                "return_pct": 40.02,
+                "account_cash": {"account_masked": canary_account_mask, "cash_krw": 88812345.0, "total_cash_krw": 88812345.0, "total_assets_krw": 865935801.0, "has_kis_cash": True},
+            },
+            "trade_journal": [{"id": "j1", "ticker": "NVDA", "lesson": canary_journal_note}],
+            "history": [{"date": "2027-01-01", "market_score": 49.4, "portfolio_value": 777123456.0}],
+            "research_desk": {
+                **dict(base_analysis.get("research_desk") or {}),
+                "portfolio_manager": {
+                    "score": 88.8,
+                    "actions": [canary_holding_note],
+                    "stress": [{"name": "주식시장 10% 조정", "estimate": "CANARY_STRESS_-17.9%", "impact": "개인 베타 노출"}],
+                    "historical_risk": {"annualized_volatility": 33.7, "var_95": 4.91, "var_amount": 38156761},
+                },
+                "journal_coach": {"summary": canary_journal_note, "stats": ["계획 미준수: 99건"], "coaching": [canary_journal_note]},
+            },
+        }
+        pub_rendered = app.render_dashboard(result=dirty_analysis, mobile_standalone=True, industry_href="industry.html", pwa_relative=True, public_cloud=True)
+        for forbidden_tok in (canary_holding_note, canary_journal_note, canary_account_mask, "CANARY_STRESS_-17.9%", "777,123,456", "88,812,345", "계획 미준수: 99건"):
+            self.assertNotIn(forbidden_tok, pub_rendered)
+        mex.assert_no_private_leak(pub_rendered, [canary_holding_note, canary_journal_note, canary_account_mask])
+        self.assertNotIn('href="/download/mobile"', pub_rendered)
+        self.assertNotIn("user-scalable=no", pub_rendered)
+        self.assertIn("data-stale-expired", pub_rendered)
+
+        # P1: Exact N-trading-day return (closes[-days - 1]), RSI14 edge cases, negative PER penalty, duplicate portfolio ticker aggregation
+        self.assertEqual(sscr._compute_rsi14([100.0] * 15), 50.0)
+        self.assertEqual(sscr._compute_rsi14([100.0 + i for i in range(15)]), 100.0)
+        self.assertEqual(sscr._compute_rsi14([100.0 - i for i in range(15)]), 0.0)
+        neg_pe_sc, _, _, neg_pe_m = deep_metric_score({"trailing_pe": -12.0, "price_to_book": 2.0, "technicals": {}})
+        pos_pe_sc, _, _, pos_pe_m = deep_metric_score({"trailing_pe": 12.0, "price_to_book": 2.0, "technicals": {}})
+        self.assertLess(neg_pe_m["valuation_score"], pos_pe_m["valuation_score"])
+
+        # previous_value rejects short series (< min_span_days) instead of silently faking 4W change
+        short_fred = [{"date": "2026-12-30", "value": 100.0}, {"date": "2026-12-23", "value": 95.0}]
+        self.assertIsNone(dconn.previous_value(short_fred, 28, min_span_days=21))
+
+        # Duplicate portfolio ticker aggregation in build_historical_portfolio_risk
+        dup_hist = {"MSFT": {"technicals": {"price_history": [{"date": f"2026-{(i // 28) + 1:02d}-{(i % 28) + 1:02d}", "close": 400.0 + (i % 7)} for i in range(60)]}}}
+        dup_holdings = [
+            {"ticker": "MSFT", "currency": "USD", "value": 6000000.0},
+            {"ticker": "MSFT", "currency": "USD", "value": 4000000.0},
+        ]
+        dup_risk = build_historical_portfolio_risk(dup_holdings, dup_hist, 10000000.0)
+        self.assertEqual(dup_risk["coverage"], 100.0)
+        self.assertEqual(dup_risk["risk_burdens"][0]["weight"], 100.0)
+
+        # P1: PYTHONHASHSEED determinism check across distinct subprocess seeds
+        py_cmd = [
+            sys.executable,
+            "-c",
+            (
+                "import json, news_synthesizer as ns; "
+                "d = json.loads(open('data/daily_digest.json', encoding='utf-8').read()) if __import__('os').path.exists('data/daily_digest.json') else {'items': []}; "
+                "s = ns.build_thematic_news_synthesis(d); "
+                "print(json.dumps({'u': s['unique_issues'], 'k': [t['keywords'] for t in s['themes']]}, ensure_ascii=False))"
+            ),
+        ]
+        env1 = {**__import__("os").environ, "PYTHONHASHSEED": "1"}
+        env2 = {**__import__("os").environ, "PYTHONHASHSEED": "42"}
+        out1 = subprocess.check_output(py_cmd, cwd=str(Path(__file__).resolve().parent), env=env1, text=True).strip()
+        out2 = subprocess.check_output(py_cmd, cwd=str(Path(__file__).resolve().parent), env=env2, text=True).strip()
+        self.assertEqual(out1, out2)
+
+        # P0-5: Node.js execution of actual dashboard.js calculator functions against all forensic edge cases
+        node_bin = Path(r"C:\Users\choij\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe")
+        if node_bin.exists():
+            js_harness = r"""
+const fs = require('fs');
+const src = fs.readFileSync('dashboard.js', 'utf8');
+const startIdx = src.indexOf('function parseStrictDecimal');
+const endIdx = src.indexOf('["split-budget", "split-price"');
+const calcCode = src.slice(startIdx, endIdx);
+const els = {};
+function mk(id, val='') { els[id] = { value: String(val), textContent: '', innerHTML: '', disabled: false, style: {}, title: '', addEventListener: () => {} }; }
+['calc-account','calc-risk-pct','calc-entry','calc-stop','calc-fx','calc-max-weight','calc-currency','calc-qty','calc-position','calc-loss','calc-constraint',
+ 'split-budget','split-price','split-gap','split-mode','split-currency','split-fx','split-plan-body','split-plan-summary'].forEach(id => mk(id));
+const document = { getElementById: (id) => els[id] || null, querySelectorAll: () => [] };
+eval(calcCode);
+
+// Case 1: Empty stop loss must be rejected ('-')
+els['calc-account'].value = '30000000'; els['calc-risk-pct'].value = '0.5'; els['calc-max-weight'].value = '15';
+els['calc-currency'].value = 'KRW'; els['calc-fx'].value = '1400'; els['calc-entry'].value = '80000'; els['calc-stop'].value = '';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-') throw new Error('Empty stop not rejected: ' + els['calc-qty'].textContent);
+if (!els['calc-fx'].disabled) throw new Error('KRW FX input not disabled');
+
+// Case 2: riskPct > 100 or exponential 1e309 rejected
+els['calc-stop'].value = '74000'; els['calc-risk-pct'].value = '200';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-') throw new Error('200% risk not rejected');
+els['calc-risk-pct'].value = '0.5'; els['calc-entry'].value = '1e309';
+calculatePosition();
+if (els['calc-qty'].textContent !== '-') throw new Error('1e309 not rejected');
+
+// Case 3: Float precision ($10.30 vs $10.20, fx=1000, 10,000,000원, 0.1%) -> exact 100주!
+els['calc-currency'].value = 'USD'; els['calc-fx'].value = '1000';
+els['calc-account'].value = '10000000'; els['calc-risk-pct'].value = '0.1'; els['calc-max-weight'].value = '15';
+els['calc-entry'].value = '10.30'; els['calc-stop'].value = '10.20';
+calculatePosition();
+if (els['calc-qty'].textContent !== '100주') throw new Error('Expected 100주, got ' + els['calc-qty'].textContent);
+if (els['calc-position'].textContent !== '1,030,000원') throw new Error('Expected 1,030,000원, got ' + els['calc-position'].textContent);
+if (els['calc-loss'].textContent !== '10,000원') throw new Error('Expected 10,000원, got ' + els['calc-loss'].textContent);
+
+// Case 4: Split plan 1,001원 tick normalization (951원 * 1,041주 = 989,991원)
+els['split-budget'].value = '3000000'; els['split-price'].value = '1001'; els['split-gap'].value = '5';
+els['split-mode'].value = 'equal'; els['split-currency'].value = 'KRW'; els['split-fx'].value = '1400';
+calculateSplitPlan();
+if (!els['split-plan-body'].innerHTML.includes('951 KRW') || !els['split-plan-body'].innerHTML.includes('989,991원')) {
+  throw new Error('Tick normalization mismatch: ' + els['split-plan-body'].innerHTML);
+}
+
+// Case 5: Muse benchmark (10,000,000원, 100,000원, 5%, equal -> 104주 · 9,870,000원 · 미사용 130,000원)
+els['split-budget'].value = '10000000'; els['split-price'].value = '100000'; els['split-gap'].value = '5';
+calculateSplitPlan();
+if (!els['split-plan-summary'].innerHTML.includes('104주') || !els['split-plan-summary'].innerHTML.includes('9,870,000원') || !els['split-plan-summary'].innerHTML.includes('130,000원')) {
+  throw new Error('Muse benchmark failed: ' + els['split-plan-summary'].innerHTML);
+}
+
+// Case 6: Per-tranche budget shortage (100,000원 vs 75,000원)
+els['split-budget'].value = '100000'; els['split-price'].value = '75000';
+calculateSplitPlan();
+if (!els['split-plan-summary'].textContent.includes('회차별 배정 예산')) {
+  throw new Error('Per-tranche message missing: ' + els['split-plan-summary'].textContent);
+}
+console.log('CALC_OK');
+"""
+            node_out = subprocess.check_output([str(node_bin), "-e", js_harness], cwd=str(Path(__file__).resolve().parent), text=True).strip()
+            self.assertEqual(node_out, "CALC_OK")
 
 
 if __name__ == "__main__":

@@ -88,19 +88,68 @@ def _clamp(v: float, lo: float = 0.0, hi: float = 100.0) -> float:
 
 
 def _compute_rsi14(closes: list[float]) -> float | None:
-    if len(closes) < 16:
+    if len(closes) < 15:
         return None
     gains, losses = 0.0, 0.0
     for i in range(-14, 0):
         diff = closes[i] - closes[i - 1]
         if diff > 0:
             gains += diff
-        else:
+        elif diff < 0:
             losses -= diff
-    if losses == 0:
-        return 85.0
+    if gains == 0.0 and losses == 0.0:
+        return 50.0
+    if losses == 0.0:
+        return 100.0
+    if gains == 0.0:
+        return 0.0
     rs = (gains / 14.0) / (losses / 14.0)
     return round(100.0 - (100.0 / (1.0 + rs)), 1)
+
+
+def _classify_screener_signal(
+    *,
+    discovery_score: float,
+    supply_score: float,
+    val_score: float,
+    dist_200: float,
+    ret_1m: float,
+    rsi14: float | None,
+    is_overheated: bool,
+    is_truly_undervalued: bool,
+    has_inst_flow: bool,
+    major_20d_eok: float | None,
+    major_5d_eok: float | None,
+) -> tuple[str, str]:
+    net_20d_pos = (major_20d_eok is not None and major_20d_eok > 0)
+    net_5d_pos = (major_5d_eok is not None and major_5d_eok > 0)
+    if is_overheated:
+        return "⚡ 단기 과열 · 눌림 대기", "caution"
+    if discovery_score >= 58.0 and supply_score >= 55.5 and dist_200 >= -2.0:
+        if has_inst_flow:
+            if net_20d_pos or net_5d_pos:
+                return "🔥 수급·추세 동반 주도주", "positive"
+            return "🔥 상승 추세 주도주", "positive"
+        return "🔥 거래활력·추세 주도주", "positive"
+    if is_truly_undervalued and val_score >= 62.0 and supply_score >= 53.5:
+        if has_inst_flow:
+            if net_20d_pos:
+                return "💎 저평가·수급 유입 포착", "positive"
+            if net_5d_pos:
+                return "💎 저평가·단기 수급 전환 탐색", "positive"
+            return "💎 저평가·바닥 다지기", "caution"
+        return "💎 저평가·거래활력 회복", "positive"
+    if discovery_score >= 54.0 and (supply_score >= 54.0 or ret_1m >= 2.0):
+        if has_inst_flow and (net_20d_pos or net_5d_pos):
+            return "📈 추세 회복·수급 유입", "positive"
+        if has_inst_flow:
+            return "📈 추세 회복 탐색", "positive"
+        return "📈 추세 회복·거래량 동반", "positive"
+    if is_truly_undervalued and val_score >= 62.0 and dist_200 >= -8.0:
+        return "💎 저평가·바닥 다지기", ("positive" if discovery_score >= 53.5 else "caution")
+    if dist_200 >= 0 and (rsi14 is None or 36 <= rsi14 <= 64):
+        return "🛡️ 우량 상승추세 눌림목", "positive"
+    return "👀 관망·바닥 확인 대기", "caution"
 
 
 def _scan_one(
@@ -133,6 +182,9 @@ def _scan_one(
     supply_detail = ""
     foreign_20d = None
     inst_20d = None
+    major_20d = None
+    major_5d = None
+    has_inst_flow = False
 
     per_label = "PER"
     if market == "Korea" and has_kis:
@@ -147,11 +199,17 @@ def _scan_one(
             per_label = "실적 PER"
             flow = kis_connector.domestic_investor_flow(ticker, kq)
             if flow:
+                has_inst_flow = True
                 supply_score = float(flow.get("supply_score") or 52.0)
                 supply_badge = str(flow.get("supply_label") or "수급 중립")
                 foreign_20d = flow.get("foreign_20d_eok")
                 inst_20d = flow.get("inst_20d_eok")
-                supply_detail = f"20일 외인 {foreign_20d:+,.0f}억 · 기관 {inst_20d:+,.0f}억"
+                major_20d = flow.get("major_20d_eok")
+                major_5d = flow.get("major_5d_eok")
+                f_txt = f"{foreign_20d:+,.0f}억" if foreign_20d is not None else "-"
+                i_txt = f"{inst_20d:+,.0f}억" if inst_20d is not None else "-"
+                m5_txt = f" (5일 합산 {major_5d:+,.0f}억)" if major_5d is not None else ""
+                supply_detail = f"20일 외인 {f_txt}·기관 {i_txt}{m5_txt}"
         except Exception:
             pass
     else:
@@ -184,7 +242,7 @@ def _scan_one(
         vol_ratio = (sum(vol_rows[-5:]) / 5.0) / (sum(vol_rows) / len(vol_rows)) if len(vol_rows) >= 15 and sum(vol_rows) > 0 else 1.0
         supply_score = _clamp(52.0 + ret_1m * 1.1 + (vol_ratio - 1.0) * 18.0, 25.0, 86.0)
         supply_badge = "거래량 동반 상승" if (ret_1m > 2 and vol_ratio >= 1.05) else ("장기 우상향 유지" if dist_200 > 0 else "눌림목 소화 중")
-        supply_detail = f"최근 5일 거래활력 {vol_ratio:.2f}배"
+        supply_detail = f"최근 5일 거래활력 {vol_ratio:.2f}배(거래량 대용치)"
 
     # 1. Trend & Non-Overheated Momentum Score (0..100)
     is_overheated = bool((rsi14 and rsi14 >= 74.0) or dist_200 >= 34.0)
@@ -218,6 +276,17 @@ def _scan_one(
         or (pbr_val is not None and 0 < pbr_val <= 1.35 and (per_val is None or per_val <= 22.0))
     )
 
+    # Intrinsic stock timing score (independent of sector_scores to avoid circular dependency!)
+    base_timing_score = round(
+        _clamp(
+            (trend_score * 0.32 + supply_score * 0.30 + val_score * 0.18) / 0.80
+            - (5.5 if is_overheated else 0.0),
+            12.0,
+            96.0,
+        ),
+        1,
+    )
+
     # 3. Sector Tailwind Score (mapped cleanly from 10 Engine SECTOR_DEFINITIONS)
     sec_score = _resolve_sector_score(candidate["sector"], sector_scores, 52.0)
 
@@ -230,21 +299,19 @@ def _scan_one(
         1,
     )
 
-    # Discovery Category Tag (never label high-PBR/loss-making stocks as "💎 저평가", and never claim "수급 유입" on net selling)
-    if is_overheated:
-        signal_tag, signal_tone = "⚡ 단기 과열 · 눌림 대기", "caution"
-    elif discovery_score >= 58.0 and supply_score >= 55.5 and dist_200 >= -2.0:
-        signal_tag, signal_tone = "🔥 수급·추세 동반 주도주", "positive"
-    elif is_truly_undervalued and val_score >= 62.0 and supply_score >= 53.5:
-        signal_tag, signal_tone = "💎 저평가·수급 유입 포착", "positive"
-    elif discovery_score >= 54.0 and (supply_score >= 54.0 or ret_1m >= 2.0):
-        signal_tag, signal_tone = "📈 추세 회복·수급 유입", "positive"
-    elif is_truly_undervalued and val_score >= 62.0 and dist_200 >= -8.0:
-        signal_tag, signal_tone = "💎 저평가·바닥 다지기", ("positive" if discovery_score >= 53.5 else "caution")
-    elif dist_200 >= 0 and (rsi14 is None or 36 <= rsi14 <= 64):
-        signal_tag, signal_tone = "🛡️ 우량 상승추세 눌림목", "positive"
-    else:
-        signal_tag, signal_tone = "👀 관망·바닥 확인 대기", "caution"
+    signal_tag, signal_tone = _classify_screener_signal(
+        discovery_score=discovery_score,
+        supply_score=supply_score,
+        val_score=val_score,
+        dist_200=dist_200,
+        ret_1m=ret_1m,
+        rsi14=rsi14,
+        is_overheated=is_overheated,
+        is_truly_undervalued=is_truly_undervalued,
+        has_inst_flow=has_inst_flow,
+        major_20d_eok=major_20d,
+        major_5d_eok=major_5d,
+    )
 
     reason_parts = [candidate["theme"]]
     if supply_detail:
@@ -274,9 +341,19 @@ def _scan_one(
         "pbr": pbr_val,
         "foreign_20d_eok": foreign_20d,
         "inst_20d_eok": inst_20d,
+        "major_20d_eok": major_20d,
+        "major_5d_eok": major_5d,
+        "has_inst_flow": has_inst_flow,
+        "trend_score": round(trend_score, 2),
+        "val_score": round(val_score, 2),
+        "sector_score": round(sec_score, 1),
+        "is_overheated": is_overheated,
+        "is_truly_undervalued": is_truly_undervalued,
+        "base_timing_score": base_timing_score,
         "supply_score": round(supply_score, 1),
         "supply_badge": supply_badge,
         "supply_detail": supply_detail,
+        "chart_as_of": chart.get("chart_as_of", ""),
         "discovery_score": discovery_score,
         "signal_tag": signal_tag,
         "signal_tone": signal_tone,
@@ -345,8 +422,15 @@ def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> d
             except Exception as exc:
                 errors.append(f"{tkr}: {exc}")
 
-    # Sort strictly by timing/discovery score descending so #1..#36 rank numbers never invert
-    items.sort(key=lambda r: (r["discovery_score"], 1 if r["signal_tone"] == "positive" else 0), reverse=True)
+    # Sort strictly by timing/discovery score descending with deterministic ticker tie-breaker
+    items.sort(
+        key=lambda r: (
+            -float(r["discovery_score"]),
+            -(1 if r["signal_tone"] == "positive" else 0),
+            -float(r.get("base_timing_score") or r["discovery_score"]),
+            str(r.get("ticker") or ""),
+        )
+    )
     for rank_idx, row in enumerate(items, start=1):
         row["rank"] = rank_idx
 
@@ -365,6 +449,78 @@ def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> d
         tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(SCREENER_PATH)
     return payload
+
+
+def reconcile_screener_with_sectors(
+    screener_payload: dict[str, Any] | None,
+    sector_analysis: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """
+    Unidirectional finalizer: applies the latest `sector_analysis` scores to screener items
+    without re-fetching quotes, ensuring Quick Refresh and Full Refresh rankings never drift.
+    """
+    if not screener_payload or not screener_payload.get("items"):
+        return screener_payload or {"status": "아직 스캔 전", "items": []}
+    sector_scores = {
+        str(row["name"]): float(row.get("score") or 52.0)
+        for row in (sector_analysis or [])
+        if row.get("name")
+    }
+    if not sector_scores:
+        return screener_payload
+
+    reconciled_items: list[dict[str, Any]] = []
+    for raw_row in screener_payload.get("items", []):
+        row = dict(raw_row)
+        sec_score = _resolve_sector_score(str(row.get("sector") or ""), sector_scores, 52.0)
+        row["sector_score"] = sec_score
+        if row.get("trend_score") is not None and row.get("val_score") is not None:
+            t_sc = float(row["trend_score"])
+            s_sc = float(row.get("supply_score") or 52.0)
+            v_sc = float(row["val_score"])
+            overheated = bool(row.get("is_overheated"))
+            undervalued = bool(row.get("is_truly_undervalued"))
+            disc_sc = round(
+                t_sc * 0.32 + s_sc * 0.30 + sec_score * 0.20 + v_sc * 0.18 - (5.5 if overheated else 0.0),
+                1,
+            )
+            has_inst = bool(
+                row.get("has_inst_flow")
+                if "has_inst_flow" in row
+                else (row.get("market") == "Korea" and row.get("foreign_20d_eok") is not None)
+            )
+            maj_20 = row.get("major_20d_eok")
+            if maj_20 is None and row.get("foreign_20d_eok") is not None and row.get("inst_20d_eok") is not None:
+                maj_20 = float(row["foreign_20d_eok"]) + float(row["inst_20d_eok"])
+            sig_tag, sig_tone = _classify_screener_signal(
+                discovery_score=disc_sc,
+                supply_score=s_sc,
+                val_score=v_sc,
+                dist_200=float(row.get("distance_sma200") or 0.0),
+                ret_1m=float(row.get("return_1m") or 0.0),
+                rsi14=row.get("rsi14"),
+                is_overheated=overheated,
+                is_truly_undervalued=undervalued,
+                has_inst_flow=has_inst,
+                major_20d_eok=maj_20,
+                major_5d_eok=row.get("major_5d_eok"),
+            )
+            row["discovery_score"] = disc_sc
+            row["signal_tag"] = sig_tag
+            row["signal_tone"] = sig_tone
+        reconciled_items.append(row)
+
+    reconciled_items.sort(
+        key=lambda r: (
+            -float(r.get("discovery_score") or 0.0),
+            -(1 if r.get("signal_tone") == "positive" else 0),
+            -float(r.get("base_timing_score") or r.get("discovery_score") or 0.0),
+            str(r.get("ticker") or ""),
+        )
+    )
+    for rank_idx, r_item in enumerate(reconciled_items, start=1):
+        r_item["rank"] = rank_idx
+    return {**screener_payload, "items": reconciled_items}
 
 
 def load_screener_snapshot() -> dict[str, Any]:

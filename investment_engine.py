@@ -217,13 +217,24 @@ def annotate_market_regime(groups: dict[str, Any]) -> dict[str, list[dict[str, A
             max_age = INDICATOR_MAX_AGE_DAYS.get(str(row.get("name")), 8)
             has_value = row.get("value") is not None and row.get("score") is not None
             explicitly_invalid = status in {"샘플", "미수집", "오류"}
-            usable = bool(has_value and observed and not explicitly_invalid and age_days is not None and age_days <= max_age)
+            future_invalid = age_days is not None and age_days < -0.7
+            usable = bool(
+                has_value
+                and observed
+                and not explicitly_invalid
+                and not future_invalid
+                and age_days is not None
+                and age_days <= max_age
+            )
             if explicitly_invalid:
                 freshness = status
                 freshness_label = status
             elif not observed:
                 freshness = "관측일 없음"
                 freshness_label = "관측일 없음"
+            elif future_invalid:
+                freshness = "관측일 오류"
+                freshness_label = f"미래 관측일 오류 ({str(row.get('last_updated') or '')[:10]})"
             elif age_days <= max_age:
                 freshness = "최신" if status != "캐시" else "최신 캐시"
                 obs_ymd = str(row.get("last_updated") or "")[:10]
@@ -640,17 +651,19 @@ def _sector_leader_momentum(sector_name: str, screener_by_ticker: dict[str, dict
         row = screener_by_ticker.get(tkr)
         if not row:
             continue
-        disc = safe_float(row.get("discovery_score"))
+        # Use intrinsic stock base_timing_score so sector_analysis never forms a feedback loop with screener!
+        base_disc = safe_float(row.get("base_timing_score")) or safe_float(row.get("discovery_score"))
         sup = safe_float(row.get("supply_score"))
-        if disc > 0:
-            scores.append(disc * 0.60 + (sup if sup > 0 else disc) * 0.40)
+        if base_disc > 0:
+            scores.append(base_disc * 0.60 + (sup if sup > 0 else base_disc) * 0.40)
     return round(sum(scores) / len(scores), 1) if scores else None
 
 
 def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     items = digest.get("items", [])
     market_regime = (analysis_seed or {}).get("market_regime", {})
-    market_score_value = safe_float(getattr((analysis_seed or {}).get("market"), "score", 50))
+    m_obj = (analysis_seed or {}).get("market")
+    market_score_value = safe_float(m_obj.score) if getattr(m_obj, "score", None) is not None else 50.0
     screener_items = (((analysis_seed or {}).get("screener") or {}).get("items")) or []
     screener_by_ticker = {str(r.get("ticker", "")).upper(): r for r in screener_items if r.get("ticker")}
     sectors: list[dict[str, Any]] = []
@@ -1058,7 +1071,8 @@ def build_reference_indicators(analysis_seed: dict[str, Any]) -> dict[str, Any]:
     digest = analysis_seed.get("daily_digest", {})
     summary = digest.get("summary", {})
     items = digest.get("items", [])
-    market_score_value = safe_float(getattr(analysis_seed.get("market"), "score", 50))
+    m_obj = analysis_seed.get("market")
+    market_score_value = safe_float(m_obj.score) if getattr(m_obj, "score", None) is not None else 50.0
     news_score = 50 + safe_float(summary.get("supportive_count")) * 2 - safe_float(summary.get("caution_count")) * 1.2
     news_score = max(0, min(100, news_score))
     breadth_score = (
@@ -1206,6 +1220,7 @@ def build_portfolio_analysis(market_regime: dict[str, Any] | None = None) -> dic
                 "value": round(value, 2),
                 "unrealized_pnl": round(unrealized_pnl, 2),
                 "return_pct": round(return_pct, 2),
+                "native_return_pct": round((native_value - native_cost_basis) / native_cost_basis * 100, 2) if native_cost_basis else 0.0,
             }
         )
         by_market[row.get("market", "Unknown")] = by_market.get(row.get("market", "Unknown"), 0.0) + value
@@ -1261,6 +1276,11 @@ def build_portfolio_analysis(market_regime: dict[str, Any] | None = None) -> dic
         "base_currency": base_currency,
         "fx_rates": {key: value for key, value in fx_rates.items() if value is not None},
         "fx_complete": not missing_fx,
+        "return_basis": (
+            "원통화 가격 수익률 기준(매수 환율 미입력 시 매입·평가에 현재 환율 동일 적용, 과거 환차손익 미포함)"
+            if "USD" in by_currency
+            else "원화 매입단가 대비 평가손익 기준"
+        ),
         "by_market": pct_map(by_market),
         "by_sector": pct_map(by_sector),
         "by_currency": pct_map(by_currency),
@@ -1396,6 +1416,15 @@ def score_high_better(value: Any, weak: float, strong: float) -> float:
     return 35.0 + (number - weak) / (strong - weak) * 50.0
 
 
+def score_positive_multiple(value: Any, good_low: float, good_high: float, low_score: float = 35, high_score: float = 85) -> float:
+    if value in (None, ""):
+        return 50.0
+    number = safe_float(value)
+    if number <= 0:
+        return 28.0
+    return score_range(number, good_low, good_high, low_score, high_score)
+
+
 def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = None) -> tuple[float, list[str], list[str], dict[str, Any]]:
     filing = regulatory or {}
     if not row and not filing:
@@ -1411,6 +1440,9 @@ def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = N
     profit_margin = true_net_margin if true_net_margin is not None else filing.get("operating_margin")
     roe = row.get("return_on_equity") if row.get("return_on_equity") is not None else filing.get("roe")
     fcf = row.get("free_cashflow") if row.get("free_cashflow") is not None else filing.get("free_cashflow")
+    ann_fcf = row.get("annualized_fcf") if row.get("annualized_fcf") is not None else filing.get("annualized_fcf")
+    fcf_ocf_ratio = row.get("fcf_ocf_ratio") if row.get("fcf_ocf_ratio") is not None else filing.get("fcf_ocf_ratio")
+    mcap = row.get("market_cap")
     rev_growth = row.get("revenue_growth") if row.get("revenue_growth") is not None else filing.get("revenue_yoy")
     earn_growth = row.get("earnings_growth") if row.get("earnings_growth") is not None else filing.get("net_income_yoy")
     raw_dte = row.get("debt_to_equity")
@@ -1420,19 +1452,33 @@ def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = N
         dr = safe_float(filing.get("debt_ratio"))
         raw_dte = round(dr / max(5.0, 100.0 - dr) * 100, 1)
 
-    valuation_score = (score_range(row.get("forward_pe"), 10, 45) + score_range(row.get("price_to_book"), 1, 12)) / 2
+    pe_for_val = row.get("forward_pe") if row.get("forward_pe") not in (None, "") else row.get("trailing_pe")
+    valuation_score = (
+        score_positive_multiple(pe_for_val, 10, 45)
+        + score_positive_multiple(row.get("price_to_book"), 1, 12)
+    ) / 2
     quality_parts = [score_high_better(profit_margin, 0, 25)]
     if roe is not None:
         quality_parts.append(score_high_better(roe, 0, 30))
-    if fcf is not None:
-        quality_parts.append(score_high_better(fcf, 0, 1))
+    if ann_fcf is not None and mcap and safe_float(mcap) > 0:
+        fcf_yield = safe_float(ann_fcf) / safe_float(mcap) * 100.0
+        quality_parts.append(score_high_better(fcf_yield, -1.0, 6.0))
+    elif fcf_ocf_ratio is not None:
+        quality_parts.append(score_high_better(fcf_ocf_ratio, -10.0, 75.0))
+    elif fcf is not None and mcap and safe_float(mcap) > 0:
+        fcf_yield = safe_float(fcf) / safe_float(mcap) * 100.0
+        quality_parts.append(score_high_better(fcf_yield, -1.0, 6.0))
+    elif fcf is not None:
+        quality_parts.append(68.0 if safe_float(fcf) > 0 else 32.0)
     quality_score = sum(quality_parts) / len(quality_parts)
     growth_score = (score_high_better(rev_growth, -10, 25) + score_high_better(earn_growth, -20, 35)) / 2
     balance_score = (score_range(raw_dte, 20, 250) + score_high_better(row.get("current_ratio"), 0.8, 2.2)) / 2
+    vol_raw = technicals.get("volatility_20d")
+    vol_component = score_range(abs(safe_float(vol_raw)), 15, 65) if vol_raw not in (None, "") else 50.0
     trend_score = (
         score_high_better(technicals.get("distance_sma200"), -25, 20)
         + score_high_better(technicals.get("return_3m"), -20, 20)
-        + score_range(abs(safe_float(technicals.get("volatility_20d"))), 15, 65)
+        + vol_component
     ) / 3
     kis_supply = (row or {}).get("kis_supply") or {}
     supply_sc = kis_supply.get("supply_score")
@@ -1680,7 +1726,7 @@ def build_equity_research(
         components = {k_c: v_c for k_c, v_c in components.items() if k_c in weights}
         research_score = round(sum(components[key] * weight for key, weight in weights.items()), 1)
         available_fields = [
-            deep.get("forward_pe"),
+            deep.get("forward_pe") if deep.get("forward_pe") not in (None, "") else deep.get("trailing_pe"),
             deep.get("revenue_growth"),
             deep.get("profit_margin"),
             deep.get("debt_to_equity"),
@@ -2223,17 +2269,38 @@ def _correlation(left: list[float], right: list[float]) -> float | None:
 
 
 def build_historical_portfolio_risk(
-    holdings: list[dict[str, Any]], deep_lookup: dict[str, dict[str, Any]], total_value: float
+    holdings: list[dict[str, Any]],
+    deep_lookup: dict[str, dict[str, Any]],
+    total_value: float,
+    fx_returns: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     series: dict[str, dict[str, float]] = {}
+    raw_weights: dict[str, float] = {}
     covered_value = 0.0
+    has_usd_holding = False
+    fx_applied = False
     for holding in holdings:
         ticker = str(holding.get("ticker", "")).upper()
-        history = (deep_lookup.get(ticker, {}).get("technicals") or {}).get("price_history") or []
-        returns = _return_series(history)
-        if len(returns) >= 40 and safe_float(holding.get("value")) > 0:
-            series[ticker] = returns
-            covered_value += safe_float(holding.get("value"))
+        h_val = safe_float(holding.get("value"))
+        if h_val <= 0 or not ticker:
+            continue
+        currency = str(holding.get("currency") or ("KRW" if ticker.endswith((".KS", ".KQ")) else "USD")).upper()
+        if currency == "USD":
+            has_usd_holding = True
+        if ticker not in series:
+            history = (deep_lookup.get(ticker, {}).get("technicals") or {}).get("price_history") or []
+            returns = _return_series(history)
+            if len(returns) >= 40:
+                if currency == "USD" and fx_returns:
+                    returns = {
+                        dt: (1.0 + r_val) * (1.0 + fx_returns.get(dt, 0.0)) - 1.0
+                        for dt, r_val in returns.items()
+                    }
+                    fx_applied = True
+                series[ticker] = returns
+        if ticker in series:
+            raw_weights[ticker] = raw_weights.get(ticker, 0.0) + h_val
+            covered_value += h_val
     coverage = round(covered_value / total_value * 100, 1) if total_value else 0.0
     if not series or coverage < 60:
         return {
@@ -2249,11 +2316,6 @@ def build_historical_portfolio_risk(
             "status": "계산 보류", "direction": "공통 거래일 부족", "coverage": coverage,
             "days": len(common_dates), "message": "종목 간 공통 가격 이력이 40거래일보다 적습니다.",
         }
-    raw_weights = {
-        str(row.get("ticker", "")).upper(): safe_float(row.get("value"))
-        for row in holdings
-        if str(row.get("ticker", "")).upper() in series
-    }
     weight_total = sum(raw_weights.values())
     weights = {ticker: value / weight_total for ticker, value in raw_weights.items()} if weight_total else {}
     portfolio_returns = [sum(weights[ticker] * values[date] for ticker, values in series.items()) for date in common_dates]
@@ -2300,17 +2362,26 @@ def build_historical_portfolio_risk(
         status, direction = "주의", "분할 진입·손실예산 축소"
     else:
         status, direction = "관리 가능", "목표 비중 유지·정기 재조정"
+    fx_note = (
+        " (달러 보유분 일별 환율 변동 반영)"
+        if fx_applied
+        else (" (종목 원통화 일별 수익률 기준, 일별 환율 변동 별도)" if has_usd_holding else "")
+    )
+    cov_note = f" · 분석 커버리지 {coverage:.1f}% 자산 기준" if coverage < 99.9 else ""
     return {
         "status": status,
         "direction": direction,
-        "message": "과거 1년 일별 수익률과 현재 비중을 고정한 위험 추정치입니다. 미래 손실 상한이 아닙니다.",
+        "message": f"과거 1년 공통 거래일({len(common_dates)}일) 수익률과 현재 비중을 고정한 위험 추정치입니다{fx_note}{cov_note}. 미래 손실 상한이 아닙니다.",
         "coverage": coverage,
+        "covered_value": round(covered_value, 0),
         "days": len(common_dates),
         "annualized_volatility": round(volatility, 1),
         "var_95": round(var95, 2),
         "cvar_95": round(cvar95, 2),
         "max_drawdown": round(max_drawdown * 100, 1),
-        "var_amount": round(total_value * var95 / 100, 0),
+        "var_amount": round(covered_value * var95 / 100, 0),
+        "portfolio_scaled_var_amount": round(total_value * var95 / 100, 0),
+        "fx_adjusted": fx_applied,
         "highest_correlation": highest_pair,
         "risk_burdens": burdens[:5],
         "as_of": common_dates[-1],
@@ -2328,17 +2399,22 @@ def build_advanced_portfolio_manager(
     weighted = 0.0
     total_value = safe_float(portfolio.get("total_value"))
     deep_lookup = {str(row.get("ticker", "")).upper(): row for row in (deep_snapshot or {}).get("items", [])}
-    position_weights: list[dict[str, Any]] = []
+    agg_by_ticker: dict[str, dict[str, Any]] = {}
     for row in holdings:
         value = safe_float(row.get("value"))
         weighted += value * sector_scores.get(row.get("sector"), 50)
-        position_weights.append(
-            {
-                "ticker": row.get("ticker", ""),
-                "name": row.get("name", ""),
-                "weight": round(value / total_value * 100, 1) if total_value else 0,
-            }
-        )
+        t_key = str(row.get("ticker") or "").upper()
+        if t_key not in agg_by_ticker:
+            agg_by_ticker[t_key] = {"ticker": row.get("ticker", ""), "name": row.get("name", ""), "value": 0.0}
+        agg_by_ticker[t_key]["value"] += value
+    position_weights = [
+        {
+            "ticker": item["ticker"],
+            "name": item["name"],
+            "weight": round(item["value"] / total_value * 100, 1) if total_value else 0,
+        }
+        for item in agg_by_ticker.values()
+    ]
     portfolio_score = round(weighted / total_value, 1) if total_value else 0
     position_weights.sort(key=lambda row: row["weight"], reverse=True)
     concentration_hhi = round(sum((row["weight"] / 100) ** 2 for row in position_weights) * 100, 1)
@@ -2530,8 +2606,8 @@ def save_history_snapshot(analysis: dict[str, Any]) -> None:
         "data_quality": analysis.get("decision_center", {}).get("quality_score", 0),
         "market_coverage": analysis.get("market", DirectionResult("", 0, "")).coverage,
         "decision_status": analysis.get("decision_center", {}).get("status", "미평가"),
-        "portfolio_value": 0.0 if _os.environ.get("GITHUB_ACTIONS") == "true" else analysis.get("portfolio_analysis", {}).get("total_value", 0),
-        "portfolio_base_currency": analysis.get("portfolio_analysis", {}).get("base_currency", "KRW"),
+        "portfolio_value": 0.0,
+        "portfolio_base_currency": "KRW",
     }
     history = [item for item in history if item.get("date") != today]
     history.append(row)
@@ -2579,7 +2655,10 @@ def analyze(data: dict[str, Any], config: dict[str, Any], persist_history: bool 
         "trade_journal": load_journal(),
         "screener": load_screener_snapshot(),
     }
+    from stock_screener import reconcile_screener_with_sectors
+
     result["sector_analysis"] = build_sector_analysis(result["daily_digest"], result)
+    result["screener"] = reconcile_screener_with_sectors(result.get("screener"), result["sector_analysis"])
     result["risk_alerts"] = build_risk_alerts(result)
     result["reference_indicators"] = build_reference_indicators(result)
     result["portfolio_analysis"] = build_portfolio_analysis(result.get("market_regime", {}))
@@ -2639,6 +2718,76 @@ def analyze(data: dict[str, Any], config: dict[str, Any], persist_history: bool 
         save_history_snapshot(result)
         result["history"] = load_history()
     return result
+
+
+def sanitize_analysis_for_public(analysis: dict[str, Any]) -> dict[str, Any]:
+    """
+    Deep-sanitize all personal account, portfolio, trade journal, and derived coaching/stress/history
+    fields before rendering any public cloud / read-only mobile HTML bundle.
+    """
+    desk = dict(analysis.get("research_desk") or {})
+    desk["portfolio_manager"] = {
+        "score": 0,
+        "actions": [],
+        "stress": [],
+        "concentration": {
+            "largest_positions": [],
+            "hhi": 0,
+            "effective_count": 0,
+            "weighted_beta": None,
+            "beta_coverage": 0,
+        },
+        "historical_risk": {
+            "status": "비공개",
+            "direction": "PC 개인 서버 전용",
+            "message": "개인 보유 잔고 및 계좌 위험 지표는 공개 웹페이지에 포함되지 않습니다.",
+            "coverage": 0,
+            "days": 0,
+        },
+        "macro_notes": [],
+    }
+    desk["journal_coach"] = {
+        "summary": "개인 매매일지 및 복기 통계는 PC 개인 서버에서만 열람·작성할 수 있습니다.",
+        "stats": [],
+        "coaching": [],
+    }
+    clean_history = [
+        {**row, "portfolio_value": 0.0}
+        for row in (analysis.get("history") or [])
+        if isinstance(row, dict)
+    ]
+    return {
+        **analysis,
+        "research_desk": desk,
+        "history": clean_history,
+        "portfolio_analysis": {
+            "holdings": [],
+            "total_value": 0,
+            "total_cost": 0,
+            "unrealized_pnl": 0,
+            "return_pct": 0,
+            "base_currency": "KRW",
+            "fx_rates": {},
+            "fx_complete": True,
+            "by_market": [],
+            "by_sector": [],
+            "by_currency": [],
+            "alerts": ["개인 보유 포트폴리오 및 실계좌 잔고는 공개 페이지에서 자동 비공개 격리됩니다."],
+            "account_cash": {
+                "account_masked": "",
+                "cash_krw": 0,
+                "cash_usd": 0,
+                "total_cash_krw": 0,
+                "total_assets_krw": 0,
+                "cash_weight_pct": 0,
+                "has_kis_cash": False,
+                "fetched_at": None,
+            },
+        },
+        "trade_journal": [],
+        "api_key_status": {},
+        "settings": {},
+    }
 
 
 def load_analysis(persist_history: bool = False) -> dict[str, Any]:
