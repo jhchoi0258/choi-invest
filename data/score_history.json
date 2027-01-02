@@ -110,20 +110,6 @@
     "portfolio_base_currency": "KRW"
   },
   {
-    "date": "2027-01-02",
-    "updated_at": "2027-01-02T08:17:34+09:00",
-    "market_score": 48.3,
-    "market_label": "중립, 분할 진입",
-    "top_stock": "MSFT",
-    "top_stock_score": 65.1,
-    "alert_count": 13,
-    "data_quality": 92.1,
-    "market_coverage": 100.0,
-    "decision_status": "의사결정 보조 사용 가능",
-    "portfolio_value": 0.0,
-    "portfolio_base_currency": "KRW"
-  },
-  {
     "date": "2027-01-01",
     "updated_at": "2027-01-01T23:57:57+00:00",
     "market_score": 48.3,
@@ -132,6 +118,20 @@
     "top_stock_score": 65.8,
     "alert_count": 13,
     "data_quality": 90.3,
+    "market_coverage": 100.0,
+    "decision_status": "의사결정 보조 사용 가능",
+    "portfolio_value": 0.0,
+    "portfolio_base_currency": "KRW"
+  },
+  {
+    "date": "2027-01-02",
+    "updated_at": "2027-01-02T01:11:59+00:00",
+    "market_score": 48.3,
+    "market_label": "중립, 분할 진입",
+    "top_stock": "MSFT",
+    "top_stock_score": 65.1,
+    "alert_count": 13,
+    "data_quality": 93.1,
     "market_coverage": 100.0,
     "decision_status": "의사결정 보조 사용 가능",
     "portfolio_value": 0.0,
