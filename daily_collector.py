@@ -1129,7 +1129,14 @@ def collect_opendart(config: dict[str, Any]) -> list[CollectedItem]:
         except Exception:
             pass
 
-    # 2. General market major disclosures (정기공시 A / 주요사항보고 B)
+    # 2. General market major disclosures (keep only tracked/discovery large-caps or earnings/merger filings, skipping unfollowed microcap routine notices)
+    major_kr_names = {
+        "삼성전자", "SK하이닉스", "네이버", "NAVER", "카카오", "현대차", "현대자동차", "기아",
+        "LG에너지솔루션", "삼성바이오로직스", "셀트리온", "KB금융", "신한지주", "하나금융지주",
+        "한미반도체", "HD현대일렉트릭", "한화에어로스페이스", "HD한국조선해양", "POSCO홀딩스", "현대로템",
+    }
+    tracked_code_set = set(kr_codes)
+    noise_dart_words = ("기재정정", "전환가액의조정", "신주인수권행사가액의조정", "소액공모", "불성실공시")
     start_recent = (today - timedelta(days=int(settings["lookback_days"]))).strftime("%Y%m%d")
     for pbl_ty in ("A", "B"):
         params = urllib.parse.urlencode(
@@ -1138,8 +1145,16 @@ def collect_opendart(config: dict[str, Any]) -> list[CollectedItem]:
         url = f"https://opendart.fss.or.kr/api/list.json?{params}"
         try:
             payload = json.loads(fetch_text(url, settings["user_agent"], int(settings["request_timeout_seconds"])))
-            for row in (payload.get("list") or [])[:12]:
-                title = f"{row.get('corp_name', '')} {row.get('report_nm', '')}".strip()
+            for row in (payload.get("list") or [])[:20]:
+                corp_nm = str(row.get("corp_name") or "").strip()
+                rep_nm = str(row.get("report_nm") or "").strip()
+                stock_cd = str(row.get("stock_code") or "").strip()
+                if any(nw in rep_nm for nw in noise_dart_words):
+                    continue
+                is_major_corp = (stock_cd in tracked_code_set) or (corp_nm in major_kr_names) or (row.get("corp_cls") == "Y" and "잠정" in rep_nm)
+                if not is_major_corp:
+                    continue
+                title = f"{corp_nm} {rep_nm}".strip()
                 receipt = row.get("rcept_no", "")
                 detail_url = f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={receipt}" if receipt else "https://dart.fss.or.kr/"
                 impact, stance, reason = score_text(title, config, 5)
@@ -1342,8 +1357,12 @@ def run_once() -> dict[str, Any]:
                 return previous
         except (OSError, ValueError, TypeError, json.JSONDecodeError):
             pass
-    output_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
-    archive_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_out = output_path.with_suffix(f".{os.getpid()}.tmp")
+    tmp_out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_out.replace(output_path)
+    tmp_arch = archive_path.with_suffix(f".{os.getpid()}.tmp")
+    tmp_arch.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_arch.replace(archive_path)
     return payload
 
 

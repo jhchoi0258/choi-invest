@@ -270,7 +270,52 @@ def domestic_investor_flow(ticker: str, quote_info: dict[str, Any] | None = None
     }
 
 
+def overseas_price_detail(ticker: str, exchange: str = "") -> dict[str, Any]:
+    """Fetch US stock live price + PER/PBR/EPS/MarketCap/52W range via KIS HHDFS76200200."""
+    exchange_map = {"NASDAQ": "NAS", "NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}
+    candidates = [exchange_map.get(exchange.upper(), ""), "NAS", "NYS", "AMS"]
+    errors: list[str] = []
+    for code in dict.fromkeys(item for item in candidates if item):
+        params = urllib.parse.urlencode({"AUTH": "", "EXCD": code, "SYMB": ticker.upper()})
+        try:
+            payload = _request_json(
+                f"{API_BASE}/uapi/overseas-price/v1/quotations/price-detail?{params}",
+                headers=_auth_headers("HHDFS76200200"),
+            )
+            row = payload.get("output") or {}
+            price = _num(row.get("last"), 0.0) or 0.0
+            if price > 0:
+                per_v = _num(row.get("perx"))
+                pbr_v = _num(row.get("pbrx"))
+                mcap_v = _num(row.get("tomv"))
+                return {
+                    "ticker": ticker.upper(),
+                    "market": "US",
+                    "exchange": code,
+                    "currency": "USD",
+                    "price": price,
+                    "previous_close": _num(row.get("base")),
+                    "volume": _num(row.get("tvol")),
+                    "per": per_v if (per_v and per_v > 0) else None,
+                    "pbr": pbr_v if (pbr_v and pbr_v > 0) else None,
+                    "eps": _num(row.get("epsx")),
+                    "bps": _num(row.get("bpsx")),
+                    "market_cap": round(mcap_v) if (mcap_v and mcap_v > 0) else None,
+                    "w52_high": _num(row.get("h52p")),
+                    "w52_low": _num(row.get("l52p")),
+                    "source": "한국투자증권 Open API",
+                    "updated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                }
+        except Exception as exc:
+            errors.append(f"{code}: {exc}")
+    raise RuntimeError(" / ".join(errors[-2:]) or "미국주식 상세시세 조회 실패")
+
+
 def overseas_quote(ticker: str, exchange: str = "") -> dict[str, Any]:
+    try:
+        return overseas_price_detail(ticker, exchange)
+    except Exception:
+        pass
     exchange_map = {"NASDAQ": "NAS", "NASD": "NAS", "NYSE": "NYS", "AMEX": "AMS"}
     candidates = [exchange_map.get(exchange.upper(), ""), "NAS", "NYS", "AMS"]
     errors: list[str] = []

@@ -1198,7 +1198,9 @@ def update_sample_data(snapshot: dict[str, Any]) -> None:
 
     data["market_regime"] = regime
     data["as_of"] = str(snapshot.get("generated_at") or datetime.now().isoformat())[:10]
-    SAMPLE_DATA_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_sample = SAMPLE_DATA_PATH.with_suffix(f".{os.getpid()}.tmp")
+    tmp_sample.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_sample.replace(SAMPLE_DATA_PATH)
 
 
 def build_external_snapshot(quick_only: bool = False) -> dict[str, Any]:
@@ -1423,7 +1425,9 @@ def build_external_snapshot(quick_only: bool = False) -> dict[str, Any]:
         "cache_retained": bool(retained_count),
     }
     DATA_DIR.mkdir(exist_ok=True)
-    SNAPSHOT_PATH.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_snap = SNAPSHOT_PATH.with_suffix(f".{os.getpid()}.tmp")
+    tmp_snap.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_snap.replace(SNAPSHOT_PATH)
     update_sample_data(snapshot)
     return snapshot
 

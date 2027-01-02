@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -35,7 +36,9 @@ def k(value: str) -> str:
 
 def _save_status(status: dict[str, Any]) -> None:
     DATA_DIR.mkdir(exist_ok=True)
-    REFRESH_STATUS_PATH.write_text(json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = REFRESH_STATUS_PATH.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(status, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(REFRESH_STATUS_PATH)
 
 
 def run_quick_quote_sync() -> dict[str, Any]:
@@ -100,7 +103,9 @@ def run_quick_quote_sync() -> dict[str, Any]:
         "errors": errors,
     }
     DATA_DIR.mkdir(exist_ok=True)
-    QUICK_STATUS_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_q = QUICK_STATUS_PATH.with_suffix(f".{os.getpid()}.tmp")
+    tmp_q.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_q.replace(QUICK_STATUS_PATH)
     return payload
 
 

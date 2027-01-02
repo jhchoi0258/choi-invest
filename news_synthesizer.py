@@ -9,8 +9,30 @@ STOPWORDS = {
     "뉴스", "기사", "오늘", "내일", "올해", "내년", "최근", "관련", "대한", "통해", "위해", "따른",
     "대비", "전망", "기록", "마감", "출발", "기준", "이후", "하루", "만에", "속보", "종합", "브리핑",
     "마켓", "시장", "증시", "주식", "기업", "투자", "기자", "특파원", "오전", "오후", "현지시간",
-    "the", "and", "for", "with", "that", "this", "from", "into", "over", "after", "amid", "says",
-    "stock", "stocks", "market", "markets", "news", "report", "year", "new", "us", "s", "p",
+    "따르면", "밝혔다", "전했다", "나타났다", "보인다", "가운데", "이번", "지난", "오는", "현재", "향후",
+    "경우", "수준", "규모", "부문", "분야", "특히", "한편", "다만", "최대", "최소", "이상", "이하",
+    "주요사항보고서", "자율공시", "단일판매", "공급계약체결", "유형자산양수결정", "유상증자결정", "기재정정",
+    "전환사채권발행결정", "타법인주식및출자증권양수결정", "제이에스링크", "연합뉴스", "뉴시스", "뉴스1",
+    "이데일리", "머니투데이", "한국경제", "매일경제", "서울경제",
+    "the", "and", "for", "with", "that", "this", "from", "into", "over", "after", "amid", "says", "said",
+    "say", "how", "but", "about", "has", "have", "had", "are", "was", "were", "will", "would", "could",
+    "should", "can", "may", "might", "its", "their", "they", "them", "what", "when", "where", "who",
+    "whom", "why", "which", "more", "most", "than", "then", "also", "not", "out", "all", "any", "some",
+    "one", "two", "three", "first", "last", "just", "now", "still", "even", "back", "here", "there",
+    "while", "before", "during", "under", "between", "through", "against", "without", "within", "across",
+    "around", "off", "down", "up", "high", "low", "big", "top", "set", "get", "got", "make", "made",
+    "take", "took", "see", "seen", "his", "her", "our", "your", "you", "she", "him", "been", "being",
+    "does", "did", "done", "doing", "very", "much", "many", "such", "each", "other", "another", "only",
+    "own", "same", "both", "few", "week", "weeks", "month", "months", "day", "days", "time", "times",
+    "reuters", "bloomberg", "cnbc", "wsj", "marketwatch", "yahoo", "finance", "financial", "associated",
+    "press", "yonhap", "update", "exclusive", "analysis", "opinion", "watch", "live", "heres", "whats",
+    "stock", "stocks", "market", "markets", "news", "report", "reports", "year", "years", "new", "us", "s", "p",
+}
+
+ALLOWED_SHORT_EN_KEYWORDS = {
+    "ai", "hbm", "gpu", "cpu", "ssd", "fed", "cpi", "pce", "ppi", "gdp", "etf", "ipo",
+    "oil", "gas", "lng", "ev", "esg", "roe", "eps", "per", "pbr", "krw", "usd", "dxy",
+    "jpy", "cny", "btc", "eth", "sec", "bok", "imf", "wti", "amd", "tsm", "lly", "jpm",
 }
 
 THEME_DEFINITIONS: list[dict[str, Any]] = [
@@ -22,9 +44,12 @@ THEME_DEFINITIONS: list[dict[str, Any]] = [
         "keywords": [
             ("hbm", 4), ("고대역폭메모리", 4), ("엔비디아", 4), ("nvidia", 4), ("sk하이닉스", 4), ("하이닉스", 3),
             ("삼성전자", 3), ("마이크론", 3), ("micron", 3), ("tsmc", 3), ("반도체", 3), ("semiconductor", 3),
-            ("데이터센터", 3), ("data center", 3), ("클라우드", 2), ("마이크로소프트", 3), ("microsoft", 3),
-            ("구글", 2), ("알파벳", 2), ("아마존", 2), ("메타", 2), ("애플", 2), ("수출 규제", 3), ("수출규제", 3),
-            ("파운드리", 3), ("낸드", 3), ("d램", 3), ("dram", 3), ("ssd", 3), ("인공지능", 2), ("칩", 2),
+            ("데이터센터", 3), ("data center", 3), ("클라우드", 2), ("cloud", 2), ("마이크로소프트", 3), ("microsoft", 3),
+            ("구글", 2), ("google", 2), ("알파벳", 2), ("alphabet", 2), ("아마존", 2), ("amazon", 2), ("메타", 2), ("meta", 2),
+            ("애플", 2), ("apple", 2), ("broadcom", 3), ("amd", 3), ("intel", 2), ("openai", 3), ("gemini", 2),
+            ("artificial intelligence", 3), ("chip", 3), ("chips", 3), ("gpu", 3), ("server", 2), ("software", 2),
+            ("수출 규제", 3), ("수출규제", 3), ("파운드리", 3), ("foundry", 3), ("낸드", 3), ("d램", 3), ("dram", 3),
+            ("ssd", 3), ("인공지능", 2), ("칩", 2), ("빅테크", 3), ("big tech", 3),
         ],
         "action_positive": "단기 시황 흔들림보다 AI 서버·메모리 실적이 실제 공시 숫자로 찍히는 핵심 대장주(HBM·클라우드)를 조정 시 분할로 모아가기 유리합니다.",
         "action_caution": "수출 규제나 고점 대비 밸류에이션 부담 뉴스가 혼재하므로, 급등일 추격 매수는 피하고 실적 가이던스와 설비투자(CAPEX) 유지 여부를 먼저 확인하세요.",
@@ -36,10 +61,12 @@ THEME_DEFINITIONS: list[dict[str, Any]] = [
         "title": "금리 · 물가 · 중앙은행 통화정책",
         "subtitle": "미 연준(Fed)·한국은행 금리 경로·국채금리·물가(CPI)·가계/기업 이자부담",
         "keywords": [
-            ("연준", 4), ("fed", 4), ("fomc", 4), ("파월", 4), ("한국은행", 4), ("한은", 4), ("금통위", 4),
-            ("기준금리", 4), ("금리 인하", 4), ("금리인하", 4), ("금리 인상", 4), ("국채금리", 4), ("국채", 3),
-            ("10년물", 3), ("소비자물가", 4), ("cpi", 4), ("pce", 4), ("인플레이션", 4), ("inflation", 4),
-            ("yield", 3), ("treasury", 3), ("이자부담", 3), ("취약차주", 3), ("가계부채", 3), ("통화정책", 4),
+            ("연준", 4), ("fed", 4), ("federal reserve", 4), ("fomc", 4), ("파월", 4), ("powell", 4),
+            ("한국은행", 4), ("한은", 4), ("금통위", 4), ("central bank", 3), ("monetary", 3),
+            ("기준금리", 4), ("금리 인하", 4), ("금리인하", 4), ("금리 인상", 4), ("rate cut", 4), ("rate hike", 4),
+            ("interest rate", 4), ("국채금리", 4), ("국채", 3), ("10년물", 3), ("소비자물가", 4), ("cpi", 4),
+            ("pce", 4), ("ppi", 3), ("인플레이션", 4), ("inflation", 4), ("yield", 3), ("treasury", 3),
+            ("bond", 2), ("bonds", 2), ("이자부담", 3), ("취약차주", 3), ("가계부채", 3), ("통화정책", 4),
         ],
         "action_positive": "금리·물가 압력이 완화되는 조짐은 성장주 밸류에이션에 숨통을 틔워 줍니다. 다만 실제 지표 발표치로 재확인하며 비중을 넓히세요.",
         "action_caution": "고금리·이자부담 장기화 경고가 우세합니다. 부채가 많거나 적자인 테마주는 피하고 현금창출력이 검증된 기업과 현금 비중(35~45%)을 함께 지키세요.",
@@ -95,9 +122,13 @@ THEME_DEFINITIONS: list[dict[str, Any]] = [
         "title": "실물 경기 · 고용 · 주력 산업(조선·자동차·바이오·소비)",
         "subtitle": "고용·부동산·내수 소비·조선/전력기기/방산 수주·자동차/배터리/헬스케어",
         "keywords": [
-            ("고용", 3), ("실업률", 4), ("일자리", 3), ("payroll", 4), ("부동산", 3), ("소비", 3), ("소매판매", 3),
-            ("조선", 4), ("수주잔고", 4), ("전력기기", 4), ("변압기", 4), ("방산", 4), ("자동차", 3), ("전기차", 3),
-            ("배터리", 3), ("2차전지", 3), ("바이오", 3), ("제약", 3), ("임상", 3), ("중소기업", 2), ("수출", 2),
+            ("고용", 3), ("실업률", 4), ("일자리", 3), ("payroll", 4), ("payrolls", 4), ("jobs", 3), ("employment", 3),
+            ("unemployment", 4), ("labor", 3), ("부동산", 3), ("housing", 3), ("mortgage", 3), ("소비", 3),
+            ("소매판매", 3), ("retail sales", 4), ("consumer", 3), ("gdp", 3), ("manufacturing", 3), ("pmi", 3),
+            ("조선", 4), ("shipbuilding", 3), ("수주잔고", 4), ("전력기기", 4), ("변압기", 4), ("power grid", 3),
+            ("방산", 4), ("defense", 3), ("aerospace", 3), ("자동차", 3), ("hyundai", 3), ("tesla", 3),
+            ("전기차", 3), ("electric vehicle", 3), ("배터리", 3), ("battery", 3), ("2차전지", 3),
+            ("바이오", 3), ("biotech", 3), ("pharma", 3), ("healthcare", 3), ("제약", 3), ("임상", 3), ("수출", 2),
         ],
         "action_positive": "수주 잔고가 탄탄한 산업(조선·전력 인프라·방산 등)과 실물 지표에서 긍정적 모멘텀이 확인됩니다. 실적 가시성이 긴 수주 산업에 관심을 둘 만합니다.",
         "action_caution": "내수 소비나 실물 경기 둔화 부담이 읽힙니다. 내수 의존도가 높은 업종보다 글로벌 수주 경쟁력을 갖춘 기업 위주로 포트폴리오를 방어하세요.",
@@ -147,24 +178,44 @@ def _similarity(a: set[str], b: set[str]) -> float:
 
 
 def _classify_theme(title: str, summary: str, category_hint: str) -> str:
-    full_text = f"{title} {summary} {category_hint}".lower()
-    best_id = "global_geopolitics"
+    full_text = f"{title} {summary}".lower()
+    title_low = title.lower()
+    best_id = ""
     best_score = 0
     for theme in THEME_DEFINITIONS:
         score = 0
         for kw, weight in theme["keywords"]:
             kw_low = kw.lower()
-            if kw_low in title.lower():
-                score += weight * 2
-            elif kw_low in full_text:
-                score += weight
+            if kw_low.isascii():
+                pat = rf"(?<![a-z0-9]){re.escape(kw_low)}(?![a-z0-9])"
+                if re.search(pat, title_low):
+                    score += weight * 2
+                elif re.search(pat, full_text):
+                    score += weight
+            else:
+                if kw_low in title_low:
+                    score += weight * 2
+                elif kw_low in full_text:
+                    score += weight
         if score > best_score:
             best_score = score
             best_id = theme["id"]
-    if best_score == 0:
-        if any(w in full_text for w in ["한국", "국내", "서울", "정부"]):
-            return "korea_market"
-    return best_id
+    if best_score > 0 and best_id:
+        return best_id
+
+    cat = category_hint.lower()
+    has_korean = bool(re.search(r"[가-힣]", title))
+    if "crypto" in cat:
+        return "fx_crypto"
+    if "macro" in cat or "policy" in cat:
+        return "rates_macro"
+    if "disclosure" in cat:
+        return "korea_market" if has_korean else "ai_tech"
+    if "sector" in cat or "earnings" in cat:
+        return "real_economy"
+    if has_korean or any(w in full_text for w in ["한국", "국내", "서울", "정부", "korea", "seoul"]):
+        return "korea_market"
+    return "global_geopolitics"
 
 
 def _cluster_articles(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -247,8 +298,11 @@ def _extract_top_keywords(clusters: list[dict[str, Any]], limit: int = 6) -> lis
     for cl in clusters:
         weight = max(1, min(4, cl["coverage_count"]))
         for tok in cl["tokens"]:
-            if len(tok) >= 2 and not tok.isdigit():
-                freq[tok] += weight
+            if len(tok) < 2 or tok.isdigit() or tok in STOPWORDS:
+                continue
+            if tok.isascii() and len(tok) <= 3 and tok not in ALLOWED_SHORT_EN_KEYWORDS:
+                continue
+            freq[tok] += weight
     return [word for word, _ in freq.most_common(limit)]
 
 

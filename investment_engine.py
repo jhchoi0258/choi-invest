@@ -2,7 +2,9 @@
 
 import json
 import math
+import os
 import re
+import threading
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -114,7 +116,9 @@ def load_json(path: str | Path, fallback: Any | None = None) -> Any:
 def save_json(path: str | Path, payload: Any) -> None:
     path = Path(path)
     path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = path.with_suffix(f"{path.suffix}.{os.getpid()}_{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
 
 
 def load_daily_digest() -> dict[str, Any]:
@@ -1251,28 +1255,82 @@ def build_portfolio_analysis(market_regime: dict[str, Any] | None = None) -> dic
 
 
 def stock_sector_name(stock: dict[str, Any], sectors: list[dict[str, Any]]) -> str:
-    text = f"{stock.get('ticker', '')} {stock.get('name', '')} {stock.get('note', '')}".lower()
+    text = f"{stock.get('ticker', '')} {stock.get('name', '')} {stock.get('sector', '')} {stock.get('note', '')}".lower()
     explicit = {
         "005930.KS": "반도체/AI",
         "000660.KS": "반도체/AI",
+        "042700.KS": "반도체/AI",
         "NVDA": "반도체/AI",
+        "AVGO": "반도체/AI",
+        "TSM": "반도체/AI",
+        "AMD": "반도체/AI",
+        "ANET": "반도체/AI",
         "MSFT": "빅테크/클라우드",
         "AAPL": "빅테크/클라우드",
+        "GOOGL": "빅테크/클라우드",
+        "AMZN": "빅테크/클라우드",
+        "META": "빅테크/클라우드",
         "035420.KS": "플랫폼/인터넷",
+        "035720.KS": "플랫폼/인터넷",
+        "005380.KS": "자동차/2차전지",
+        "000270.KS": "자동차/2차전지",
+        "373220.KS": "자동차/2차전지",
+        "TSLA": "자동차/2차전지",
+        "105560.KS": "금융",
+        "055550.KS": "금융",
+        "086790.KS": "금융",
+        "JPM": "금융",
+        "GS": "금융",
+        "207940.KS": "헬스케어/바이오",
+        "068270.KS": "헬스케어/바이오",
+        "LLY": "헬스케어/바이오",
+        "UNH": "헬스케어/바이오",
+        "012450.KS": "방산/우주",
+        "064350.KS": "방산/우주",
+        "009540.KS": "방산/우주",
+        "LMT": "방산/우주",
+        "RTX": "방산/우주",
+        "267260.KS": "에너지/원자재",
+        "ETN": "에너지/원자재",
+        "005490.KS": "에너지/원자재",
+        "010950.KS": "에너지/원자재",
+        "XOM": "에너지/원자재",
+        "CVX": "에너지/원자재",
+        "WMT": "소비/유통",
+        "COST": "소비/유통",
+        "CPNG": "소비/유통",
+        "090430.KS": "소비/유통",
+        "COIN": "코인/블록체인",
+        "MSTR": "코인/블록체인",
     }
     ticker = str(stock.get("ticker", "")).upper()
     if ticker in explicit:
         return explicit[ticker]
     for sector in sectors:
         leader_text = str(sector.get("leaders", "")).lower()
-        if str(stock.get("ticker", "")).lower().replace(".ks", "") in leader_text or str(stock.get("name", "")).lower() in leader_text:
+        base_tkr = ticker.lower().replace(".ks", "").replace(".kq", "")
+        if (base_tkr and base_tkr in leader_text) or (stock.get("name") and str(stock.get("name", "")).lower() in leader_text):
             return str(sector.get("name", ""))
-    if any(word in text for word in ["nvda", "nvidia", "samsung", "hynix", "semiconductor", "memory", "ai"]):
+    if any(word in text for word in ["nvda", "nvidia", "samsung", "hynix", "semiconductor", "memory", "hbm", "chip", "ai", "반도체", "하이닉스"]):
         return "반도체/AI"
-    if any(word in text for word in ["msft", "microsoft", "apple", "cloud", "software"]):
+    if any(word in text for word in ["msft", "microsoft", "apple", "cloud", "software", "빅테크", "클라우드"]):
         return "빅테크/클라우드"
-    if any(word in text for word in ["naver", "platform"]):
+    if any(word in text for word in ["naver", "kakao", "platform", "네이버", "카카오", "플랫폼"]):
         return "플랫폼/인터넷"
+    if any(word in text for word in ["hyundai", "kia", "tesla", "battery", "ev", "현대차", "기아", "에너지솔루션", "2차전지", "배터리", "자동차"]):
+        return "자동차/2차전지"
+    if any(word in text for word in ["bank", "financial", "jpmorgan", "금융", "은행", "증권", "지주", "보험"]):
+        return "금융"
+    if any(word in text for word in ["bio", "pharma", "health", "lilly", "바이오", "제약", "헬스케어", "셀트리온"]):
+        return "헬스케어/바이오"
+    if any(word in text for word in ["defense", "aerospace", "hanwha", "조선", "방산", "에어로", "우주", "로템"]):
+        return "방산/우주"
+    if any(word in text for word in ["energy", "oil", "power", "electric", "eaton", "일렉트릭", "전력", "에너지", "정유", "철강", "원자재"]):
+        return "에너지/원자재"
+    if any(word in text for word in ["retail", "consumer", "walmart", "costco", "coupang", "소비", "유통", "화장품"]):
+        return "소비/유통"
+    if any(word in text for word in ["crypto", "bitcoin", "coinbase", "코인", "블록체인", "비트코인"]):
+        return "코인/블록체인"
     return "미분류"
 
 

@@ -87,7 +87,12 @@ def _compute_rsi14(closes: list[float]) -> float | None:
     return round(100.0 - (100.0 / (1.0 + rs)), 1)
 
 
-def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str, float]) -> dict[str, Any]:
+def _scan_one(
+    candidate: dict[str, str],
+    has_kis: bool,
+    sector_scores: dict[str, float],
+    deep_val_cache: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     from deep_research import chart_metrics
 
     ticker = candidate["ticker"]
@@ -132,6 +137,27 @@ def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str,
         except Exception:
             pass
     else:
+        # US stocks: enrich live price + PER/PBR via KIS overseas_price_detail (or deep_research fallback)
+        if market == "US" and has_kis:
+            try:
+                import kis_connector
+
+                uq = kis_connector.overseas_price_detail(ticker)
+                if uq.get("price"):
+                    price = float(uq["price"])
+                per_val = uq.get("per")
+                pbr_val = uq.get("pbr")
+            except Exception:
+                pass
+        if (per_val is None or pbr_val is None) and deep_val_cache and ticker.upper() in deep_val_cache:
+            d_row = deep_val_cache[ticker.upper()]
+            if per_val is None and d_row.get("forward_pe"):
+                per_val = round(float(d_row["forward_pe"]), 2)
+            elif per_val is None and d_row.get("trailing_pe"):
+                per_val = round(float(d_row["trailing_pe"]), 2)
+            if pbr_val is None and d_row.get("price_to_book"):
+                pbr_val = round(float(d_row["price_to_book"]), 2)
+
         # Volume-confirmed price trend proxy when institutional daily flow isn't applicable (US)
         vol_rows = [float(r["volume"]) for r in (chart.get("price_history") or [])[-30:] if r.get("volume")]
         vol_ratio = (sum(vol_rows[-5:]) / 5.0) / (sum(vol_rows) / len(vol_rows)) if len(vol_rows) >= 15 and sum(vol_rows) > 0 else 1.0
@@ -154,14 +180,22 @@ def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str,
         92.0,
     )
 
-    # 2. Valuation / Pullback Attractiveness Score
+    # 2. Valuation / Pullback Attractiveness Score (require actual low PER/PBR for true undervaluation!)
     if per_val is not None and per_val > 0:
-        val_score = _clamp(84.0 - (per_val - 10.0) * 1.45, 28.0, 88.0)
-        if pbr_val is not None and pbr_val <= 1.2:
+        val_score = _clamp(84.0 - (per_val - 10.0) * 1.35, 28.0, 88.0)
+        if pbr_val is not None and 0 < pbr_val <= 1.2:
             val_score = min(90.0, val_score + 8.0)
+    elif pbr_val is not None and pbr_val > 0:
+        # EPS negative/missing while PBR is known (e.g., high-PBR turnaround battery/bio stock): score by PBR honestly
+        val_score = _clamp(70.0 - (pbr_val - 1.0) * 8.0, 28.0, 74.0)
     else:
-        # Pullback attractiveness from 52W range & RSI sweet spot (42~64)
-        val_score = _clamp(74.0 - abs(pos_52w - 58.0) * 0.45, 34.0, 82.0)
+        # Pure technical pullback attractiveness when both PER and PBR are unavailable
+        val_score = _clamp(68.0 - abs(pos_52w - 55.0) * 0.42, 34.0, 74.0)
+
+    is_truly_undervalued = bool(
+        (per_val is not None and 0 < per_val <= 18.5)
+        or (pbr_val is not None and 0 < pbr_val <= 1.45 and (per_val is None or per_val <= 24.0))
+    )
 
     # 3. Sector Tailwind Score (mapped cleanly from 10 Engine SECTOR_DEFINITIONS)
     sec_score = _resolve_sector_score(candidate["sector"], sector_scores, 52.0)
@@ -175,13 +209,15 @@ def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str,
         1,
     )
 
-    # Discovery Category Tag
+    # Discovery Category Tag (never label high-PBR / loss-making stocks as "💎 저평가")
     if is_overheated:
         signal_tag, signal_tone = "⚡ 단기 과열 · 눌림 대기", "caution"
     elif discovery_score >= 58.0 and supply_score >= 55.5 and dist_200 >= -2.0:
         signal_tag, signal_tone = "🔥 수급·추세 동반 주도주", "positive"
-    elif val_score >= 63.0 and (supply_score >= 53.0 or ret_1m > 0):
+    elif is_truly_undervalued and val_score >= 62.0 and (supply_score >= 52.5 or ret_1m > 0):
         signal_tag, signal_tone = "💎 저평가·수급 유입 포착", "positive"
+    elif discovery_score >= 54.0 and (supply_score >= 54.0 or ret_1m >= 2.0):
+        signal_tag, signal_tone = "📈 추세 회복·수급 유입", "positive"
     elif dist_200 >= 0 and (rsi14 is None or 36 <= rsi14 <= 64):
         signal_tag, signal_tone = "🛡️ 우량 상승추세 눌림목", "positive"
     else:
@@ -192,6 +228,8 @@ def _scan_one(candidate: dict[str, str], has_kis: bool, sector_scores: dict[str,
         reason_parts.append(supply_detail)
     if per_val:
         reason_parts.append(f"PER {per_val:.1f}배" + (f"·PBR {pbr_val:.2f}배" if pbr_val else ""))
+    elif pbr_val:
+        reason_parts.append(f"PBR {pbr_val:.2f}배")
     if rsi14:
         reason_parts.append(f"RSI {rsi14:.0f}")
 
@@ -237,10 +275,22 @@ def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> d
         except Exception:
             has_kis = False
 
+    deep_val_cache: dict[str, dict[str, Any]] = {}
+    deep_path = DATA_DIR / "deep_research.json"
+    if deep_path.exists():
+        try:
+            deep_raw = json.loads(deep_path.read_text(encoding="utf-8"))
+            deep_val_cache = {str(r.get("ticker", "")).upper(): r for r in deep_raw.get("items", []) if isinstance(r, dict)}
+        except (OSError, json.JSONDecodeError):
+            deep_val_cache = {}
+
     items: list[dict[str, Any]] = []
     errors: list[str] = []
     with ThreadPoolExecutor(max_workers=8) as executor:
-        futures = {executor.submit(_scan_one, cand, has_kis, sector_scores): cand["ticker"] for cand in DISCOVERY_UNIVERSE}
+        futures = {
+            executor.submit(_scan_one, cand, has_kis, sector_scores, deep_val_cache): cand["ticker"]
+            for cand in DISCOVERY_UNIVERSE
+        }
         for fut in as_completed(futures):
             tkr = futures[fut]
             try:

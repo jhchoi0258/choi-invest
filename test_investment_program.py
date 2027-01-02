@@ -1020,6 +1020,76 @@ class InvestmentProgramTests(unittest.TestCase):
         violations = cloud_sync.validate_public_bundle_safety(["data/app_settings.json", "data/account_cash.json"])
         self.assertEqual(len(violations), 2)
 
+    def test_empirical_beta_screener_true_undervaluation_news_stopwords_and_24stock_sector_map(self) -> None:
+        from unittest.mock import patch
+        import deep_research as dr
+        import news_synthesizer as ns
+        import stock_screener as sscr
+        from investment_engine import SECTOR_DEFINITIONS, stock_sector_name
+
+        # 1. Empirical 1-year Beta computation (~1.5x sensitivity to benchmark returns)
+        bench_hist = []
+        stock_hist = []
+        b_px, s_px = 100.0, 100.0
+        for i in range(90):
+            r_b = 0.01 if (i % 2 == 0) else -0.008
+            r_s = r_b * 1.5
+            b_px *= 1.0 + r_b
+            s_px *= 1.0 + r_s
+            dt = f"2026-06-{(i % 28) + 1:02d}-{i:02d}"
+            bench_hist.append({"date": dt, "close": b_px})
+            stock_hist.append({"date": dt, "close": s_px})
+        beta_est = dr.compute_empirical_beta(stock_hist, dr._daily_returns_by_date(bench_hist))
+        self.assertIsNotNone(beta_est)
+        self.assertAlmostEqual(float(beta_est or 0), 1.5, places=1)
+
+        # 2. Screener never labels high-PBR / missing-PER stock (e.g. PBR 4.22, PER None) as "💎 저평가"
+        fake_chart = {
+            "price": 380000.0,
+            "return_1m": 4.2,
+            "return_3m": 2.0,
+            "distance_sma200": -1.5,
+            "range_position_52w": 55.0,
+            "price_history": [
+                {"close": 360000.0 + i * 220.0 + (-520.0 if i % 3 == 0 else 0.0), "volume": 200000}
+                for i in range(40)
+            ],
+        }
+        cand_high_pbr = {"ticker": "373220.KS", "name": "LG에너지솔루션", "market": "Korea", "sector": "2차전지/전력", "theme": "배터리"}
+        with patch("deep_research.chart_metrics", return_value=fake_chart), patch(
+            "kis_connector.domestic_quote", return_value={"price": 380000.0, "per": None, "pbr": 4.22}
+        ), patch("kis_connector.domestic_investor_flow", return_value={"supply_score": 55.0, "supply_label": "수급 유입", "foreign_20d_eok": 300.0, "inst_20d_eok": 200.0}):
+            high_pbr_res = sscr._scan_one(cand_high_pbr, True, {"자동차/2차전지": 52.0})
+            self.assertNotIn("저평가", high_pbr_res["signal_tag"])
+
+        # Truly low-PER / low-PBR stock DOES qualify for "💎 저평가·수급 유입 포착"
+        cand_low_per = {"ticker": "000270.KS", "name": "기아", "market": "Korea", "sector": "자동차/모빌리티", "theme": "저PER"}
+        with patch("deep_research.chart_metrics", return_value=fake_chart), patch(
+            "kis_connector.domestic_quote", return_value={"price": 98000.0, "per": 5.8, "pbr": 0.78}
+        ), patch("kis_connector.domestic_investor_flow", return_value={"supply_score": 54.0, "supply_label": "수급 유입", "foreign_20d_eok": 200.0, "inst_20d_eok": 150.0}):
+            low_per_res = sscr._scan_one(cand_low_per, True, {"자동차/2차전지": 52.0})
+            self.assertIn("저평가", low_per_res["signal_tag"])
+
+        # 3. News synthesizer strips English function words & agency names (#how, #but, #reuters, #따르면) and classifies themes cleanly
+        sample_news = {
+            "items": [
+                {"title": "How Reuters says Fed rate cut and Treasury yields move after CPI", "summary": "But about how the Federal Reserve views inflation", "category": "macro", "stance": "중립", "impact_score": 70, "source": "Reuters"},
+                {"title": "금융위에 따르면 코스피 외국인 순매수 전환 밝혔다", "summary": "기관 수급 유입", "category": "korea", "stance": "우호", "impact_score": 72, "source": "연합뉴스"},
+            ]
+        }
+        syn = ns.build_thematic_news_synthesis(sample_news)
+        all_kw = [kw for th in syn["themes"] for kw in th["keywords"]]
+        for banned in ("how", "but", "about", "reuters", "has", "따르면", "밝혔다"):
+            self.assertNotIn(banned, all_kw)
+        theme_ids = {th["id"] for th in syn["themes"]}
+        self.assertIn("rates_macro", theme_ids)
+        self.assertIn("korea_market", theme_ids)
+
+        # 4. Every stock in the 24-stock discovery universe resolves to a real sector (zero "미분류")
+        for cand in sscr.DISCOVERY_UNIVERSE:
+            sec_nm = stock_sector_name({"ticker": cand["ticker"], "name": cand["name"]}, SECTOR_DEFINITIONS)
+            self.assertNotEqual(sec_nm, "미분류", f"{cand['ticker']} mapped to 미분류")
+
 
 if __name__ == "__main__":
     unittest.main()

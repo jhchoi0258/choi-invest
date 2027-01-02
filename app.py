@@ -32,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.9"
+APP_VERSION = "2027.01.02.10"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -3112,7 +3112,9 @@ class Handler(BaseHTTPRequestHandler):
                 existing_items.append(new_row)
                 existing_deep["items"] = existing_items
                 existing_deep["generated_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
-                DEEP_RESEARCH_PATH.write_text(json.dumps(existing_deep, indent=2, ensure_ascii=False), encoding="utf-8")
+                tmp_dp = DEEP_RESEARCH_PATH.with_suffix(f".{os.getpid()}.tmp")
+                tmp_dp.write_text(json.dumps(existing_deep, indent=2, ensure_ascii=False), encoding="utf-8")
+                tmp_dp.replace(DEEP_RESEARCH_PATH)
             except Exception:
                 pass
 

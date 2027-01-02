@@ -1,6 +1,6 @@
 {
   "summary": {
-    "generated_at": "2027-01-02T03:15:25.356062+00:00",
+    "generated_at": "2027-01-02T03:18:58.005714+00:00",
     "item_count": 513,
     "usable_item_count": 513,
     "advisory_item_count": 0,
@@ -23,8 +23,8 @@
     "analysis": "방향성이 확인된 기사 102건 중 우호 49건, 주의 53건입니다. 방향 폭은 -3.9%이고 뉴스 방향점수는 48.6점입니다. 기사 수 자체보다 출처 신뢰도와 실제 이익 추정치·공시 변화로 이어지는지 확인해야 합니다.",
     "top_titles": [
       "[주간증시전망] 코스피, 연초 반등 시험대…美 추가 긴축·반도체 변수...",
-      "美 국채금리 급등, 27년만 최고치… 새해 코스피 ‘긴장’",
-      "또 날뛰는 전쟁·관세에 실종된 연말연시 랠리 [트럼프 스톡커]"
+      "또 날뛰는 전쟁·관세에 실종된 연말연시 랠리 [트럼프 스톡커]",
+      "11년 만에 가장 센 달러…반도체 호황에 원화 8.5% '껑충'"
     ]
   },
   "items": [
@@ -39,18 +39,6 @@
       "stance": "주의",
       "reason": "risk_on:반등, risk_off:긴축, risk_off:외국인 순매도, long_term:반도체",
       "summary": "외국인 순매도가 이어진 가운데 개인과 기관도 뚜렷한 매수 방향성을 보이지 않으면서 지수 반등을 주도할 매수세가 부재했다. 반면 코스닥은 전 거래일보다 17.31포인트(2.27%) 오른 779.11에 마감했다. 증권가에서는..."
-    },
-    {
-      "source": "Naver News: 한국 증시",
-      "category": "news",
-      "title": "美 국채금리 급등, 27년만 최고치… 새해 코스피 ‘긴장’",
-      "url": "https://www.segye.com/newsView/20270101507153?OutUrl=naver",
-      "published": "2027-01-01T10:31:00+00:00",
-      "credibility": 4,
-      "impact_score": 86,
-      "stance": "주의",
-      "reason": "risk_on:금리 인하, risk_off:지정학, risk_off:관세, long_term:ai, long_term:반도체, long_term:AI",
-      "summary": "지정학적 위험·구리 관세에 물가 불안 외국인 자금 추가 이탈 우려 금리 인하 기대 약화… AI·반도체주... 당시 코스피는 기관 투자자의 매도세에 약 7개월 만에 2400선 아래로 내려앉았다. 중동 지정학적 위험과..."
     },
     {
       "source": "Naver News: 미국 증시",
@@ -257,6 +245,18 @@
       "summary": "비트코인을 유동성 자산으로 활용하고 이를 다른 블록체인 금융 서비스와 연결하는 사업 모델을 추구한다.... 비트코인의 동반 상승도 시장에 긍정적인 영향을 미쳤다. 이더리움은 스마트컨트랙트와 디파이, 스테이블코..."
     },
     {
+      "source": "Naver News: 미국 증시",
+      "category": "global",
+      "title": "이란전 재점화 세계 경제 초긴장 … 증시 또 블랙먼데이 오나 [정미년 벽...",
+      "url": "https://biz.newdaily.co.kr/site/data/html/2027/01/02/2027010250017.html",
+      "published": "2027-01-02T01:38:00+00:00",
+      "credibility": 4,
+      "impact_score": 74,
+      "stance": "중립",
+      "reason": "risk_on:상승, risk_off:하락",
+      "summary": "미국 10년물 국채금리는 장중 5.191%까지 치솟았고 30년물도 5.577%까지 상승했다. 뉴욕증시는 다우존스30산업평균지수가 0.88%, 나스닥지수가 0.96% 하락하는 등 3대 지수 모두 나흘 연속 내림세로 지난해 거래를 마감했다...."
+    },
+    {
       "source": "Naver News: 한국 매크로",
       "category": "macro",
       "title": "1월 4일 증시 개장… 국제유가 80달러·트럼프 관세·AI 반도체·금리 4대...",
@@ -267,18 +267,6 @@
       "stance": "주의",
       "reason": "risk_off:관세, long_term:ai, long_term:반도체, long_term:AI",
       "summary": "80… 1월 14일 금통위 서울 외환시장에서 원/달러 환율은 지난달 31일 7.1원 내린 1325.9원에 마감했습니다. 지난달 소비자물가는 1년 전보다 2.9% 올라 11월보다 오름폭이 커졌고, 한국은행은 1월 물가가 3% 내외..."
-    },
-    {
-      "source": "Naver News: 한국 매크로",
-      "category": "macro",
-      "title": "트럼프 이란 공습 결정 안 했다… 국제유가 80달러·뉴욕증시 하락",
-      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089625",
-      "published": "2027-01-01T07:20:00+00:00",
-      "credibility": 4,
-      "impact_score": 74,
-      "stance": "중립",
-      "reason": "risk_on:상승, risk_off:하락",
-      "summary": "원/달러 환율은 직전 거래일보다 7.1원 내린 1325.9원에 마감했습니다. 연말 거래가 한산한 가운데... 한국은행은 지난달 31일 이달 소비자물가 상승률이 3% 내외의 높은 오름세를 이어갈 것으로 전망했습니다...."
     },
     {
       "source": "Naver News: 한국 매크로",
@@ -549,7 +537,7 @@
       "category": "policy",
       "title": "금융 분야 AI 에이전트의 안전한 도입을 위해 단계적으로 실증하겠습니다",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250719&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:15:11.771284+00:00",
+      "published": "2027-01-02T03:18:43.337716+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "중립",
@@ -561,7 +549,7 @@
       "category": "policy",
       "title": "2026년 상반기 대부업 실태조사 결과",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250722&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:15:11.770222+00:00",
+      "published": "2027-01-02T03:18:43.336707+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "주의",
@@ -573,7 +561,7 @@
       "category": "policy",
       "title": "금융 분야 AI 에이전트의 안전한 도입을 위해 단계적으로 실증하겠습니다. - 「민관합동 금융권 AX 추진단」 제1차 회의 개최",
       "url": "https://www.fsc.go.kr/no010101/88495?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.739172+00:00",
+      "published": "2027-01-02T03:18:42.393313+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "중립",
@@ -585,7 +573,7 @@
       "category": "macro",
       "title": "U.S. natural gas pipeline exports to Mexico hit record high in 3rd quarter 2026",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68664",
-      "published": "2027-01-02T03:15:09.700366+00:00",
+      "published": "2027-01-02T03:18:42.184495+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "우호",
@@ -597,7 +585,7 @@
       "category": "macro",
       "title": "Treasury Sanctions Corruption-Fueled Bahamian Drug Trafficking Network Threatening the United States",
       "url": "https://home.treasury.gov/news/press-releases/sb0716/",
-      "published": "2027-01-02T03:15:09.663711+00:00",
+      "published": "2027-01-02T03:18:42.149087+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "주의",
@@ -737,18 +725,6 @@
       "summary": "다만 2001년 이후 코스피의 1월 평균 상승률 1.9%에서 급등했던 2001년과 2026년을 제외하면 평균 수익률은 0.2%에 그친다. 단순한 계절적 상승 기대보다는 외국인 매도세 진정과 기관 매수세 유입, 기업 실적 개선..."
     },
     {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "박수현 충남지사 취임 6개월 성과와 과제는… 성장의 판 키웠지만 정치...",
-      "url": "https://www.segye.com/newsView/20270102503217?OutUrl=naver",
-      "published": "2027-01-02T01:51:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:인공지능, long_term:AI, long_term:HBM",
-      "summary": "아산 삼성전자 온양캠퍼스에서 6조원 규모의 고대역폭메모리(HBM) 첨단 패키징 공장 착공식이 열렸다.... 이 회장은 온양캠퍼스가 범용 반도체 조립·검사 공장에서 AI(인공지능) 반도체의 핵심인 최첨단 HBM 거점으로..."
-    },
-    {
       "source": "Naver News: 한국 증시",
       "category": "news",
       "title": "[증시 동향] 기관 매수세, 상승 신호일까",
@@ -759,6 +735,18 @@
       "stance": "우호",
       "reason": "risk_on:상승",
       "summary": "외국인은 830억원 순매수를 기록했고 개인은 3669억원 순매도 했다. 기관이 코스피와 코스닥 시장 모두 매수에 나서는 모습이다. 지난달 21일부터 30일까지 삼성전자의 경우 기관이 1조5787억원 순매수 했다...."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "박수현 충남지사 취임 6개월 성과와 과제는… 성장의 판 키웠지만 정치...",
+      "url": "https://www.segye.com/newsView/20270102503217?OutUrl=naver",
+      "published": "2027-01-02T01:51:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:인공지능, long_term:AI, long_term:HBM",
+      "summary": "아산 삼성전자 온양캠퍼스에서 6조원 규모의 고대역폭메모리(HBM) 첨단 패키징 공장 착공식이 열렸다.... 이 회장은 온양캠퍼스가 범용 반도체 조립·검사 공장에서 AI(인공지능) 반도체의 핵심인 최첨단 HBM 거점으로..."
     },
     {
       "source": "Naver News: 반도체 AI",
@@ -783,18 +771,6 @@
       "stance": "중립",
       "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
       "summary": "이번 사옥 재배치는 SK그룹의 성장축이 에너지·화학에서 AI·반도체로 이동하고 있다는 점에서도 상징성이... 글로벌 HBM 시장 매출액 기준 점유율은 SK하이닉스 44%, 삼성전자 35%, 미국 마이크론 21%였다. SK하이닉스와..."
-    },
-    {
-      "source": "Naver News: 한국 매크로",
-      "category": "macro",
-      "title": "이란전 재점화 세계 경제 초긴장 … 증시 또 블랙먼데이 오나 [정미년 벽...",
-      "url": "https://biz.newdaily.co.kr/site/data/html/2027/01/02/2027010250017.html",
-      "published": "2027-01-02T01:38:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "주의",
-      "reason": "risk_off:긴축",
-      "summary": "필요한 달러 수요가 늘어나는 가운데 외국인 증권자금까지 이탈하면 원화 약세 압력은 더욱 거세질 수 있다. 고유가와 고환율이 동시에 수입물가를 밀어 올리면서 기준금리를 연 3.25%까지 인상한 한국은행의 추가 긴축..."
     },
     {
       "source": "Naver News: 미국 증시",
@@ -917,6 +893,18 @@
       "summary": "전쟁으로 기름값과 물가가 오르자 미국 연방준비제도(연준)가 9월과 12월 금리를 올린 영향이 컸다. 금은... 뉴욕증시와 비교하면 차이가 더 뚜렷하다. S&P500지수는 3월 말 바닥을 찍고 올라 6.1% 상승으로 한 해를..."
     },
     {
+      "source": "Naver News: 미국 증시",
+      "category": "global",
+      "title": "美 국채금리 급등, 27년만 최고치… 새해 코스피 ‘긴장’",
+      "url": "https://www.segye.com/newsView/20270101507153?OutUrl=naver",
+      "published": "2027-01-01T10:31:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "주의",
+      "reason": "risk_off:하락",
+      "summary": "지난달 31일 미국 뉴욕증시 주요 지수는 4거래일 연속 하락했다. 다우존스30산업평균지수는 전 거래일보다 441.73포인트(0.88%) 내린 4만9520.78에 거래를 마쳤다. 스탠더드앤드푸어스(S&P)500지수는 전 거래일보다 65...."
+    },
+    {
       "source": "매일경제 증권",
       "category": "market",
       "title": "中 저가공세 끝 보이나…사흘새 36% 급등한 이 종목 [이주의 Bull기둥]",
@@ -939,6 +927,18 @@
       "stance": "주의",
       "reason": "risk_off:급락",
       "summary": ""
+    },
+    {
+      "source": "Naver News: 미국 증시",
+      "category": "global",
+      "title": "트럼프 이란 공습 결정 안 했다… 국제유가 80달러·뉴욕증시 하락",
+      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089625",
+      "published": "2027-01-01T07:20:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "주의",
+      "reason": "risk_off:하락",
+      "summary": "강세 뉴욕증시 하락은 나흘째 이어졌습니다. 다우존스30산업평균지수는 전날보다 441.73포인트(0.88%) 내린 4만9520.78, S&P500지수는 65.83포인트(0.90%) 하락한 7265.61에 마감했습니다. 기술주 중심의 나스닥 종합지수는 236...."
     },
     {
       "source": "Naver News: 미국 증시",
@@ -1257,7 +1257,7 @@
       "category": "macro",
       "title": "Almost 60% of primary energy used for electricity is lost to conversion and transmission",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68524",
-      "published": "2027-01-02T03:15:09.726712+00:00",
+      "published": "2027-01-02T03:18:42.193711+00:00",
       "credibility": 5,
       "impact_score": 65,
       "stance": "중립",
@@ -1385,7 +1385,7 @@
       "summary": "이투데이=신수용 기자 | 네이버 플레이스 사업주가 AI 에이전트 ‘버드’와 대화만으로 쿠폰을 발급하고 고객 리뷰를 관리할 수 있게 됐다. 네이버는 AI 에이전트 ‘버드(bird)’와 스마트플레이스의 응용프로그램..."
     },
     {
-      "source": "Naver 종목추적: 마이크로소프트",
+      "source": "Naver 종목추적: 엔비디아",
       "category": "news",
       "title": "마이크로소프트, 자체 AI 반도체 마이아300 올해 대규모 배치…엔비디아...",
       "url": "https://www.jemin.com/news/articleView.html?idxno=856857",
@@ -1393,8 +1393,8 @@
       "credibility": 4,
       "impact_score": 65,
       "stance": "중립",
-      "reason": "관심종목(MSFT) 맞춤 추적 · long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI, long_term:클라우드",
-      "summary": "기업 마이크로소프트가 올해 자체 개발한 3세대 인공지능(AI) 가속기 마이아300의 대규모 배치를 추진하면서 글로벌 인공지능 반도체 시장의 경쟁 구도에 변화가 예상된다. 클라우드 서비스 운영에 필요한 연산장치를..."
+      "reason": "관심종목(NVDA) 맞춤 추적 · long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI",
+      "summary": "사진=마이크로소프트 미국 정보기술 기업 마이크로소프트가 올해 자체 개발한 3세대 인공지능(AI) 가속기... 동시에 엔비디아에 집중된 반도체 공급망을 다변화한다는 전략이다. 지난해 12월 30일 해외 정보기술 전문매체..."
     },
     {
       "source": "Naver 종목추적: 엔비디아",
@@ -1433,6 +1433,18 @@
       "summary": "엔비디아의 유럽 사업 확대 전략에서 주목되는 분야는 인공지능과 실제 산업 현장을 결합하는 피지컬 AI다. 유럽이 오랜 기간 축적해 온 정밀기계와 자동차, 산업 자동화 기술에 인공지능 연산 및 시뮬레이션 기술을..."
     },
     {
+      "source": "Finnhub 기업추적: MSFT",
+      "category": "news",
+      "title": "Hochul gives OpenAI, Google and Musk’s SpaceX 72 hours to report AI disasters—but most of the law’s triggers require the damage to be done first",
+      "url": "https://finnhub.io/api/news?id=47852046b8348aaa59bcd937b96c68a3eb1c4b3bd2b7eb38e798de54a2ccc0b8",
+      "published": "2027-01-01T22:37:00+00:00",
+      "credibility": 4,
+      "impact_score": 65,
+      "stance": "중립",
+      "reason": "관심종목(MSFT) 기업 전용 뉴스 · long_term:ai, long_term:AI",
+      "summary": "Anthropic, Google, Meta, Microsoft, OpenAI and SpaceX are on New York’s new AI registry. Their individual incident reports won’t be made public."
+    },
+    {
       "source": "Naver 종목추적: 네이버",
       "category": "news",
       "title": "네이버 '버드', 사업주 매장 관리까지...대화로 쿠폰 발급·메뉴 수정",
@@ -1443,6 +1455,18 @@
       "stance": "중립",
       "reason": "관심종목(035420.KS) 맞춤 추적 · long_term:ai, long_term:AI",
       "summary": "사업주가 이용할 수 있다. 가장 많이 팔린 메뉴나 요일별 매출을 물어보면 버드가 판매 데이터를 정리해 제시한다. 버드는 지난 16일 나온 개인용 AI 에이전트다. 네이버 캘린더와 지도, 예약, 쇼핑 등과 연동돼 이용자가..."
+    },
+    {
+      "source": "Naver 종목추적: 네이버",
+      "category": "news",
+      "title": "네이버·엔비디아가 주목한 '촉각장갑'···오픈그래프랩스, 설립 1년 ...",
+      "url": "https://www.sisajournal-e.com/news/articleView.html?idxno=426130",
+      "published": "2027-01-01T22:00:00+00:00",
+      "credibility": 4,
+      "impact_score": 65,
+      "stance": "중립",
+      "reason": "관심종목(035420.KS) 맞춤 추적 · long_term:ai, long_term:AI",
+      "summary": "오픈그래프랩스는 이달터 한국팀 최초로 페어VC의 창업팀 육성 프로그램 '페어X(PearX)'에 12주간 참여할... 네이버 D2SF는 단순한 데이터 확보 목적이 아닌 피지컬 AI 생태계 활성화와 중장기적 기술 상생을 위해 이번..."
     },
     {
       "source": "Naver 종목추적: SK하이닉스",
@@ -1683,18 +1707,6 @@
       "stance": "중립",
       "reason": "long_term:인공지능",
       "summary": "한국은행은 11월 내년 경제성장률 전망치를 2.9%에서 4.1%로 높였다. 인공지능 투자 수요에 힘입은 수출과... 하지만 상반기 1550원까지 올랐던 원달러 환율은 이달 중순 1315원 수준으로 약 15% 내렸다. 외국인이 누리던..."
-    },
-    {
-      "source": "Yahoo 관심종목 통합 피드",
-      "category": "news",
-      "title": "Hochul gives OpenAI, Google and Musk’s SpaceX 72 hours to report AI disasters—but most of the law’s triggers require the damage to be done first",
-      "url": "https://finance.yahoo.com/technology/ai/articles/hochul-gives-openai-google-musk-223700172.html?.tsrc=rss",
-      "published": "2027-01-01T22:37:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "Anthropic, Google, Meta, Microsoft, OpenAI and SpaceX are on New York’s new AI registry. Their individual incident reports won’t be made public."
     },
     {
       "source": "Naver News: 반도체 AI",
@@ -2049,7 +2061,7 @@
       "category": "policy",
       "title": "금융보안 통합관제시스템(FIRST) 고도화를 통해 금융권 침해위협 공동 대응을 강화하겠습니다",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250693&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:15:11.852390+00:00",
+      "published": "2027-01-02T03:18:43.341712+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2061,7 +2073,7 @@
       "category": "policy",
       "title": "일, 가정 양립 및 임원 보수-성과 공시 관련 비교가능성 제고와 주주총회 정보 접근성 개선을 위해 기업공시서식을 개정합니다",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250694&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:15:11.850836+00:00",
+      "published": "2027-01-02T03:18:43.340714+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2073,19 +2085,7 @@
       "category": "policy",
       "title": "금융권과 함께 아름다운 나눔 성금 전달식 개최",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250720&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:15:11.770753+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Financial Services Commission Korea",
-      "category": "policy",
-      "title": "부동산 프로젝트 금융(PF) 상황 점검회의 개최",
-      "url": "https://www.fsc.go.kr/no010101/88482?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.751534+00:00",
+      "published": "2027-01-02T03:18:43.336707+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2097,7 +2097,19 @@
       "category": "policy",
       "title": "금융권에서 다양한 혁신금융서비스 개발에 블록체인 활용이 가능해집니다.",
       "url": "https://www.fsc.go.kr/no010101/88484?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.750537+00:00",
+      "published": "2027-01-02T03:18:42.398512+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Financial Services Commission Korea",
+      "category": "policy",
+      "title": "부동산 프로젝트 금융(PF) 상황 점검회의 개최",
+      "url": "https://www.fsc.go.kr/no010101/88482?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
+      "published": "2027-01-02T03:18:42.398512+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2109,7 +2121,7 @@
       "category": "policy",
       "title": "국민성장펀드가 우주항공산업과 양자산업까지 지원을 확대합니다. - 「한국산업은행법 시행령」개정안 국무회의 의결",
       "url": "https://www.fsc.go.kr/no010101/88485?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.749533+00:00",
+      "published": "2027-01-02T03:18:42.396304+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2121,7 +2133,7 @@
       "category": "policy",
       "title": "상호저축은행 구조조정 특별계정 1년 연장으로 예금보험기금의 건전성을 높이겠습니다. ｢예금자보호법｣ 개정안 국회 본회의 통과",
       "url": "https://www.fsc.go.kr/no010101/88488?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.740683+00:00",
+      "published": "2027-01-02T03:18:42.395307+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2133,7 +2145,7 @@
       "category": "policy",
       "title": "이억원 금융위원장, ‘서민금융’ 민생대책을 알리고, 현장에서 듣는다.",
       "url": "https://www.fsc.go.kr/no010101/88489?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.740176+00:00",
+      "published": "2027-01-02T03:18:42.394310+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2145,175 +2157,7 @@
       "category": "policy",
       "title": "보험계약을 장기간 유지할 유인이 강화되도록 ’27.1.1일부터 판매수수료 분급제가 시행됩니다.",
       "url": "https://www.fsc.go.kr/no010101/88497?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:15:09.739172+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "How does EIA compare different types of energy?",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68504",
-      "published": "2027-01-02T03:15:09.728407+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "Hawaii imports fuel to supplement its lone oil refinery",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68545",
-      "published": "2027-01-02T03:15:09.724718+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "Natural gas generation set summer record as renewables gained market share",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68564",
-      "published": "2027-01-02T03:15:09.710264+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "Global seaborne diesel exports recovered in October",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68624",
-      "published": "2027-01-02T03:15:09.705941+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "Operators plan to increase nuclear capacity by 1 gigawatt by 2034 from planned uprates",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68644",
-      "published": "2027-01-02T03:15:09.704944+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "EU natural gas storage levels are the lowest since 2012",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68645",
-      "published": "2027-01-02T03:15:09.701945+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "Pipelines bypassing Strait of Hormuz provide critical outlets for Middle East crude oil",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68684",
-      "published": "2027-01-02T03:15:09.698794+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Announces Draft IRA Provider Criteria For TrumpIRA.gov",
-      "url": "https://home.treasury.gov/news/press-releases/sb0717/",
-      "published": "2027-01-02T03:15:09.662714+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury, IRS Issue Final Rules to Protect Refundable Tax Credits from Abuse by Illegal Aliens",
-      "url": "https://home.treasury.gov/news/press-releases/sb0720/",
-      "published": "2027-01-02T03:15:09.658726+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Issues GENIUS Act Final Rule Providing Clarity for State-level Regulatory Regimes and Establishing a Transitional Safe Harbor",
-      "url": "https://home.treasury.gov/news/press-releases/sb0721/",
-      "published": "2027-01-02T03:15:09.657728+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury, IRS Issue Proposed Regulations on New Reporting for Fiscal Sponsorship Arrangements",
-      "url": "https://home.treasury.gov/news/press-releases/sb0722/",
-      "published": "2027-01-02T03:15:09.656731+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Delivers Under President Trump",
-      "url": "https://home.treasury.gov/news/press-releases/sb0723/",
-      "published": "2027-01-02T03:15:09.655735+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "GDP by County and Personal Income by County, 2025",
-      "url": "https://www.bea.gov/news/2026/gdp-county-and-personal-income-county-2025",
-      "published": "2027-01-02T03:15:09.598711+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "Direct Investment by Country and Industry, 2025",
-      "url": "https://www.bea.gov/news/2026/direct-investment-country-and-industry-2025",
-      "published": "2027-01-02T03:15:09.598711+00:00",
+      "published": "2027-01-02T03:18:42.391319+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2325,7 +2169,7 @@
       "category": "macro",
       "title": "New Foreign Direct Investment in the United States, 2025",
       "url": "https://www.bea.gov/news/2026/new-foreign-direct-investment-united-states-2025",
-      "published": "2027-01-02T03:15:09.598711+00:00",
+      "published": "2027-01-02T03:18:42.283122+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2335,21 +2179,9 @@
     {
       "source": "Bureau of Economic Analysis",
       "category": "macro",
-      "title": "U.S. International Transactions and Investment Position, 3rd Quarter 2026",
-      "url": "https://www.bea.gov/news/2026/us-international-transactions-and-investment-position-3rd-quarter-2026",
-      "published": "2027-01-02T03:15:09.597192+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "Real Personal Consumption Expenditures by State and Real Personal Income by State, 2025",
-      "url": "https://www.bea.gov/news/2026/real-personal-consumption-expenditures-state-and-real-personal-income-state-2025",
-      "published": "2027-01-02T03:15:09.597192+00:00",
+      "title": "Direct Investment by Country and Industry, 2025",
+      "url": "https://www.bea.gov/news/2026/direct-investment-country-and-industry-2025",
+      "published": "2027-01-02T03:18:42.282123+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2361,7 +2193,43 @@
       "category": "macro",
       "title": "U.S. International Trade in Goods and Services, October 2026",
       "url": "https://www.bea.gov/news/2026/us-international-trade-goods-and-services-october-2026",
-      "published": "2027-01-02T03:15:09.597192+00:00",
+      "published": "2027-01-02T03:18:42.274114+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "GDP by County and Personal Income by County, 2025",
+      "url": "https://www.bea.gov/news/2026/gdp-county-and-personal-income-county-2025",
+      "published": "2027-01-02T03:18:42.274114+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "Real Personal Consumption Expenditures by State and Real Personal Income by State, 2025",
+      "url": "https://www.bea.gov/news/2026/real-personal-consumption-expenditures-state-and-real-personal-income-state-2025",
+      "published": "2027-01-02T03:18:42.272676+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "U.S. International Transactions and Investment Position, 3rd Quarter 2026",
+      "url": "https://www.bea.gov/news/2026/us-international-transactions-and-investment-position-3rd-quarter-2026",
+      "published": "2027-01-02T03:18:42.271281+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2373,7 +2241,7 @@
       "category": "macro",
       "title": "GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 3rd Quarter 2026",
       "url": "https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-state-gdp-and-state-personal-income-3rd",
-      "published": "2027-01-02T03:15:09.596195+00:00",
+      "published": "2027-01-02T03:18:42.270276+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2385,7 +2253,151 @@
       "category": "macro",
       "title": "Personal Income and Outlays, November 2026",
       "url": "https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026",
-      "published": "2027-01-02T03:15:09.594200+00:00",
+      "published": "2027-01-02T03:18:42.269268+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "How does EIA compare different types of energy?",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68504",
+      "published": "2027-01-02T03:18:42.195222+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "Hawaii imports fuel to supplement its lone oil refinery",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68545",
+      "published": "2027-01-02T03:18:42.192541+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "Natural gas generation set summer record as renewables gained market share",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68564",
+      "published": "2027-01-02T03:18:42.190542+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "Global seaborne diesel exports recovered in October",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68624",
+      "published": "2027-01-02T03:18:42.187541+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "Operators plan to increase nuclear capacity by 1 gigawatt by 2034 from planned uprates",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68644",
+      "published": "2027-01-02T03:18:42.186532+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "EU natural gas storage levels are the lowest since 2012",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68645",
+      "published": "2027-01-02T03:18:42.185522+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "Pipelines bypassing Strait of Hormuz provide critical outlets for Middle East crude oil",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68684",
+      "published": "2027-01-02T03:18:42.183481+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Announces Draft IRA Provider Criteria For TrumpIRA.gov",
+      "url": "https://home.treasury.gov/news/press-releases/sb0717/",
+      "published": "2027-01-02T03:18:42.149087+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury, IRS Issue Final Rules to Protect Refundable Tax Credits from Abuse by Illegal Aliens",
+      "url": "https://home.treasury.gov/news/press-releases/sb0720/",
+      "published": "2027-01-02T03:18:42.145718+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Issues GENIUS Act Final Rule Providing Clarity for State-level Regulatory Regimes and Establishing a Transitional Safe Harbor",
+      "url": "https://home.treasury.gov/news/press-releases/sb0721/",
+      "published": "2027-01-02T03:18:42.144712+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury, IRS Issue Proposed Regulations on New Reporting for Fiscal Sponsorship Arrangements",
+      "url": "https://home.treasury.gov/news/press-releases/sb0722/",
+      "published": "2027-01-02T03:18:42.143703+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Delivers Under President Trump",
+      "url": "https://home.treasury.gov/news/press-releases/sb0723/",
+      "published": "2027-01-02T03:18:42.088348+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2415,6 +2427,18 @@
       "stance": "중립",
       "reason": "관심종목(000660.KS) 맞춤 추적 · 출처 신뢰도와 제목 맥락 기준",
       "summary": "SK하이닉스는 지난해 3분기 매출 104조6155억원을 기록했다. 같은 기간 영업이익은 83조3338억원으로 집계됐다. 분기 매출 100조원을 처음 넘기며 6분기 연속 최대 실적을 썼다. HBM4가 본격 반영되며 영업이익률도 79.7..."
+    },
+    {
+      "source": "Finnhub 기업추적: MSFT",
+      "category": "news",
+      "title": "Steve Ballmer Was 24 in 1980 When He Told His Parents He Was Leaving Stanford for a Software Company. His Father Asked What Software Was. His Microsoft Stake Is Now Worth About $150 Billion",
+      "url": "https://finnhub.io/api/news?id=a36d5feea77a7fa938bd20d30773f446eac556f340ba0498c525e5acc4a9e439",
+      "published": "2027-01-01T22:23:00+00:00",
+      "credibility": 4,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "관심종목(MSFT) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "summary": "Steve Ballmer was 24 when he left Stanford's business school for a $50,000 job at Microsoft, then about 30 people. His parents did not know what software was. Here is the deal he took, the dinner that kept him there, what the stake is worth now, and a retiree's version of the same choice."
     },
     {
       "source": "Federal Reserve Press Releases",
@@ -2777,18 +2801,6 @@
       "summary": "현재 고사양 메모리 반도체 시장에서 삼성전자와 SK하이닉스가 기술력과 생산능력을 앞세워 경쟁하고 있지만 마이크론 역시 HBM4E 등 차세대 제품 개발에 속도를 내고 있다. 쇼티지(공급부족) 상황에서 빅테크 기업들은..."
     },
     {
-      "source": "Yahoo 관심종목 통합 피드",
-      "category": "news",
-      "title": "Steve Ballmer Was 24 in 1980 When He Told His Parents He Was Leaving Stanford for a Software Company. His Father Asked What Software Was. His Microsoft Stake Is Now Worth About $150 Billion",
-      "url": "https://247wallst.com/investing/2027/01/01/steve-ballmer-was-24-in-1980-when-he-told-his-parents-he-was-leaving-stanford-for-a-software-company-his-father-asked-what-software-was-his-microsoft-stake-is-now-worth-about-150-billion/?.tsrc=rss",
-      "published": "2027-01-01T22:23:00+00:00",
-      "credibility": 4,
-      "impact_score": 58,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Steve Ballmer was 24 when he left Stanford's business school for a $50,000 job at Microsoft, then about 30 people. His parents did not know what software was. Here is the deal he took, the dinner that kept him there, what the stake is worth now, and a retiree's version of the same choice."
-    },
-    {
       "source": "Naver News: 반도체 AI",
       "category": "news",
       "title": "\"인류가 지능을 남길 리 없다\"…반도체 고점론에 반기 든 사장님 [이광...",
@@ -3113,7 +3125,7 @@
       "summary": "The company said it would introduce limits on how much time teens could spend on Snapchat as it seeks to fend off more lawsuits."
     },
     {
-      "source": "Finnhub 기업추적: NVDA",
+      "source": "Finnhub 기업추적: MSFT",
       "category": "news",
       "title": "Microsoft, Costco, and Micron Have Gone Decades Without a Stock Split. Here's the One I Think Goes First.",
       "url": "https://finnhub.io/api/news?id=8503154772fb31be8326410535d9d552022963867901f4bc51c4bb004d1083a7",
@@ -3121,7 +3133,7 @@
       "credibility": 4,
       "impact_score": 57,
       "stance": "중립",
-      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "reason": "관심종목(MSFT) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
       "summary": "One of these companies has a particularly good reason to consider a split, but recent history gives investors little reason to get excited about one."
     },
     {
@@ -3173,18 +3185,6 @@
       "summary": "Key TakeawaysNvidia (NVDA) closed at $134. 85 on December 31."
     },
     {
-      "source": "Naver 종목추적: 엔비디아",
-      "category": "news",
-      "title": "네이버·엔비디아가 주목한 '촉각장갑'···오픈그래프랩스, 설립 1년 ...",
-      "url": "https://www.sisajournal-e.com/news/articleView.html?idxno=426130",
-      "published": "2027-01-01T22:00:00+00:00",
-      "credibility": 4,
-      "impact_score": 57,
-      "stance": "중립",
-      "reason": "관심종목(NVDA) 맞춤 추적 · 출처 신뢰도와 제목 맥락 기준",
-      "summary": "오픈그래프랩스는 이달터 한국팀 최초로 페어VC의 창업팀 육성 프로그램 '페어X(PearX)'에 12주간 참여할... 오글로는 엔비디아의 로봇 학습 데이터 수집 도구 '아이작 캡처(Isaac Capture)' 공식 문서에 유일한 촉각 장갑으로..."
-    },
-    {
       "source": "Finnhub 기업추적: NVDA",
       "category": "news",
       "title": "Prediction: A $1,000 Investment in IonQ Today Will Be Worth This Much by the End of 2027 (In a Best-Case Scenario)",
@@ -3221,7 +3221,7 @@
       "summary": "IonQ and Quantinuum are chasing the same quantum prize from two different directions, and owning both could be a smart way to spread the risk."
     },
     {
-      "source": "Finnhub 기업추적: NVDA",
+      "source": "Finnhub 기업추적: MSFT",
       "category": "news",
       "title": "The Worst-Performing \"Magnificent Seven\" Stock of 2026 Could Be the List's Best in 2027",
       "url": "https://finnhub.io/api/news?id=6e97db5bccdaca91be6dadad9e714448572ad36406df693e873a17709c540333",
@@ -3229,7 +3229,7 @@
       "credibility": 4,
       "impact_score": 57,
       "stance": "중립",
-      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "reason": "관심종목(MSFT) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
       "summary": "Nvidia struggled in the final quarter of 2026, but a comeback could be on the horizon."
     },
     {
@@ -4591,18 +4591,6 @@
     {
       "source": "Naver News: 정책 금융",
       "category": "policy",
-      "title": "입사 3년 만에 현대해상 사장 되는 정경선, 실적 개선·배당 재개 시험...",
-      "url": "https://bizhankook.com/articles/jung-kyung-sun-appointed-hyundai-marine-ceo.html",
-      "published": "2026-12-31T00:36:00+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "김도하 한화투자증권 연구원은 현대해상에 대해 \"여타 보험사와 마찬가지로 주로 투자손익의 부진에... 금융위원회는 29일 \"해약환급금준비금 산출방식 개선을 위한 보험업감독규정 개정을 2027년 1월 중 완료해..."
-    },
-    {
-      "source": "Naver News: 정책 금융",
-      "category": "policy",
       "title": "[미리보는 2027] ④ 새해 '투자 달력' 미리보기…1월 전자주총부터 9월 ...",
       "url": "http://www.popcornnews.net/news/articleView.html?idxno=146070",
       "published": "2026-12-31T00:36:00+00:00",
@@ -4611,6 +4599,18 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "따라 금융소득 종합과세 대상에서 빠질 수 있다. 이러한 변화에 맞춰 한국거래소와 금융위원회, 국세청... 금융소득 종합과세 기준인 2000만 원을 밑돈다. 한국거래소 상장공시시스템(KIND)의 '기업밸류업 정보' 중..."
+    },
+    {
+      "source": "Naver News: 정책 금융",
+      "category": "policy",
+      "title": "입사 3년 만에 현대해상 사장 되는 정경선, 실적 개선·배당 재개 시험...",
+      "url": "https://bizhankook.com/articles/jung-kyung-sun-appointed-hyundai-marine-ceo.html",
+      "published": "2026-12-31T00:36:00+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "김도하 한화투자증권 연구원은 현대해상에 대해 \"여타 보험사와 마찬가지로 주로 투자손익의 부진에... 금융위원회는 29일 \"해약환급금준비금 산출방식 개선을 위한 보험업감독규정 개정을 2027년 1월 중 완료해..."
     },
     {
       "source": "BBC Business",

@@ -280,6 +280,6 @@ def send_test_alert(analysis: dict[str, Any]) -> dict[str, Any]:
         f"스마트폰 텔레그램 경보 연결이 정상 확인되었습니다!\n"
         f"• 현재 시장 온도: <b>{m_score:.1f}점</b>\n"
         f"• 1순위 시나리오: <b>{_esc(top1.get('name', '-'))} ({top1.get('probability', '-')}%)</b>\n"
-        f"앞으로 시장 방어 구간 진입·보유종목 손절선 이탈·하루 4회 정기 브리핑을 즉시 알려드립니다."
+        f"앞으로 시장 방어 구간 진입·보유종목 손절선 이탈·하루 6회 한·미 골든타임 정기 브리핑을 즉시 알려드립니다."
     )
     return send_telegram_message(test_html)

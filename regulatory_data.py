@@ -628,9 +628,13 @@ def collect_regulatory_data(limit: int = 20) -> dict[str, Any]:
             "cache_retained": True,
             "status": "직전 캐시 유지",
         }
+    import os as _os
+
     payload["status"] = "완료" if not payload["errors"] else "일부 완료"
     DATA_DIR.mkdir(exist_ok=True)
-    SNAPSHOT_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_reg = SNAPSHOT_PATH.with_suffix(f".{_os.getpid()}.tmp")
+    tmp_reg.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_reg.replace(SNAPSHOT_PATH)
     return payload
 
 

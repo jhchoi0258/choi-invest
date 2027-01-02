@@ -153,6 +153,42 @@ def parse_earnings_date(calendar: dict[str, Any]) -> str:
         return str(first)
 
 
+def _daily_returns_by_date(history: list[dict[str, Any]]) -> dict[str, float]:
+    rows = [
+        (str(r.get("date")), float(r["close"]))
+        for r in (history or [])
+        if r.get("date") and r.get("close") not in (None, "", 0)
+    ]
+    rows.sort(key=lambda x: x[0])
+    out: dict[str, float] = {}
+    for idx in range(1, len(rows)):
+        prev_c = rows[idx - 1][1]
+        cur_c = rows[idx][1]
+        if prev_c > 0:
+            out[rows[idx][0]] = cur_c / prev_c - 1.0
+    return out
+
+
+def compute_empirical_beta(stock_history: list[dict[str, Any]], benchmark_returns: dict[str, float]) -> float | None:
+    """Compute empirical 1-year daily return Beta = Cov(r_stock, r_bench) / Var(r_bench)."""
+    if not stock_history or not benchmark_returns:
+        return None
+    stock_rets = _daily_returns_by_date(stock_history)
+    common = sorted(set(stock_rets) & set(benchmark_returns))
+    if len(common) < 60:
+        return None
+    xs = [benchmark_returns[d] for d in common]
+    ys = [stock_rets[d] for d in common]
+    mean_x = sum(xs) / len(xs)
+    mean_y = sum(ys) / len(ys)
+    var_x = sum((x - mean_x) ** 2 for x in xs)
+    if var_x <= 1e-12:
+        return None
+    cov_xy = sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys))
+    beta = cov_xy / var_x
+    return round(max(0.15, min(3.2, beta)), 2)
+
+
 def finnhub_bundle(symbol: str, api_key: str) -> dict[str, Any]:
     if symbol.endswith((".KS", ".KQ")):
         return {}
@@ -292,6 +328,27 @@ def collect_ticker(symbol: str, name: str = "", fast_quotes_only: bool = False) 
                 source_names.append("Finnhub")
         except Exception as exc:
             row["finnhub_warning"] = str(exc)
+
+    # US stocks: fallback/supplement live price + PER/PBR/MarketCap via KIS overseas_price_detail when available
+    if not symbol.endswith((".KS", ".KQ")) and get_api_key("kis_app_key") and get_api_key("kis_app_secret"):
+        if fast_quotes_only or row.get("price") in (None, "") or row.get("trailing_pe") in (None, ""):
+            try:
+                import kis_connector
+
+                us_q = kis_connector.overseas_price_detail(symbol)
+                if us_q.get("price"):
+                    row["price"] = us_q["price"]
+                if row.get("trailing_pe") in (None, "") and us_q.get("per"):
+                    row["trailing_pe"] = us_q["per"]
+                if row.get("forward_pe") in (None, "") and us_q.get("per"):
+                    row["forward_pe"] = us_q["per"]
+                if row.get("price_to_book") in (None, "") and us_q.get("pbr"):
+                    row["price_to_book"] = us_q["pbr"]
+                if row.get("market_cap") in (None, "") and us_q.get("market_cap"):
+                    row["market_cap"] = us_q["market_cap"]
+                source_names.append("한국투자증권 Open API")
+            except Exception:
+                pass
 
     # Korean stocks: enrich with official KIS Open API live valuation (PER/PBR/MarketCap) & 20D Foreign/Institutional Flow
     if symbol.endswith((".KS", ".KQ")) and get_api_key("kis_app_key") and get_api_key("kis_app_secret"):
@@ -500,6 +557,16 @@ def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> di
     items: list[dict[str, Any]] = []
     errors: list[str] = []
     warnings: list[str] = []
+
+    # Pre-fetch 1Y daily benchmark returns (^KS11 for Korea, ^GSPC for US) once so every stock gets exact empirical Beta
+    bench_returns: dict[str, dict[str, float]] = {}
+    for b_mkt, b_sym in (("KR", "^KS11"), ("US", "^GSPC")):
+        try:
+            b_chart = chart_metrics(b_sym)
+            bench_returns[b_mkt] = _daily_returns_by_date(b_chart.get("price_history") or [])
+        except Exception:
+            bench_returns[b_mkt] = {}
+
     with ThreadPoolExecutor(max_workers=min(8, max(1, len(stocks)))) as executor:
         futures = {executor.submit(collect_ticker, ticker, name, fast_quotes_only): ticker for ticker, name in stocks}
         for future in as_completed(futures):
@@ -507,6 +574,16 @@ def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> di
             try:
                 row = merge_recent_detail_cache(future.result(), previous_by_ticker.get(ticker, {}))
                 row = enrich_from_regulatory_filing(row, reg_by_ticker.get(ticker, {}))
+                if row.get("beta") in (None, ""):
+                    b_key = "KR" if ticker.endswith((".KS", ".KQ")) else "US"
+                    emp_beta = compute_empirical_beta((row.get("technicals") or {}).get("price_history") or [], bench_returns.get(b_key, {}))
+                    if emp_beta is not None:
+                        row["beta"] = emp_beta
+                        core_fields = [
+                            "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
+                            "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
+                        ]
+                        row["field_coverage"] = round(sum(row.get(k_f) not in (None, "") for k_f in core_fields) / len(core_fields) * 100)
                 items.append(row)
                 transient = str(row.get("finnhub_warning", ""))
                 if transient and any(endpoint in transient for endpoint in ["stock/metric", "stock/profile2", "quote", "calendar/earnings"]):
@@ -528,7 +605,9 @@ def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> di
     if not items and previous.get("items"):
         payload = {**previous, "errors": errors, "refresh_attempted_at": generated_at, "cache_retained": True}
     DATA_DIR.mkdir(exist_ok=True)
-    DEEP_RESEARCH_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_path = DEEP_RESEARCH_PATH.with_suffix(".json.tmp")
+    tmp_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp_path.replace(DEEP_RESEARCH_PATH)
     return payload
 
 
