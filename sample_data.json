@@ -86,7 +86,7 @@
         "unit": "%",
         "score": 50,
         "signal": "Neutral-tight",
-        "last_updated": "2026-12-30",
+        "last_updated": "2026-12-31",
         "source": "한국은행 ECOS",
         "source_url": "https://ecos.bok.or.kr/",
         "official": true,
@@ -134,11 +134,11 @@
       },
       {
         "name": "USD/KRW",
-        "value": 1333.61,
+        "value": 1326.8,
         "unit": "KRW",
         "score": 60,
         "signal": "Contained",
-        "last_updated": "2027-01-01",
+        "last_updated": "2027-01-02",
         "source": "Yahoo Finance",
         "source_url": "https://finance.yahoo.com/quote/KRW%3DX",
         "official": false,
@@ -216,7 +216,7 @@
     "crypto": [
       {
         "name": "Bitcoin 200D Trend",
-        "value": 0.6944,
+        "value": 0.6915,
         "unit": "현재가/200일선",
         "score": 38,
         "signal": "Risk appetite weak",
@@ -229,7 +229,7 @@
       },
       {
         "name": "Stablecoin Supply Trend",
-        "value": -0.43,
+        "value": -0.44,
         "unit": "% 30D",
         "score": 46,
         "signal": "Slightly weakening",
