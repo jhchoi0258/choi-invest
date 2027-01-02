@@ -61,10 +61,10 @@
         "score": 62,
         "signal": "Labor market stable",
         "last_updated": "2026-11-01",
-        "source": "미국 노동통계국(BLS)",
-        "source_url": "https://www.bls.gov/data/",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/UNRATE",
         "official": true,
-        "data_status": "캐시",
+        "data_status": "최신",
         "purpose": "실업률로 미국 노동시장 둔화 정도를 봅니다."
       },
       {
@@ -74,10 +74,10 @@
         "score": 30,
         "signal": "Payroll contraction",
         "last_updated": "2026-11-01",
-        "source": "미국 노동통계국(BLS)",
-        "source_url": "https://www.bls.gov/ces/",
+        "source": "FRED",
+        "source_url": "https://fred.stlouisfed.org/series/PAYEMS",
         "official": true,
-        "data_status": "캐시",
+        "data_status": "최신",
         "purpose": "비농업 고용의 한 달 증감으로 경기와 소비 기반을 점검합니다."
       },
       {
@@ -94,8 +94,47 @@
         "purpose": "한국 기준금리로 국내 금융여건과 내수 부담을 확인합니다."
       },
       {
+        "name": "Korea 3Y Treasury Yield",
+        "value": 3.511,
+        "unit": "%",
+        "score": 55,
+        "signal": "Manageable",
+        "last_updated": "2026-12-31",
+        "source": "한국은행 ECOS",
+        "source_url": "https://ecos.bok.or.kr/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "한국 시장금리 기준인 국고채 3년물 금리로 국내 할인율 부담을 확인합니다."
+      },
+      {
+        "name": "Korea Leading Index",
+        "value": 103.4,
+        "unit": "2020=100",
+        "score": 64,
+        "signal": "Korea cycle expanding",
+        "last_updated": "2026-11-30",
+        "source": "한국은행 ECOS",
+        "source_url": "https://ecos.bok.or.kr/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "한국 경기선행지수 순환변동치(100 기준)로 국내 경기 확장·둔화 국면을 봅니다."
+      },
+      {
+        "name": "Korea Export Growth",
+        "value": 3.1,
+        "unit": "% 전기비",
+        "score": 64,
+        "signal": "Korea exports solid",
+        "last_updated": "2026-09-30",
+        "source": "한국은행 ECOS",
+        "source_url": "https://ecos.bok.or.kr/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "한국 실질 수출 증감률로 반도체·자동차 등 국내 수출 이익 사이클을 점검합니다."
+      },
+      {
         "name": "USD/KRW",
-        "value": 1326.8,
+        "value": 1333.61,
         "unit": "KRW",
         "score": 60,
         "signal": "Contained",
@@ -177,11 +216,11 @@
     "crypto": [
       {
         "name": "Bitcoin 200D Trend",
-        "value": 0.6927,
+        "value": 0.6954,
         "unit": "현재가/200일선",
         "score": 38,
         "signal": "Risk appetite weak",
-        "last_updated": "2027-01-01",
+        "last_updated": "2027-01-02",
         "source": "Yahoo Finance",
         "source_url": "https://finance.yahoo.com/quote/BTC-USD",
         "official": false,
@@ -190,11 +229,11 @@
       },
       {
         "name": "Stablecoin Supply Trend",
-        "value": -0.62,
+        "value": -0.43,
         "unit": "% 30D",
         "score": 46,
         "signal": "Slightly weakening",
-        "last_updated": "2027-01-01",
+        "last_updated": "2027-01-02",
         "source": "DefiLlama",
         "source_url": "https://defillama.com/stablecoins",
         "official": false,
@@ -241,6 +280,32 @@
         "official": false,
         "data_status": "최신",
         "purpose": "반도체 업종의 장기 상대 추세를 확인합니다."
+      },
+      {
+        "name": "KOSPI 200D Trend",
+        "value": 0.7993,
+        "unit": "현재가/200일선",
+        "score": 35,
+        "signal": "Downtrend caution",
+        "last_updated": "2026-12-30",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/%5EKS11",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "한국 대형주(코스피)의 장기 추세와 국내 체감 온도를 확인합니다."
+      },
+      {
+        "name": "KOSDAQ 200D Trend",
+        "value": 0.8689,
+        "unit": "현재가/200일선",
+        "score": 35,
+        "signal": "Downtrend caution",
+        "last_updated": "2026-12-30",
+        "source": "Yahoo Finance",
+        "source_url": "https://finance.yahoo.com/quote/%5EKQ11",
+        "official": false,
+        "data_status": "최신",
+        "purpose": "한국 중소형·성장주(코스닥) 시장폭과 참여도를 확인합니다."
       }
     ],
     "risk": [
@@ -382,13 +447,26 @@
       },
       {
         "name": "KOSPI Index",
-        "value": 5177.7998,
+        "value": 5177.8,
+        "unit": "index",
+        "score": 50,
+        "signal": "수준 확인",
+        "last_updated": "2026-12-30",
+        "source": "KRX Open API",
+        "source_url": "https://openapi.krx.co.kr/",
+        "official": true,
+        "data_status": "최신",
+        "purpose": "한국거래소 공식 KOSPI 종가를 교차 검증합니다."
+      },
+      {
+        "name": "KOSDAQ Index",
+        "value": 779.11,
         "unit": "index",
         "score": 50,
         "signal": "수준 확인",
         "last_updated": "2026-12-30",
         "source": "Yahoo Finance",
-        "source_url": "https://finance.yahoo.com/quote/%5EKS11",
+        "source_url": "https://finance.yahoo.com/quote/%5EKQ11",
         "official": false,
         "data_status": "최신",
         "purpose": "시장 종가를 확인하는 보조 시세입니다. 거래 전 거래소·증권사 시세와 교차 확인하세요."

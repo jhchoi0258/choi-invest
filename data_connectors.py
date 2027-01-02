@@ -449,6 +449,36 @@ def score_korea_rate(value: float) -> tuple[int, str]:
     return 65, "Contained"
 
 
+def score_korea_3y_yield(value: float) -> tuple[int, str]:
+    if value <= 2.8:
+        return 64, "Discount-rate relief"
+    if value <= 3.6:
+        return 55, "Manageable"
+    if value <= 4.2:
+        return 44, "Rate pressure"
+    return 32, "Severe rate pressure"
+
+
+def score_korea_leading_index(value: float) -> tuple[int, str]:
+    if value >= 101.0:
+        return 64, "Korea cycle expanding"
+    if value >= 100.0:
+        return 56, "Korea cycle steady"
+    if value >= 99.0:
+        return 45, "Korea cycle cooling"
+    return 34, "Korea cycle contracting"
+
+
+def score_korea_export_growth(value: float) -> tuple[int, str]:
+    if value >= 1.5:
+        return 64, "Korea exports solid"
+    if value >= 0.0:
+        return 55, "Korea exports steady"
+    if value >= -1.5:
+        return 45, "Korea exports cooling"
+    return 35, "Korea exports contracting"
+
+
 def score_btc_ratio(value: float) -> tuple[int, str]:
     if value >= 1.05:
         return 68, "Risk appetite positive"
@@ -831,6 +861,26 @@ def _fred_tga_items(api_key: str) -> list[dict[str, Any]]:
     ]
 
 
+def _fred_payroll_item(api_key: str) -> dict[str, Any]:
+    rows = fred_history("PAYEMS", api_key, 12)
+    if len(rows) < 2:
+        raise RuntimeError("FRED 비농업고용 증감 계산에 필요한 값이 없습니다.")
+    return _source_item(
+        "FRED",
+        "US Payroll 1M Change",
+        {
+            "series": "PAYEMS",
+            "date": rows[0]["date"],
+            "value": round(rows[0]["value"] - rows[1]["value"], 1),
+            "calculation": "1M change",
+        },
+        score_payroll_change,
+        "천 명 / 1M",
+        "비농업 고용의 한 달 증감으로 경기와 소비 기반을 점검합니다.",
+        "https://fred.stlouisfed.org/series/PAYEMS",
+    )
+
+
 def _bls_item(series_id: str, name: str, scorer: Any, unit: str, purpose: str) -> dict[str, Any]:
     payload = bls_latest(series_id)
     return _source_item(
@@ -951,26 +1001,92 @@ def _yahoo_trend_item(symbol: str, name: str, purpose: str, scorer: Any = score_
     )
 
 
-def _ecos_base_rate_v2(api_key: str) -> dict[str, Any]:
+def _normalize_ecos_cycle(raw_cycle: Any) -> str:
+    cycle = str(raw_cycle or "").strip().upper()
+    if len(cycle) == 8 and cycle.isdigit():
+        return f"{cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}"
+    if len(cycle) == 6 and cycle.isdigit():
+        y, m = int(cycle[:4]), int(cycle[4:6])
+        last_day = 28 if m == 2 else (30 if m in {4, 6, 9, 11} else 31)
+        return f"{y:04d}-{m:02d}-{last_day:02d}"
+    if len(cycle) == 6 and cycle[:4].isdigit() and cycle[4] == "Q" and cycle[5] in "1234":
+        q_end = {"1": "03-31", "2": "06-30", "3": "09-30", "4": "12-31"}[cycle[5]]
+        return f"{cycle[:4]}-{q_end}"
+    if len(cycle) == 4 and cycle.isdigit():
+        return f"{cycle}-12-31"
+    return cycle
+
+
+def _ecos_macro_bundle(api_key: str) -> list[dict[str, Any]]:
     encoded_key = urllib.parse.quote(api_key, safe="")
     url = f"https://ecos.bok.or.kr/api/KeyStatisticList/{encoded_key}/json/kr/1/100"
     payload = fetch_json(url)
     block = payload.get("KeyStatisticList", {})
     if block.get("RESULT"):
         raise RuntimeError(str(block["RESULT"].get("MESSAGE") or block["RESULT"]))
+
+    items: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
     for row in block.get("row", []):
-        name = str(row.get("KEYSTAT_NAME", "")).replace(" ", "")
-        if "한국은행기준금리" in name or name == "기준금리":
-            cycle = str(row.get("CYCLE") or "")
-            if len(cycle) == 8 and cycle.isdigit():
-                cycle = f"{cycle[:4]}-{cycle[4:6]}-{cycle[6:8]}"
-            return {
-                "value": float(str(row.get("DATA_VALUE", "")).replace(",", "")),
-                "date": cycle,
-                "unit": row.get("UNIT_NAME", "%"),
-                "source_url": "https://ecos.bok.or.kr/",
-            }
-    raise RuntimeError("ECOS 핵심통계에서 한국은행 기준금리를 찾지 못했습니다.")
+        clean_nm = str(row.get("KEYSTAT_NAME", "")).replace(" ", "")
+        raw_val = str(row.get("DATA_VALUE", "")).replace(",", "").strip()
+        if not raw_val:
+            continue
+        try:
+            num_val = float(raw_val)
+        except ValueError:
+            continue
+        iso_date = _normalize_ecos_cycle(row.get("CYCLE"))
+        unit_nm = str(row.get("UNIT_NAME") or "%")
+
+        spec: tuple[str, Any, str, str] | None = None
+        if "한국은행기준금리" in clean_nm or clean_nm == "기준금리":
+            spec = ("Korea Base Rate", score_korea_rate, "%", "한국 기준금리로 국내 금융여건과 내수 부담을 확인합니다.")
+        elif "국고채수익률(3년)" in clean_nm:
+            spec = ("Korea 3Y Treasury Yield", score_korea_3y_yield, "%", "한국 시장금리 기준인 국고채 3년물 금리로 국내 할인율 부담을 확인합니다.")
+        elif "선행지수순환변동치" in clean_nm:
+            spec = ("Korea Leading Index", score_korea_leading_index, "2020=100", "한국 경기선행지수 순환변동치(100 기준)로 국내 경기 확장·둔화 국면을 봅니다.")
+        elif "재화의수출증감률" in clean_nm:
+            spec = ("Korea Export Growth", score_korea_export_growth, "% 전기비", "한국 실질 수출 증감률로 반도체·자동차 등 국내 수출 이익 사이클을 점검합니다.")
+
+        if spec and spec[0] not in seen_names:
+            seen_names.add(spec[0])
+            items.append(
+                _source_item(
+                    "한국은행 ECOS",
+                    spec[0],
+                    {"value": num_val, "date": iso_date, "unit": spec[2] or unit_nm, "source_url": "https://ecos.bok.or.kr/"},
+                    spec[1],
+                    spec[2],
+                    spec[3],
+                    "https://ecos.bok.or.kr/",
+                )
+            )
+    if not items:
+        raise RuntimeError("ECOS 핵심통계에서 한국은행 기준금리·거시지표를 찾지 못했습니다.")
+    return items
+
+
+def _recent_previous_item(previous: dict[str, Any], name: str, max_age_hours: float) -> dict[str, Any] | None:
+    now_dt = datetime.now().astimezone()
+    for row in previous.get("items", []):
+        if row.get("name") != name or row.get("value") is None:
+            continue
+        ts_raw = row.get("fetched_at") or previous.get("generated_at")
+        if not ts_raw:
+            continue
+        try:
+            dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.astimezone()
+            age_h = (now_dt - dt).total_seconds() / 3600.0
+            if 0 <= age_h <= max_age_hours:
+                reused = dict(row)
+                reused.pop("cache_retained", None)
+                return reused
+        except ValueError:
+            continue
+    return None
 
 
 def _pick_item(items: list[dict[str, Any]], *names: str) -> dict[str, Any] | None:
@@ -995,6 +1111,9 @@ def update_sample_data(snapshot: dict[str, Any]) -> None:
             ("US Unemployment Rate", ("US Unemployment Rate",), "%"),
             ("US Payroll 1M Change", ("US Payroll 1M Change",), "천 명"),
             ("Korea Base Rate", ("Korea Base Rate",), "%"),
+            ("Korea 3Y Treasury Yield", ("Korea 3Y Treasury Yield",), "%"),
+            ("Korea Leading Index", ("Korea Leading Index",), "2020=100"),
+            ("Korea Export Growth", ("Korea Export Growth",), "% 전기비"),
             ("USD/KRW", ("USD/KRW", "KRW=X"), "KRW"),
         ],
         "liquidity": [
@@ -1012,6 +1131,8 @@ def update_sample_data(snapshot: dict[str, Any]) -> None:
             ("S&P 500 200D Trend", ("S&P 500 200D Trend",), "현재가/200일선"),
             ("Russell 2000 200D Trend", ("Russell 2000 200D Trend",), "현재가/200일선"),
             ("Semiconductor 200D Trend", ("Semiconductor 200D Trend",), "현재가/200일선"),
+            ("KOSPI 200D Trend", ("KOSPI 200D Trend",), "현재가/200일선"),
+            ("KOSDAQ 200D Trend", ("KOSDAQ 200D Trend",), "현재가/200일선"),
         ],
         "risk": [
             ("VIX", ("VIX", "^VIX"), "index"),
@@ -1031,6 +1152,7 @@ def update_sample_data(snapshot: dict[str, Any]) -> None:
         "indices": [
             ("S&P 500 Index", ("S&P 500 Index", "^GSPC"), "index"),
             ("KOSPI Index", ("KRX KOSPI Official", "KOSPI Index", "^KS11"), "index"),
+            ("KOSDAQ Index", ("KOSDAQ Index", "^KQ11"), "index"),
         ],
     }
 
@@ -1079,7 +1201,7 @@ def update_sample_data(snapshot: dict[str, Any]) -> None:
     SAMPLE_DATA_PATH.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def build_external_snapshot() -> dict[str, Any]:
+def build_external_snapshot(quick_only: bool = False) -> dict[str, Any]:
     previous: dict[str, Any] = {}
     if SNAPSHOT_PATH.exists():
         try:
@@ -1089,46 +1211,96 @@ def build_external_snapshot() -> dict[str, Any]:
 
     generated_at = datetime.now().astimezone().isoformat(timespec="seconds")
     jobs: dict[str, Any] = {}
+    reused_fresh_items: list[dict[str, Any]] = []
     notices: list[str] = []
     fred_key = get_api_key("fred")
-    if fred_key:
-        fred_specs = [
-            ("FRED 미국 10년물", "DGS10", "US 10Y Yield", score_ten_year_yield, "%", "미국 장기 할인율과 성장주 밸류에이션 부담을 봅니다."),
-            ("FRED 실질금리", "DFII10", "US Real Yield", score_real_yield, "%", "물가를 차감한 실질 할인율로 위험자산의 밸류에이션 압력을 봅니다."),
-            ("FRED 장단기금리차", "T10Y2Y", "US Yield Curve", score_yield_curve, "%p", "10년-2년 금리차로 경기 둔화와 금융주 환경을 확인합니다."),
-            ("FRED 하이일드", "BAMLH0A0HYM2", "US HY OAS", score_credit_spread, "%", "하이일드 회사채 스프레드로 신용 스트레스를 확인합니다."),
-            ("FRED VIX", "VIXCLS", "VIX", score_vix, "index", "주식시장 기대 변동성으로 단기 위험회피 강도를 봅니다."),
-            ("FRED 금융여건", "NFCI", "US Financial Conditions", score_nfci, "index", "시카고 연은 금융여건지수로 자금조달 환경을 확인합니다."),
-        ]
-        for label, series, name, scorer, unit, purpose in fred_specs:
-            jobs[label] = lambda s=series, n=name, sc=scorer, u=unit, p=purpose: _fred_item(fred_key, s, n, sc, u, p)
-        jobs["FRED CPI"] = lambda: _source_item(
-            "FRED", "US CPI Trend", fred_cpi_yoy(fred_key), score_cpi_yoy, "% YoY",
-            "소비자물가 전년 동월비로 통화정책 압력을 확인합니다.", "https://fred.stlouisfed.org/series/CPIAUCSL"
-        )
-        jobs["FRED 순유동성"] = lambda: _fred_net_liquidity(fred_key)
-        jobs["FRED 달러 4주"] = lambda: _fred_dollar_change(fred_key)
-        jobs["FRED 재무부 현금"] = lambda: _fred_tga_items(fred_key)
-        jobs["FRED 경제일정"] = lambda: {"_calendar": fred_release_calendar(fred_key)}
-    else:
-        notices.append("FRED API 키가 없어 실질금리·신용스프레드·순유동성은 갱신하지 못합니다.")
-        jobs["BLS CPI"] = _bls_cpi_item
 
-    jobs["BLS 실업률"] = lambda: _bls_item(
-        "LNS14000000", "US Unemployment Rate", score_unemployment, "%", "실업률로 미국 노동시장 둔화 정도를 봅니다."
+    slow_macro_names = (
+        "US 10Y Yield", "US Real Yield", "US Yield Curve", "US HY OAS", "VIX",
+        "US Financial Conditions", "US CPI Trend", "US Net Liquidity 4W",
+        "US Trade Weighted Dollar 4W", "Treasury Cash Balance", "Treasury Cash 20D Change",
+        "US Unemployment Rate", "US Payroll 1M Change", "Stablecoin Supply 30D",
+        "CFTC S&P Asset Manager Positioning", "CFTC Dollar Asset Manager Positioning",
+        "Korea Base Rate", "Korea 3Y Treasury Yield", "Korea Leading Index", "Korea Export Growth",
+        "KRX KOSPI Official", "005930 Official Close",
     )
-    jobs["BLS 고용"] = _bls_payroll_item
-    if not fred_key:
-        jobs["미 재무부 TGA"] = _treasury_items
-    jobs["DefiLlama 스테이블코인"] = _stablecoin_item
-    jobs["CFTC S&P"] = lambda: _cftc_item("E-MINI S&P 500", "CFTC S&P Asset Manager Positioning")
-    jobs["CFTC 달러"] = lambda: _cftc_item(("USD INDEX", "U.S. DOLLAR INDEX"), "CFTC Dollar Asset Manager Positioning")
+    if quick_only:
+        for nm in slow_macro_names:
+            fresh_prev = _recent_previous_item(previous, nm, 6.0)
+            if fresh_prev:
+                reused_fresh_items.append(fresh_prev)
+
+    reused_names = {str(r.get("name")) for r in reused_fresh_items}
+
+    if not quick_only or len(reused_names) < 8:
+        if fred_key:
+            fred_specs = [
+                ("FRED 미국 10년물", "DGS10", "US 10Y Yield", score_ten_year_yield, "%", "미국 장기 할인율과 성장주 밸류에이션 부담을 봅니다."),
+                ("FRED 실질금리", "DFII10", "US Real Yield", score_real_yield, "%", "물가를 차감한 실질 할인율로 위험자산의 밸류에이션 압력을 봅니다."),
+                ("FRED 장단기금리차", "T10Y2Y", "US Yield Curve", score_yield_curve, "%p", "10년-2년 금리차로 경기 둔화와 금융주 환경을 확인합니다."),
+                ("FRED 하이일드", "BAMLH0A0HYM2", "US HY OAS", score_credit_spread, "%", "하이일드 회사채 스프레드로 신용 스트레스를 확인합니다."),
+                ("FRED VIX", "VIXCLS", "VIX", score_vix, "index", "주식시장 기대 변동성으로 단기 위험회피 강도를 봅니다."),
+                ("FRED 금융여건", "NFCI", "US Financial Conditions", score_nfci, "index", "시카고 연은 금융여건지수로 자금조달 환경을 확인합니다."),
+                ("FRED 실업률", "UNRATE", "US Unemployment Rate", score_unemployment, "%", "실업률로 미국 노동시장 둔화 정도를 봅니다."),
+            ]
+            for label, series, name, scorer, unit, purpose in fred_specs:
+                jobs[label] = lambda s=series, n=name, sc=scorer, u=unit, p=purpose: _fred_item(fred_key, s, n, sc, u, p)
+            jobs["FRED 고용"] = lambda: _fred_payroll_item(fred_key)
+            jobs["FRED CPI"] = lambda: _source_item(
+                "FRED", "US CPI Trend", fred_cpi_yoy(fred_key), score_cpi_yoy, "% YoY",
+                "소비자물가 전년 동월비로 통화정책 압력을 확인합니다.", "https://fred.stlouisfed.org/series/CPIAUCSL"
+            )
+            jobs["FRED 순유동성"] = lambda: _fred_net_liquidity(fred_key)
+            jobs["FRED 달러 4주"] = lambda: _fred_dollar_change(fred_key)
+            jobs["FRED 재무부 현금"] = lambda: _fred_tga_items(fred_key)
+            jobs["FRED 경제일정"] = lambda: {"_calendar": fred_release_calendar(fred_key)}
+        else:
+            notices.append("FRED API 키가 없어 실질금리·신용스프레드·순유동성은 갱신하지 못합니다.")
+            # Protect unauthenticated BLS public API (25 req/day limit) by reusing <18h fresh monthly releases
+            for bls_nm, bls_label, bls_fn in (
+                ("US CPI Trend", "BLS CPI", _bls_cpi_item),
+                ("US Unemployment Rate", "BLS 실업률", lambda: _bls_item("LNS14000000", "US Unemployment Rate", score_unemployment, "%", "실업률로 미국 노동시장 둔화 정도를 봅니다.")),
+                ("US Payroll 1M Change", "BLS 고용", _bls_payroll_item),
+            ):
+                cached_bls = _recent_previous_item(previous, bls_nm, 18.0)
+                if cached_bls:
+                    reused_fresh_items.append(cached_bls)
+                else:
+                    jobs[bls_label] = bls_fn
+            jobs["미 재무부 TGA"] = _treasury_items
+
+        jobs["DefiLlama 스테이블코인"] = _stablecoin_item
+        jobs["CFTC S&P"] = lambda: _cftc_item("E-MINI S&P 500", "CFTC S&P Asset Manager Positioning")
+        jobs["CFTC 달러"] = lambda: _cftc_item(("USD INDEX", "U.S. DOLLAR INDEX"), "CFTC Dollar Asset Manager Positioning")
+
+        ecos_key = get_api_key("ecos")
+        if ecos_key:
+            jobs["ECOS 한국거시"] = lambda: _ecos_macro_bundle(ecos_key)
+        else:
+            notices.append("ECOS API 키를 저장하면 한국은행 기준금리·국고채·경기선행지수·수출을 공식 통계로 갱신합니다.")
+
+        krx_key = get_api_key("krx")
+        if krx_key:
+            jobs["KRX KOSPI"] = lambda: _source_item(
+                "KRX Open API", "KRX KOSPI Official", krx_kospi_latest(krx_key), None, "index",
+                "한국거래소 공식 KOSPI 종가를 교차 검증합니다.", "https://openapi.krx.co.kr/"
+            )
+        else:
+            notices.append("KRX API 키를 저장하면 KOSPI 종가를 한국거래소 공식 값으로 교차 검증합니다.")
+
+        data_go_key = get_api_key("data_go_kr")
+        if data_go_key:
+            jobs["공공데이터포털 삼성전자"] = lambda: _source_item(
+                "공공데이터포털", "005930 Official Close", data_go_kr_stock_latest(data_go_key), None, "KRW",
+                "금융위원회 공식 한국 종목 종가를 교차 검증합니다.", "https://www.data.go.kr/"
+            )
 
     yahoo_levels = [
         ("Yahoo 원달러", "KRW=X", "USD/KRW", score_usdkrw, "KRW"),
         ("Yahoo 달러지수", "DX-Y.NYB", "Dollar Index Level", score_dollar_index, "index"),
         ("Yahoo S&P500", "^GSPC", "S&P 500 Index", None, "index"),
         ("Yahoo KOSPI", "^KS11", "KOSPI Index", None, "index"),
+        ("Yahoo KOSDAQ", "^KQ11", "KOSDAQ Index", None, "index"),
     ]
     for label, symbol, name, scorer, unit in yahoo_levels:
         jobs[label] = lambda sy=symbol, n=name, sc=scorer, u=unit: _yahoo_item(sy, n, sc, u)
@@ -1137,6 +1309,8 @@ def build_external_snapshot() -> dict[str, Any]:
         ("Yahoo S&P 추세", "^GSPC", "S&P 500 200D Trend", "대형주 지수의 장기 추세를 확인합니다.", score_equity_trend),
         ("Yahoo 러셀 추세", "^RUT", "Russell 2000 200D Trend", "중소형주의 참여도를 확인하는 보조 지표입니다.", score_equity_trend),
         ("Yahoo 반도체 추세", "SOXX", "Semiconductor 200D Trend", "반도체 업종의 장기 상대 추세를 확인합니다.", score_equity_trend),
+        ("Yahoo 코스피 추세", "^KS11", "KOSPI 200D Trend", "한국 대형주(코스피)의 장기 추세와 국내 체감 온도를 확인합니다.", score_equity_trend),
+        ("Yahoo 코스닥 추세", "^KQ11", "KOSDAQ 200D Trend", "한국 중소형·성장주(코스닥) 시장폭과 참여도를 확인합니다.", score_equity_trend),
         ("Yahoo 하이일드 추세", "HYG", "High Yield ETF 200D Trend", "하이일드 채권 가격 추세로 신용 위험을 교차 확인합니다.", score_equity_trend),
         ("Yahoo 장기채 추세", "TLT", "Long Treasury 200D Trend", "미국 장기채 가격 추세로 금리 방향을 교차 확인합니다.", score_bond_trend),
         ("Yahoo 구리 추세", "HG=F", "Copper 200D Trend", "구리 가격의 장기 추세로 제조업 경기 민감도를 봅니다.", score_equity_trend),
@@ -1146,45 +1320,22 @@ def build_external_snapshot() -> dict[str, Any]:
     for label, symbol, name, purpose, scorer in yahoo_trends:
         jobs[label] = lambda sy=symbol, n=name, p=purpose, sc=scorer: _yahoo_trend_item(sy, n, p, sc)
 
-    ecos_key = get_api_key("ecos")
-    if ecos_key:
-        jobs["ECOS 기준금리"] = lambda: _source_item(
-            "한국은행 ECOS", "Korea Base Rate", _ecos_base_rate_v2(ecos_key), score_korea_rate, "%",
-            "한국 기준금리로 국내 금융여건과 내수 부담을 확인합니다.", "https://ecos.bok.or.kr/"
-        )
-    else:
-        notices.append("ECOS API 키를 저장하면 한국은행 기준금리를 공식 통계로 갱신합니다.")
-
-    krx_key = get_api_key("krx")
-    if krx_key:
-        jobs["KRX KOSPI"] = lambda: _source_item(
-            "KRX Open API", "KRX KOSPI Official", krx_kospi_latest(krx_key), None, "index",
-            "한국거래소 공식 KOSPI 종가를 교차 검증합니다.", "https://openapi.krx.co.kr/"
-        )
-    else:
-        notices.append("KRX API 키를 저장하면 KOSPI 종가를 한국거래소 공식 값으로 교차 검증합니다.")
-
-    data_go_key = get_api_key("data_go_kr")
-    if data_go_key:
-        jobs["공공데이터포털 삼성전자"] = lambda: _source_item(
-            "공공데이터포털", "005930 Official Close", data_go_kr_stock_latest(data_go_key), None, "KRW",
-            "금융위원회 공식 한국 종목 종가를 교차 검증합니다.", "https://www.data.go.kr/"
-        )
-
     active_expected_names = {
         "US 10Y Yield", "US Real Yield", "US Yield Curve", "US HY OAS", "VIX",
         "US Financial Conditions", "US CPI Trend", "US Net Liquidity 4W",
         "US Trade Weighted Dollar 4W", "Treasury Cash Balance", "Treasury Cash 20D Change",
         "US Unemployment Rate", "US Payroll 1M Change", "Stablecoin Supply 30D",
         "CFTC S&P Asset Manager Positioning", "CFTC Dollar Asset Manager Positioning",
-        "USD/KRW", "Dollar Index Level", "S&P 500 Index", "KOSPI Index",
+        "USD/KRW", "Dollar Index Level", "S&P 500 Index", "KOSPI Index", "KOSDAQ Index",
         "Bitcoin 200D Trend", "S&P 500 200D Trend", "Russell 2000 200D Trend",
-        "Semiconductor 200D Trend", "High Yield ETF 200D Trend", "Long Treasury 200D Trend",
+        "Semiconductor 200D Trend", "KOSPI 200D Trend", "KOSDAQ 200D Trend",
+        "High Yield ETF 200D Trend", "Long Treasury 200D Trend",
         "Copper 200D Trend", "Gold 200D Trend", "Oil 200D Trend",
-        "Korea Base Rate", "KRX KOSPI Official", "005930 Official Close",
+        "Korea Base Rate", "Korea 3Y Treasury Yield", "Korea Leading Index", "Korea Export Growth",
+        "KRX KOSPI Official", "005930 Official Close",
     }
 
-    items: list[dict[str, Any]] = []
+    items: list[dict[str, Any]] = list(reused_fresh_items)
     economic_calendar: list[dict[str, Any]] = []
     errors: list[str] = []
     provider_status: list[dict[str, Any]] = []
@@ -1204,6 +1355,14 @@ def build_external_snapshot() -> dict[str, Any]:
             except Exception as exc:
                 errors.append(f"{label}: {exc}")
                 provider_status.append({"name": label, "status": "실패", "count": 0, "error": str(exc)})
+
+    # Deduplicate in case a fresh reused item was also refreshed live (prefer newly fetched live item)
+    dedup_by_name: dict[str, dict[str, Any]] = {}
+    for it in items:
+        nm = str(it.get("name") or "")
+        if nm:
+            dedup_by_name[nm] = it
+    items = list(dedup_by_name.values())
 
     current_names = {str(item.get("name")) for item in items if item.get("name")}
     retained_count = 0

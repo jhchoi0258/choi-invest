@@ -157,13 +157,21 @@
         pNotice.hidden = false;
         if (params.get("kis_import") === "ok") {
           const cnt = params.get("cnt") || "0";
+          const cashK = Number(params.get("cash") || 0);
+          const cashU = Number(params.get("usd") || 0);
+          const accM = params.get("acc") || "실계좌";
+          const nf0 = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 0 });
+          const cashParts = [];
+          if (cashK > 0) cashParts.push(`원화 예수금 ${nf0.format(cashK)}원`);
+          if (cashU > 0) cashParts.push(`외화 $${cashU.toFixed(2)}`);
+          const cashTxt = cashParts.length > 0 ? `${cashParts.join(" · ")}을 확인하여 분할매수·손실예산 계산기에 자동 반영했습니다.` : "현재 조회된 주문가능 예수금은 0원입니다.";
           pNotice.style.background = "var(--good-bg)";
           pNotice.style.border = "1.5px solid var(--good-line)";
           pNotice.style.color = "var(--good)";
           pNotice.textContent =
             cnt === "0"
-              ? "ℹ️ 한투 계좌 조회에 성공했으나 현재 체결·보유 중인 주식 수량이 0건입니다."
-              : `✅ 한국투자증권 실계좌에서 보유주식 ${cnt}종목을 읽기 전용으로 불러왔습니다!`;
+              ? `✅ 한투 계좌(${accM}) 연결 성공! 현재 보유 주식은 0주이며, ${cashTxt}`
+              : `✅ 한투 계좌(${accM})에서 보유주식 ${cnt}종목과 예수금 정보를 읽기 전용으로 불러왔습니다! (${cashTxt})`;
         } else {
           pNotice.style.background = "var(--bad-bg)";
           pNotice.style.border = "1.5px solid var(--bad-line)";
@@ -577,6 +585,15 @@
       }
     });
   });
+  document.querySelectorAll("[data-preset-split]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const el = document.getElementById("split-budget");
+      if (el) {
+        el.value = btn.dataset.presetSplit;
+        calculateSplitPlan();
+      }
+    });
+  });
 
   function calculateSplitPlan() {
     const tbody = document.getElementById("split-plan-body");
@@ -656,6 +673,9 @@
   );
   document.getElementById("opensource-export-button")?.addEventListener("click", (e) =>
     runPanelAction(e.currentTarget, "/api/opensource/export", "CSV 생성 중...")
+  );
+  document.getElementById("cloud-sync-button")?.addEventListener("click", (e) =>
+    runPanelAction(e.currentTarget, "/api/cloud/sync", "스마트폰 동기화 중...")
   );
   document.getElementById("telegram-test-button")?.addEventListener("click", async (e) => {
     const btn = e.currentTarget;

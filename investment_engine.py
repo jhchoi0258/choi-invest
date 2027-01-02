@@ -12,7 +12,7 @@ from app_settings import api_key_status, public_settings
 from backtest_engine import load_backtest_report
 from forecast_engine import build_forecast_report
 from news_synthesizer import build_thematic_news_synthesis
-from portfolio import load_portfolio
+from portfolio import load_account_cash, load_portfolio
 from scheduler_manager import load_status as load_scheduler_status
 from stock_screener import load_screener_snapshot
 from trade_journal import load_journal
@@ -169,6 +169,9 @@ INDICATOR_MAX_AGE_DAYS = {
     "US Unemployment Rate": 75,
     "US Payroll 1M Change": 75,
     "Korea Base Rate": 75,
+    "Korea 3Y Treasury Yield": 15,
+    "Korea Leading Index": 105,
+    "Korea Export Growth": 150,
     "US Net Liquidity 4W": 21,
     "Treasury Cash 20D Change": 21,
     "Treasury Cash Balance": 21,
@@ -181,6 +184,8 @@ INDICATOR_MAX_AGE_DAYS = {
     "US Yield Curve": 12,
     "US HY OAS": 12,
     "VIX": 12,
+    "KOSPI 200D Trend": 12,
+    "KOSDAQ 200D Trend": 12,
     "Stablecoin Supply Trend": 12,
 }
 
@@ -310,49 +315,132 @@ def remove_watch_stock(ticker: str) -> None:
     save_watchlist(stocks)
 
 
+RISK_ALERT_BUCKETS: list[tuple[str, str, set[str], str]] = [
+    (
+        "rates",
+        "금리·할인율 압박",
+        {"US 10Y Yield", "US Real Yield", "US Yield Curve", "Korea Base Rate", "Korea 3Y Treasury Yield", "Long Treasury 200D Trend"},
+        "고평가 성장주 추격매수를 피하고 현금흐름이 검증된 실적주만 분할 접근하세요.",
+    ),
+    (
+        "credit_vol",
+        "유동성·신용·변동성 경계",
+        {"US Net Liquidity 4W", "US HY OAS", "US Financial Conditions", "Treasury Cash 20D Change", "VIX", "High Yield ETF 200D Trend"},
+        "레버리지·고부채 종목을 피하고 손실예산 한도를 보수적으로 유지하세요.",
+    ),
+    (
+        "trend",
+        "한·미 주가 장기추세 약화",
+        {"S&P 500 200D Trend", "Russell 2000 200D Trend", "Semiconductor 200D Trend", "KOSPI 200D Trend", "KOSDAQ 200D Trend", "Bitcoin 200D Trend", "Copper 200D Trend"},
+        "장기 200일선 지지 확인 전까지 목표 현금 비중을 지키며 성급한 물타기를 자제하세요.",
+    ),
+    (
+        "fx_pos",
+        "환율·선물 포지션 쏠림",
+        {"USD/KRW", "US Trade Weighted Dollar 4W", "CFTC S&P Asset Manager Positioning", "CFTC Dollar Asset Manager Positioning"},
+        "환율 및 외국인 수급 변동성에 대비해 한·미 통화 분산을 점검하세요.",
+    ),
+    (
+        "macro_news",
+        "경기·물가 및 뉴스 경계",
+        {"US CPI Trend", "US Unemployment Rate", "US Payroll 1M Change", "Korea Leading Index", "Korea Export Growth", "Oil 200D Trend"},
+        "주요 경제지표 및 분기 실적 가이던스를 확인한 뒤 진입 속도를 조절하세요.",
+    ),
+]
+
+
 def build_risk_alerts(analysis: dict[str, Any]) -> list[dict[str, Any]]:
-    alerts: list[dict[str, Any]] = []
-    non_alert_items = {"Gold 200D Trend", "Treasury Cash Balance", "S&P 500 Index", "KOSPI Index"}
-    for group, items in analysis["market_regime"].items():
+    non_alert_items = {"Gold 200D Trend", "Treasury Cash Balance", "S&P 500 Index", "KOSPI Index", "KOSDAQ Index"}
+    grouped: dict[str, list[dict[str, Any]]] = {b_id: [] for b_id, _, _, _ in RISK_ALERT_BUCKETS}
+    raw_trigger_count = 0
+
+    for group, items in analysis.get("market_regime", {}).items():
         if group == "indices":
             continue
         for item in items:
-            if not item.get("usable") or item.get("score") is None or item.get("name") in non_alert_items:
+            raw_name = str(item.get("name") or "")
+            if not item.get("usable") or item.get("score") is None or raw_name in non_alert_items:
                 continue
             score = float(item["score"])
             if score <= 45:
-                raw_name = str(item.get("name") or "")
+                raw_trigger_count += 1
                 ko_label = macro_label(raw_name)
-                source_display = f"{ko_label} ({raw_name})" if ko_label != raw_name else raw_name
-                alerts.append(
+                display = f"{ko_label} ({raw_name})" if ko_label != raw_name else raw_name
+                bucket_id = "macro_news"
+                for cand_id, _, member_set, _ in RISK_ALERT_BUCKETS:
+                    if raw_name in member_set:
+                        bucket_id = cand_id
+                        break
+                grouped[bucket_id].append(
                     {
-                        "level": KO["high"] if score <= 40 else KO["medium"],
-                        "source": source_display,
-                        "message": "점수가 낮아 시장 부담 신호로 봅니다.",
-                        "score": score,
+                        "raw_name": raw_name,
+                        "label": ko_label,
+                        "display": display,
+                        "raw_score": score,
+                        "effective_score": score,
                     }
                 )
-    for stock in analysis["stocks"]:
-        if safe_float(stock.get("risk", 55)) < 48:
-            alerts.append(
+
+    for stock in analysis.get("stocks", []):
+        r_sc = safe_float(stock.get("risk", 55))
+        if r_sc < 48:
+            raw_trigger_count += 1
+            tkr = str(stock.get("ticker") or "")
+            grouped["macro_news"].append(
                 {
-                    "level": KO["medium"],
-                    "source": stock["ticker"],
-                    "message": "재무·변동성 안전 점수가 낮아 비중 및 변동성 관리가 필요합니다.",
-                    "score": stock["risk"],
+                    "raw_name": tkr,
+                    "label": f"{tkr} 변동성·재무 주의",
+                    "display": tkr,
+                    "raw_score": r_sc,
+                    "effective_score": max(41.0, r_sc),
                 }
             )
+
     digest = analysis.get("daily_digest", {})
-    if digest.get("summary", {}).get("caution_count", 0) > digest.get("summary", {}).get("supportive_count", 0):
-        alerts.append(
+    sup_cnt = int(digest.get("summary", {}).get("supportive_count", 0) or 0)
+    cau_cnt = int(digest.get("summary", {}).get("caution_count", 0) or 0)
+    if cau_cnt > sup_cnt:
+        raw_trigger_count += 1
+        grouped["macro_news"].append(
             {
-                "level": KO["medium"],
-                "source": "뉴스/공시",
-                "message": "주의 신호가 우호 신호보다 많습니다.",
-                "score": 0,
+                "raw_name": "뉴스/공시",
+                "label": f"뉴스 주의 우세({cau_cnt}:{sup_cnt})",
+                "display": "뉴스/공시",
+                "raw_score": 0.0,
+                "effective_score": 44.0,
             }
         )
-    return alerts
+
+    compressed: list[dict[str, Any]] = []
+    for b_id, theme_title, _, advice in RISK_ALERT_BUCKETS:
+        b_items = grouped[b_id]
+        if not b_items:
+            continue
+        b_items.sort(key=lambda x: x["effective_score"])
+        lead = b_items[0]
+        worst_eff = lead["effective_score"]
+        extra_cnt = len(b_items) - 1
+        source_display = f"{theme_title} · {lead['display']}" + (f" 외 {extra_cnt}건" if extra_cnt > 0 else "")
+        preview = ", ".join(
+            f"{it['label']}({int(round(it['raw_score']))}점)" if it["raw_score"] > 0 else it["label"]
+            for it in b_items[:3]
+        )
+        more_txt = f" 등 {len(b_items)}개 항목" if len(b_items) > 3 else ""
+        compressed.append(
+            {
+                "level": KO["high"] if worst_eff <= 40 else KO["medium"],
+                "theme": theme_title,
+                "source": source_display,
+                "message": f"{preview}{more_txt}에서 시장 부담 신호로 봅니다. {advice}",
+                "score": round(lead["raw_score"], 1),
+                "grouped_count": len(b_items),
+                "raw_total_count": raw_trigger_count,
+                "items": [it["label"] for it in b_items],
+            }
+        )
+
+    compressed.sort(key=lambda a: (0 if a["level"] == KO["high"] else 1, a["score"] if a["score"] > 0 else 44.0))
+    return compressed[:4]
 
 
 SECTOR_DEFINITIONS: list[dict[str, Any]] = [
@@ -412,7 +500,7 @@ SECTOR_DEFINITIONS: list[dict[str, Any]] = [
 SECTOR_MACRO_PROFILES: dict[str, dict[str, Any]] = {
     k("\\ubc18\\ub3c4\\uccb4/AI"): {
         "base": 58,
-        "tailwinds": ["Semiconductor 200D Trend", "US Net Liquidity 4W"],
+        "tailwinds": ["Semiconductor 200D Trend", "Korea Export Growth", "US Net Liquidity 4W"],
         "headwinds": ["US 10Y Yield", "US Trade Weighted Dollar 4W"],
         "fx": "export",
         "style": "growth",
@@ -425,27 +513,27 @@ SECTOR_MACRO_PROFILES: dict[str, dict[str, Any]] = {
     },
     k("\\ud50c\\ub7ab\\ud3fc/\\uc778\\ud130\\ub137"): {
         "base": 50,
-        "tailwinds": ["Russell 2000 200D Trend", "US Net Liquidity 4W"],
-        "headwinds": ["USD/KRW", "US 10Y Yield"],
+        "tailwinds": ["KOSDAQ 200D Trend", "Korea Leading Index", "US Net Liquidity 4W"],
+        "headwinds": ["USD/KRW", "US 10Y Yield", "Korea 3Y Treasury Yield"],
         "fx": "import",
         "style": "growth",
     },
     k("\\uc790\\ub3d9\\ucc28/2\\ucc28\\uc804\\uc9c0"): {
         "base": 49,
-        "tailwinds": ["Semiconductor 200D Trend", "S&P 500 200D Trend"],
+        "tailwinds": ["Korea Export Growth", "KOSPI 200D Trend", "S&P 500 200D Trend"],
         "headwinds": ["US 10Y Yield", "US Trade Weighted Dollar 4W"],
         "fx": "export",
         "style": "cyclical",
     },
     k("\\uae08\\uc735"): {
         "base": 52,
-        "tailwinds": ["US HY OAS", "US Yield Curve"],
-        "headwinds": ["Bitcoin 200D Trend"],
+        "tailwinds": ["US HY OAS", "US Yield Curve", "Korea Leading Index"],
+        "headwinds": ["Korea 3Y Treasury Yield"],
         "style": "value",
     },
     k("\\ud5ec\\uc2a4\\ucf00\\uc5b4/\\ubc14\\uc774\\uc624"): {
         "base": 51,
-        "tailwinds": ["US HY OAS"],
+        "tailwinds": ["US HY OAS", "KOSDAQ 200D Trend"],
         "headwinds": ["US 10Y Yield"],
         "style": "defensive",
     },
@@ -458,7 +546,7 @@ SECTOR_MACRO_PROFILES: dict[str, dict[str, Any]] = {
     },
     k("\\ubc29\\uc0b0/\\uc6b0\\uc8fc"): {
         "base": 54,
-        "tailwinds": ["US HY OAS"],
+        "tailwinds": ["US HY OAS", "Korea Export Growth"],
         "headwinds": ["US 10Y Yield"],
         "style": "defensive",
     },
@@ -470,8 +558,8 @@ SECTOR_MACRO_PROFILES: dict[str, dict[str, Any]] = {
     },
     k("\\uc18c\\ube44/\\uc720\\ud1b5"): {
         "base": 48,
-        "tailwinds": ["US HY OAS"],
-        "headwinds": ["USD/KRW", "US CPI Trend", "US 10Y Yield"],
+        "tailwinds": ["Korea Leading Index", "US HY OAS"],
+        "headwinds": ["USD/KRW", "US CPI Trend", "Korea 3Y Treasury Yield"],
         "fx": "import",
         "style": "consumer",
     },
@@ -739,6 +827,9 @@ def macro_label(item_name: str) -> str:
         "US Unemployment Rate": "미 실업률",
         "US Payroll 1M Change": "미 비농업 고용",
         "Korea Base Rate": "한국 기준금리",
+        "Korea 3Y Treasury Yield": "한국 국고채 3년물 금리",
+        "Korea Leading Index": "한국 경기선행지수",
+        "Korea Export Growth": "한국 실질 수출 증감률",
         "USD/KRW": "원/달러 환율",
         "Global Liquidity Proxy": "글로벌 유동성",
         "Credit Spread Proxy": "신용스프레드",
@@ -755,6 +846,8 @@ def macro_label(item_name: str) -> str:
         "S&P 500 200D Trend": "S&P 500 장기 추세",
         "Russell 2000 200D Trend": "러셀 2000 장기 추세",
         "Semiconductor 200D Trend": "반도체 장기 추세",
+        "KOSPI 200D Trend": "코스피 200일선 추세",
+        "KOSDAQ 200D Trend": "코스닥 200일선 추세",
         "VIX": "VIX 변동성지수",
         "High Yield ETF 200D Trend": "하이일드 ETF 장기 추세",
         "Long Treasury 200D Trend": "미 장기국채 ETF 추세",
@@ -944,12 +1037,16 @@ def build_reference_indicators(analysis_seed: dict[str, Any]) -> dict[str, Any]:
         regime_item_score(market_regime, "S&P 500 200D Trend")
         + regime_item_score(market_regime, "Russell 2000 200D Trend")
         + regime_item_score(market_regime, "Semiconductor 200D Trend")
-    ) / 3
+        + regime_item_score(market_regime, "KOSPI 200D Trend")
+        + regime_item_score(market_regime, "KOSDAQ 200D Trend")
+    ) / 5
     macro_score = (
         regime_item_score(market_regime, "US 10Y Yield")
         + regime_item_score(market_regime, "Korea Base Rate")
+        + regime_item_score(market_regime, "Korea 3Y Treasury Yield")
+        + regime_item_score(market_regime, "Korea Leading Index")
         + regime_item_score(market_regime, "USD/KRW")
-    ) / 3
+    ) / 5
     liquidity_score = (
         regime_item_score(market_regime, "US Net Liquidity 4W")
         + regime_item_score(market_regime, "US HY OAS")
@@ -1119,6 +1216,14 @@ def build_portfolio_analysis(market_regime: dict[str, Any] | None = None) -> dic
     if not rows:
         alerts.append(k("\\ubcf4\\uc720 \\uc885\\ubaa9\\uc744 \\uc785\\ub825\\ud558\\uba74 \\uad6d\\uac00/\\uc139\\ud130/\\ud658\\uc728 \\ub178\\ucd9c\\uc744 \\uc790\\ub3d9 \\uc810\\uac80\\ud569\\ub2c8\\ub2e4."))
 
+    cash_meta = load_account_cash() if market_regime is not None else {}
+    cash_krw = safe_float(cash_meta.get("cash_krw"))
+    cash_usd = safe_float(cash_meta.get("cash_usd"))
+    usd_fx_for_cash = safe_float(fx_rates.get("USD")) or 1350.0
+    total_cash_krw = round(cash_krw + cash_usd * usd_fx_for_cash, 0)
+    total_assets_krw = round(total + total_cash_krw, 0) if base_currency == "KRW" else round(total, 2)
+    cash_weight_pct = round(total_cash_krw / total_assets_krw * 100, 1) if (base_currency == "KRW" and total_assets_krw > 0) else 0.0
+
     return {
         "holdings": enriched,
         "total_value": round(total, 2),
@@ -1132,6 +1237,16 @@ def build_portfolio_analysis(market_regime: dict[str, Any] | None = None) -> dic
         "by_sector": pct_map(by_sector),
         "by_currency": pct_map(by_currency),
         "alerts": alerts,
+        "account_cash": {
+            "account_masked": str(cash_meta.get("account_masked") or ""),
+            "cash_krw": cash_krw,
+            "cash_usd": cash_usd,
+            "total_cash_krw": total_cash_krw,
+            "total_assets_krw": total_assets_krw,
+            "cash_weight_pct": cash_weight_pct,
+            "has_kis_cash": bool(cash_meta.get("has_kis_cash")),
+            "fetched_at": cash_meta.get("fetched_at"),
+        },
     }
 
 

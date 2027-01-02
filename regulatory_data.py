@@ -597,6 +597,20 @@ def collect_regulatory_data(limit: int = 20) -> dict[str, Any]:
         except Exception as exc:
             payload["errors"].append(f"OpenDART 기업 목록: {exc}")
 
+    # Preserve per-ticker previous OpenDART/SEC snapshots if skipped in keyless cloud environment or transient failure
+    collected_tickers = {str(row.get("ticker", "")).upper() for row in payload["items"]}
+    prev_by_ticker = {str(row.get("ticker", "")).upper(): row for row in previous.get("items", []) if row.get("ticker")}
+    for stock in stocks:
+        tkr = str(stock.get("ticker", "")).upper()
+        if tkr not in collected_tickers and tkr in prev_by_ticker:
+            retained_row = dict(prev_by_ticker[tkr])
+            retained_row["cache_retained"] = True
+            payload["items"].append(retained_row)
+            if tkr.endswith((".KS", ".KQ")):
+                payload["coverage"]["korea"] += 1
+            else:
+                payload["coverage"]["us"] += 1
+
     payload["coverage"]["collected"] = len(payload["items"])
     payload["warnings"] = [
         f"{row.get('ticker')}: {warning}"

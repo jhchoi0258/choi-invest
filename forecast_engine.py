@@ -85,7 +85,12 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
     us10y = _usable_val(lookup, "US 10Y Yield")
     real_y = _usable_val(lookup, "US Real Yield")
     kr_rate = _usable_val(lookup, "Korea Base Rate")
-    rates_score = _avg_scores(lookup, ["US 10Y Yield", "US Real Yield", "Korea Base Rate", "Long Treasury 200D Trend"], 50.0)
+    kr_3y = _usable_val(lookup, "Korea 3Y Treasury Yield")
+    rates_score = _avg_scores(
+        lookup,
+        ["US 10Y Yield", "US Real Yield", "Korea Base Rate", "Korea 3Y Treasury Yield", "Long Treasury 200D Trend"],
+        50.0,
+    )
     if us10y is not None and us10y >= 4.6:
         rates_meaning = (
             f"미국 10년물 금리({us10y:.2f}%)가 높은 수준이라 주식을 비싸게 사주기 어려운 환경입니다. "
@@ -102,7 +107,7 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
         for part in [
             f"미 10년 {us10y:.2f}%" if us10y is not None else "",
             f"실질금리 {real_y:.2f}%" if real_y is not None else "",
-            f"한국 {kr_rate:.2f}%" if kr_rate is not None else "",
+            f"국고채 3년 {kr_3y:.2f}%" if kr_3y is not None else (f"한국 기준 {kr_rate:.2f}%" if kr_rate is not None else ""),
         ]
         if part
     ) or "주요 금리 수집 확인"
@@ -135,27 +140,37 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
         if part
     ) or "물가 지표 확인"
 
-    # 3. 실물 경기·고용 체력
+    # 3. 실물 경기·고용 체력 (미국 고용 + 한국 선행지수·수출 사이클 동시 반영)
     unemp = _usable_val(lookup, "US Unemployment Rate")
     payroll = _usable_val(lookup, "US Payroll 1M Change")
     curve = _usable_val(lookup, "US Yield Curve")
+    kr_lead = _usable_val(lookup, "Korea Leading Index")
+    kr_exp = _usable_val(lookup, "Korea Export Growth")
     growth_score = _avg_scores(
         lookup,
-        ["US Unemployment Rate", "US Payroll 1M Change", "US Yield Curve", "Copper 200D Trend", "Russell 2000 200D Trend"],
+        [
+            "US Unemployment Rate",
+            "US Payroll 1M Change",
+            "US Yield Curve",
+            "Korea Leading Index",
+            "Korea Export Growth",
+            "Copper 200D Trend",
+            "Russell 2000 200D Trend",
+        ],
         52.0,
     )
     if growth_score >= 56:
-        growth_meaning = "일자리와 실물 경기 체력이 비교적 단단합니다. 고금리에도 경제가 급격히 무너지는 '경기 침체 폭락' 가능성을 낮춰주는 든든한 버팀목입니다."
+        growth_meaning = "한·미 실물 경기와 수출·일자리 체력이 비교적 단단합니다. 고금리에도 경제가 급격히 무너지는 '경기 침체 폭락' 가능성을 낮춰주는 든든한 버팀목입니다."
     elif growth_score < 45:
         growth_meaning = "고용이나 경기 민감 지표가 둔화 신호를 보내고 있습니다. 경기민감주 비중을 줄이고 소비·실적 둔화에 대비해야 합니다."
     else:
-        growth_meaning = "경기가 과열도 침체도 아닌 완만한 감속 구간입니다. 시장 전체 베팅보다 산업별 성장성 차이가 중요해집니다."
+        growth_meaning = "미국 고용은 감속 중이나 한국 수출·선행지수가 버텨주는 등 완만한 혼조 구간입니다. 시장 전체 베팅보다 실적 성장 업종 선별이 중요해집니다."
     growth_fig = " · ".join(
         part
         for part in [
-            f"실업률 {unemp:.1f}%" if unemp is not None else "",
-            f"고용증감 {payroll:+,.0f}천명" if payroll is not None else "",
-            f"장단기금리차 {curve:+.2f}%p" if curve is not None else "",
+            f"미 실업률 {unemp:.1f}%({payroll:+,.0f}천명)" if (unemp is not None and payroll is not None) else (f"실업률 {unemp:.1f}%" if unemp is not None else ""),
+            f"한국 선행지수 {kr_lead:.1f}" if kr_lead is not None else "",
+            f"한국 수출 {kr_exp:+.1f}%" if kr_exp is not None else (f"금리차 {curve:+.2f}%p" if curve is not None else ""),
         ]
         if part
     ) or "고용·경기 지표 확인"
@@ -216,27 +231,35 @@ def build_core_drivers(analysis: dict[str, Any]) -> list[dict[str, Any]]:
         if part
     )
 
-    # 6. 환율·한미 증시 여건
+    # 6. 환율·한미 증시 여건 (원/달러 + 코스피·코스닥 국내 체감 추세 결합)
     usdkrw = _usable_val(lookup, "USD/KRW")
     dxy_4w = _usable_val(lookup, "US Trade Weighted Dollar 4W")
-    fx_score = _avg_scores(lookup, ["USD/KRW", "US Trade Weighted Dollar 4W"], 48.0)
+    ks_trend = _usable_val(lookup, "KOSPI 200D Trend")
+    kq_trend = _usable_val(lookup, "KOSDAQ 200D Trend")
+    fx_score = _avg_scores(lookup, ["USD/KRW", "US Trade Weighted Dollar 4W", "KOSPI 200D Trend", "KOSDAQ 200D Trend"], 48.0)
     if usdkrw is not None and usdkrw >= 1420:
         fx_meaning = (
             f"원/달러 환율({usdkrw:,.0f}원)이 높은 고환율 구간입니다. "
             "외국인이 한국 주식 전체를 대거 사기는 부담스럽지만, 달러를 벌어들이는 반도체·자동차 등 국내 수출 대기업과 미국 자산에는 방어력이 생깁니다."
         )
-    elif usdkrw is not None and usdkrw <= 1330:
-        fx_meaning = f"원화 가치가 안정({usdkrw:,.0f}원)되면서 한국 증시로 외국인 자금이 유입되기 좋은 환율 환경입니다."
+    elif ks_trend is not None and ks_trend < 0.94 and (sp_trend or 1.0) > ks_trend + 0.05:
+        fx_meaning = (
+            f"원/달러 환율({usdkrw:,.0f}원)은 안정권이지만 코스피({ks_trend:.2f}배)·코스닥이 200일선 아래에 있어 미국 증시 대비 국내 체감 온도가 낮습니다. "
+            "국내 주식은 외국인·기관 수급이 확인되는 저평가 수출·실적 대장주로 압축해야 유리합니다."
+        )
+    elif usdkrw is not None and usdkrw <= 1340:
+        fx_meaning = f"원화 가치가 안정({usdkrw:,.0f}원)되면서 한국 증시로 외국인 자금이 유입되기 좋은 환율 여건입니다."
     else:
-        fx_meaning = "환율이 중간권에서 움직이고 있어 한국 수출주와 미국 우량주를 균형 있게 나누어 담기 무난합니다."
+        fx_meaning = "환율과 한·미 시장 여건이 중간권에서 움직이고 있어 한국 수출주와 미국 우량주를 균형 있게 나누어 담기 무난합니다."
     fx_fig = " · ".join(
         part
         for part in [
             f"원/달러 {usdkrw:,.1f}원" if usdkrw is not None else "",
-            f"달러 4주 {dxy_4w:+.1f}%" if dxy_4w is not None else "",
+            f"코스피 추세 {ks_trend:.2f}배" if ks_trend is not None else "",
+            f"코스닥 {kq_trend:.2f}배" if kq_trend is not None else (f"달러 4주 {dxy_4w:+.1f}%" if dxy_4w is not None else ""),
         ]
         if part
-    ) or "환율 데이터 확인"
+    ) or "환율·국내 추세 확인"
 
     raw_axes = [
         ("rates", "① 금리·할인율 중력", rates_score, rates_fig, rates_meaning),

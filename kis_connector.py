@@ -325,6 +325,7 @@ def fetch_account_holdings() -> dict[str, Any]:
     holdings: list[dict[str, Any]] = []
     api_errors: list[str] = []
     cash_krw: float | None = None
+    cash_usd: float | None = None
     any_endpoint_succeeded = False
 
     # 1-A. If suffix is '29' (연금저축), try dedicated KIS Pension Balance TR_ID (TTTC2208R) first
@@ -420,11 +421,45 @@ def fetch_account_holdings() -> dict[str, Any]:
                         }
                     )
                 out2 = (pl.get("output2") or [{}])[0] if isinstance(pl.get("output2"), list) and pl.get("output2") else {}
-                cash_krw = _num(out2.get("dnca_tot_amt"))
+                dnca = _num(out2.get("dnca_tot_amt"))
+                prvs = _num(out2.get("prvs_rcdl_excc_amt"))
+                nxdy = _num(out2.get("nxdy_excc_amt"))
+                krw_candidates = [v for v in (dnca, prvs, nxdy) if v is not None and v >= 0]
+                if krw_candidates:
+                    # Prefer D+2 settled / orderable deposit if positive, otherwise dnca_tot_amt
+                    pos_krw = [v for v in (prvs, dnca, nxdy) if v is not None and v > 0]
+                    cash_krw = pos_krw[0] if pos_krw else krw_candidates[0]
             else:
                 api_errors.append(f"{pl.get('msg_cd', '')}: {pl.get('msg1', '')}")
         except Exception as exc:
             api_errors.append(str(exc))
+
+    # 1-C. Orderable KRW Cash Cross-Check (TTTC8908R) when cash_krw is None or 0
+    if prdt_cd != "29" and (cash_krw is None or cash_krw <= 0):
+        psbl_params = urllib.parse.urlencode(
+            {
+                "CANO": cano,
+                "ACNT_PRDT_CD": prdt_cd,
+                "PDNO": "005930",
+                "ORD_UNPR": "0",
+                "ORD_DVSN": "01",
+                "CMA_EVLU_AMT_ICLD_YN": "Y",
+                "OVRS_ICLD_YN": "Y",
+            }
+        )
+        try:
+            pl_psbl = _request_json(
+                f"{API_BASE}/uapi/domestic-stock/v1/trading/inquire-psbl-order?{psbl_params}",
+                headers=_auth_headers("TTTC8908R"),
+            )
+            if str(pl_psbl.get("rt_cd", "1")) == "0":
+                any_endpoint_succeeded = True
+                out_p = pl_psbl.get("output") or {}
+                ord_cash = _num(out_p.get("ord_psbl_cash") or out_p.get("nrcvb_buy_amt"))
+                if ord_cash is not None and ord_cash >= 0:
+                    cash_krw = max(cash_krw or 0.0, ord_cash)
+        except Exception:
+            pass
 
     # 2-A. Overseas US Stock Balance across NASD / NYSE / AMEX (TTTS3012R)
     seen_us: set[str] = set()
@@ -473,25 +508,25 @@ def fetch_account_holdings() -> dict[str, Any]:
         except Exception:
             pass
 
-    # 2-B. Holiday / Nighttime Overseas Fallback (CTRP6504R 체결기준현재잔고)
-    if not seen_us:
-        ct_params = urllib.parse.urlencode(
-            {
-                "CANO": cano,
-                "ACNT_PRDT_CD": prdt_cd,
-                "WCRC_FRCR_DVSN_CD": "02",
-                "NATN_CD": "840",
-                "TR_MKET_CD": "00",
-                "INQR_DVSN_CD": "00",
-            }
+    # 2-B. Overseas Present Balance & Foreign Currency USD Deposit (CTRP6504R 체결기준현재잔고)
+    ct_params = urllib.parse.urlencode(
+        {
+            "CANO": cano,
+            "ACNT_PRDT_CD": prdt_cd,
+            "WCRC_FRCR_DVSN_CD": "02",
+            "NATN_CD": "840",
+            "TR_MKET_CD": "00",
+            "INQR_DVSN_CD": "00",
+        }
+    )
+    try:
+        pl_ct = _request_json(
+            f"{API_BASE}/uapi/overseas-stock/v1/trading/inquire-present-balance?{ct_params}",
+            headers=_auth_headers("CTRP6504R"),
         )
-        try:
-            pl_ct = _request_json(
-                f"{API_BASE}/uapi/overseas-stock/v1/trading/inquire-present-balance?{ct_params}",
-                headers=_auth_headers("CTRP6504R"),
-            )
-            if str(pl_ct.get("rt_cd", "1")) == "0":
-                any_endpoint_succeeded = True
+        if str(pl_ct.get("rt_cd", "1")) == "0":
+            any_endpoint_succeeded = True
+            if not seen_us:
                 for row in pl_ct.get("output1") or []:
                     qty = _num(row.get("ccld_qty_smtl1") or row.get("ovrs_cblc_qty"), 0.0) or 0.0
                     if qty <= 0:
@@ -514,8 +549,28 @@ def fetch_account_holdings() -> dict[str, Any]:
                             "current_price": round(cur_p, 2),
                         }
                     )
-        except Exception:
-            pass
+            out2_list = pl_ct.get("output2") or []
+            if isinstance(out2_list, dict):
+                out2_list = [out2_list]
+            usd_sum = 0.0
+            found_usd = False
+            for r2 in out2_list:
+                crcy = str(r2.get("crcy_cd") or "USD").upper()
+                if crcy == "USD":
+                    val_u = _num(r2.get("frcr_drwg_psbl_amt_1") or r2.get("frcr_dncl_amt_2"))
+                    if val_u is not None and val_u >= 0:
+                        usd_sum += val_u
+                        found_usd = True
+            out3 = pl_ct.get("output3") or {}
+            if not found_usd and isinstance(out3, dict):
+                val_u3 = _num(out3.get("frcr_use_psbl_amt") or out3.get("ustl_sll_amt_smtl"))
+                if val_u3 is not None and val_u3 >= 0:
+                    usd_sum = val_u3
+                    found_usd = True
+            if found_usd:
+                cash_usd = round(usd_sum, 2)
+    except Exception:
+        pass
 
     if not any_endpoint_succeeded and api_errors:
         joined_err = " / ".join(api_errors)
@@ -531,6 +586,7 @@ def fetch_account_holdings() -> dict[str, Any]:
         "account_masked": masked_acc,
         "holdings": holdings,
         "cash_krw": cash_krw,
+        "cash_usd": cash_usd,
         "count": len(holdings),
         "warnings": api_errors[:2],
         "fetched_at": datetime.now().astimezone().isoformat(timespec="seconds"),

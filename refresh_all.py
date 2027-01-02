@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from alert_notifier import dispatch_alerts
+from cloud_sync import sync_public_pwa_to_cloud
 from daily_collector import run_once as collect_daily
 from data_connectors import build_external_snapshot
 from deep_research import collect_deep_research
@@ -57,7 +58,7 @@ def run_quick_quote_sync() -> dict[str, Any]:
         prior_sectors = None
 
     with ThreadPoolExecutor(max_workers=4) as executor:
-        fut_ext = executor.submit(build_external_snapshot)
+        fut_ext = executor.submit(build_external_snapshot, True)
         fut_port = executor.submit(sync_portfolio_prices)
         fut_deep = executor.submit(collect_deep_research, 20, True)
         fut_scr = executor.submit(run_stock_screener, prior_sectors)
@@ -197,6 +198,11 @@ def run_refresh_all() -> dict[str, Any]:
             dispatch_alerts(analysis, include_briefing=True)
         except Exception:
             pass
+    try:
+        cloud_res = sync_public_pwa_to_cloud("pc-refresh")
+        status["cloud_sync"] = cloud_res.get("status", "")
+    except Exception:
+        pass
     status["finished_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
     status["current_step"] = "완료"
     status["progress"] = 100

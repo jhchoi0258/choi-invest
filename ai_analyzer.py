@@ -274,6 +274,14 @@ def collect_ai_analysis() -> dict[str, Any]:
             attempts.append(("openai", openai_key, openai_model))
 
     if not attempts:
+        if AI_ANALYSIS_PATH.exists():
+            try:
+                prev_ai = json.loads(AI_ANALYSIS_PATH.read_text(encoding="utf-8"))
+                if prev_ai.get("status") == "완료" and prev_ai.get("analysis"):
+                    prev_ai["cache_retained"] = True
+                    return prev_ai
+            except (OSError, json.JSONDecodeError):
+                pass
         result["status"] = "내장 종합엔진 사용 (Gemini 키 미입력)"
         DATA_DIR.mkdir(exist_ok=True)
         AI_ANALYSIS_PATH.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")

@@ -76,8 +76,13 @@ jobs:
           python-version: "3.12"
 
       - name: Run full golden-time or intraday lightweight market/screener sync & build PWA
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
-          if [ "$DISPATCH_MODE" = "quick" ] || [ "$SCHEDULE_CRON" = "45 1 * * 1-5" ] || [ "$SCHEDULE_CRON" = "15 5 * * 1-5" ] || [ "$SCHEDULE_CRON" = "15 13 * * 1-5" ] || [ "$SCHEDULE_CRON" = "10 20 * * 1-5" ]; then
+          if [ "$EVENT_NAME" = "push" ] && printf '%s' "$HEAD_COMMIT_MSG" | grep -q "^chore(pc-sync):"; then
+            echo "PC full 13-API PWA bundle detected — deploying pre-built docs/ directly without keyless overwrite!"
+          elif [ "$DISPATCH_MODE" = "quick" ] || [ "$SCHEDULE_CRON" = "45 1 * * 1-5" ] || [ "$SCHEDULE_CRON" = "15 5 * * 1-5" ] || [ "$SCHEDULE_CRON" = "15 13 * * 1-5" ] || [ "$SCHEDULE_CRON" = "10 20 * * 1-5" ]; then
             echo "Running lightweight intraday quote + KIS supply + 24-stock screener sync (zero NewsAPI/Gemini quota)..."
             python refresh_all.py --quick
           else

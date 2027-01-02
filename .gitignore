@@ -2,6 +2,8 @@
 data/app_settings.json
 data/kis_token.json
 data/portfolio.json
+data/account_cash.json
+data/cloud_sync_status.json
 data/trade_journal.json
 data/alert_history.json
 data/api_diagnostics.json

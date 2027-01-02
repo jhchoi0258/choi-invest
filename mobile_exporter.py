@@ -63,8 +63,13 @@ def export_mobile_bundle() -> dict[str, Any]:
     single_html = app.render_dashboard(mobile_standalone=True, industry_href="#tab-stocks")
     MOBILE_SINGLE_FILE.write_text(single_html, encoding="utf-8")
 
-    # 2. Cloud Static PWA site (docs/)
-    cloud_index = app.render_dashboard(mobile_standalone=True, industry_href="industry.html", pwa_relative=True)
+    # 2. Cloud Static PWA site (docs/) — public_cloud=True scrubs personal holdings/cash/journal
+    cloud_index = app.render_dashboard(
+        mobile_standalone=True,
+        industry_href="industry.html",
+        pwa_relative=True,
+        public_cloud=True,
+    )
     (DOCS_DIR / "index.html").write_text(cloud_index, encoding="utf-8")
     (DOCS_DIR / "app-icon.svg").write_text(APP_ICON_SVG, encoding="utf-8")
     (DOCS_DIR / "manifest.webmanifest").write_text(

@@ -952,6 +952,74 @@ class InvestmentProgramTests(unittest.TestCase):
         dq = build_data_quality(fresh_cache_analysis)
         self.assertEqual(dq["warnings"], [])
 
+    def test_five_production_refinements_fred_kr_indicators_top4_alerts_kis_cash_and_cloud_safety(self) -> None:
+        from unittest.mock import patch
+        import cloud_sync
+        import data_connectors as dconn
+        from investment_engine import build_portfolio_analysis, build_risk_alerts
+
+        # 1. ECOS cycle normalizer & Korean indigenous macro scorers
+        self.assertEqual(dconn._normalize_ecos_cycle("20261231"), "2026-12-31")
+        self.assertEqual(dconn._normalize_ecos_cycle("202611"), "2026-11-30")
+        self.assertEqual(dconn._normalize_ecos_cycle("2026Q3"), "2026-09-30")
+        self.assertGreater(dconn.score_korea_leading_index(103.4)[0], dconn.score_korea_leading_index(98.5)[0])
+        self.assertGreater(dconn.score_korea_export_growth(3.1)[0], dconn.score_korea_export_growth(-2.0)[0])
+
+        # 2. FRED payrolls (PAYEMS) eliminates unauthenticated BLS quota dependency when FRED key exists
+        fake_payems = [{"date": "2026-12-01", "value": 159250.0}, {"date": "2026-11-01", "value": 159100.0}]
+        with patch.object(dconn, "fred_history", return_value=fake_payems):
+            pr_item = dconn._fred_payroll_item("dummy-fred-key")
+            self.assertEqual(pr_item["name"], "US Payroll 1M Change")
+            self.assertEqual(pr_item["value"], 150.0)
+            self.assertEqual(pr_item["score"], 64)
+
+        # 3. 12+ noisy indicator alerts compress cleanly into <= 4 thematic TOP 4 clusters
+        many_weak_regime = {
+            "macro": [
+                {"name": "US 10Y Yield", "score": 28, "usable": True},
+                {"name": "US Real Yield", "score": 32, "usable": True},
+                {"name": "Korea 3Y Treasury Yield", "score": 40, "usable": True},
+                {"name": "US CPI Trend", "score": 35, "usable": True},
+                {"name": "US Payroll 1M Change", "score": 30, "usable": True},
+            ],
+            "liquidity": [
+                {"name": "US HY OAS", "score": 38, "usable": True},
+                {"name": "US Net Liquidity 4W", "score": 36, "usable": True},
+            ],
+            "breadth": [
+                {"name": "S&P 500 200D Trend", "score": 42, "usable": True},
+                {"name": "Russell 2000 200D Trend", "score": 35, "usable": True},
+                {"name": "KOSPI 200D Trend", "score": 35, "usable": True},
+                {"name": "KOSDAQ 200D Trend", "score": 35, "usable": True},
+            ],
+            "positioning": [
+                {"name": "CFTC Dollar Asset Manager Positioning", "score": 38, "usable": True},
+                {"name": "US Trade Weighted Dollar 4W", "score": 42, "usable": True},
+            ],
+        }
+        compressed = build_risk_alerts({"market_regime": many_weak_regime, "stocks": [], "daily_digest": {"summary": {"supportive_count": 2, "caution_count": 9}}})
+        self.assertLessEqual(len(compressed), 4)
+        self.assertGreaterEqual(compressed[0]["raw_total_count"], 13)
+        self.assertTrue(any(a["grouped_count"] >= 3 for a in compressed))
+
+        # 4. KIS cash balance auto-integrates into portfolio total_assets_krw & public_cloud scrubs personal cash/holdings
+        with patch("investment_engine.load_portfolio", return_value=[]), patch(
+            "investment_engine.load_account_cash",
+            return_value={"account_masked": "1234****-01", "cash_krw": 8500000.0, "cash_usd": 1000.0, "has_kis_cash": True},
+        ):
+            pa = build_portfolio_analysis({"macro": [{"name": "USD/KRW", "value": 1350.0, "usable": True}]})
+            self.assertEqual(pa["account_cash"]["total_cash_krw"], 9850000.0)
+            self.assertEqual(pa["account_cash"]["total_assets_krw"], 9850000.0)
+            self.assertEqual(pa["account_cash"]["cash_weight_pct"], 100.0)
+
+            pub_html = app.render_dashboard(mobile_standalone=True, pwa_relative=True, public_cloud=True)
+            self.assertNotIn("9,850,000", pub_html)
+            self.assertIn("공개 클라우드에서는 개인 잔고 비공개", pub_html)
+
+        # 5. Cloud sync safety validator strictly blocks private files
+        violations = cloud_sync.validate_public_bundle_safety(["data/app_settings.json", "data/account_cash.json"])
+        self.assertEqual(len(violations), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

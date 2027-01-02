@@ -10,6 +10,24 @@ from typing import Any
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 PORTFOLIO_PATH = DATA_DIR / "portfolio.json"
+ACCOUNT_CASH_PATH = DATA_DIR / "account_cash.json"
+
+
+def load_account_cash() -> dict[str, Any]:
+    if not ACCOUNT_CASH_PATH.exists():
+        return {}
+    try:
+        data = json.loads(ACCOUNT_CASH_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_account_cash(payload: dict[str, Any]) -> None:
+    DATA_DIR.mkdir(exist_ok=True)
+    tmp = ACCOUNT_CASH_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(ACCOUNT_CASH_PATH)
 
 
 def load_portfolio() -> list[dict[str, Any]]:
@@ -208,10 +226,20 @@ def import_kis_account_holdings() -> dict[str, Any]:
 
     if merged:
         save_portfolio(merged)
+    save_account_cash(
+        {
+            "account_masked": res.get("account_masked", ""),
+            "cash_krw": float(res.get("cash_krw") or 0.0) if res.get("cash_krw") is not None else 0.0,
+            "cash_usd": float(res.get("cash_usd") or 0.0) if res.get("cash_usd") is not None else 0.0,
+            "has_kis_cash": (res.get("cash_krw") is not None) or (res.get("cash_usd") is not None),
+            "fetched_at": res.get("fetched_at") or now_iso,
+        }
+    )
     return {
         "status": "완료" if merged else "보유주식 0건",
         "account_masked": res.get("account_masked", ""),
         "imported_count": len(merged),
         "cash_krw": res.get("cash_krw"),
+        "cash_usd": res.get("cash_usd"),
         "warnings": res.get("warnings", []),
     }

@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from api_diagnostics import load_api_diagnostics, refresh_diagnostics_for_keys, run_api_diagnostics
 from app_settings import get_api_key, update_api_keys, update_schedule_time
+from cloud_sync import load_cloud_sync_status, sync_public_pwa_to_cloud
 from investment_engine import add_watch_stock, load_analysis, remove_watch_stock
 from open_source_integrations import EXPORT_DIR, export_open_source_data, load_export_manifest
 from portfolio import (
@@ -31,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.8"
+APP_VERSION = "2027.01.02.9"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -97,6 +98,9 @@ INDICATOR_LABELS = {
     "US Unemployment Rate": "미국 실업률",
     "US Payroll 1M Change": "미국 비농업 고용 증감",
     "Korea Base Rate": "한국 기준금리",
+    "Korea 3Y Treasury Yield": "한국 국고채 3년물 금리",
+    "Korea Leading Index": "한국 경기선행지수 순환변동치",
+    "Korea Export Growth": "한국 실질 수출 증감률",
     "USD/KRW": "원/달러 환율",
     "US Net Liquidity 4W": "미국 순유동성 4주 변화",
     "US HY OAS": "미국 하이일드 신용스프레드",
@@ -108,6 +112,8 @@ INDICATOR_LABELS = {
     "S&P 500 200D Trend": "S&P 500 200일선 추세",
     "Russell 2000 200D Trend": "러셀 2000 200일선 추세",
     "Semiconductor 200D Trend": "반도체 ETF 200일선 추세",
+    "KOSPI 200D Trend": "코스피 200일선 추세",
+    "KOSDAQ 200D Trend": "코스닥 200일선 추세 (중소형 시장폭)",
     "VIX": "VIX 공포·변동성지수",
     "High Yield ETF 200D Trend": "하이일드 채권 ETF 추세",
     "Long Treasury 200D Trend": "미 장기국채 ETF 추세",
@@ -119,6 +125,7 @@ INDICATOR_LABELS = {
     "Treasury Cash Balance": "미 재무부 일반계정 잔액",
     "S&P 500 Index": "미국 S&P 500 지수",
     "KOSPI Index": "한국 코스피(KOSPI) 지수",
+    "KOSDAQ Index": "한국 코스닥(KOSDAQ) 지수",
 }
 
 INDICATOR_DESCRIPTIONS = {
@@ -129,6 +136,9 @@ INDICATOR_DESCRIPTIONS = {
     "US Unemployment Rate": "실업률 급등 시 경기 침체 위험을 경계해야 합니다.",
     "US Payroll 1M Change": "한 달간 새로 늘어난 미국 일자리 수로 소비 체력을 보여줍니다.",
     "Korea Base Rate": "국내 대출 이자와 내수·증시 유동성을 좌우하는 기준금리입니다.",
+    "Korea 3Y Treasury Yield": "한국 채권시장의 대표 기준금리인 국고채 3년물 수익률로 국내 기업 조달·할인율 부담을 보여줍니다.",
+    "Korea Leading Index": "100 이상이면 국내 경기 확장 국면, 100 미만이면 경기 둔화·수축 국면을 시사하는 한국은행 공식 선행지표입니다.",
+    "Korea Export Growth": "반도체·자동차 중심인 한국 상장사 이익과 직결되는 실질 재화 수출 전기대비 증감률입니다.",
     "USD/KRW": "오르면 원화 약세(고환율)로 수출 대기업엔 일부 유리하나 외국인 수급엔 부담입니다.",
     "US Net Liquidity 4W": "연준이 시중에 공급하는 순자금의 4주 변화량입니다.",
     "US HY OAS": "회사채 가산금리입니다. 급등하면 기업 부도·신용 경색 경보음으로 해석합니다.",
@@ -140,6 +150,8 @@ INDICATOR_DESCRIPTIONS = {
     "S&P 500 200D Trend": "1.0 이상이면 미국 대형주 장기 상승 추세 유지를 뜻합니다.",
     "Russell 2000 200D Trend": "미국 중소형주의 장기 추세 참여도를 봅니다.",
     "Semiconductor 200D Trend": "글로벌 반도체 업종의 장기 추세 온도계입니다.",
+    "KOSPI 200D Trend": "1.0 이상이면 한국 대형주(코스피)의 장기 상승 추세 유지를 뜻합니다.",
+    "KOSDAQ 200D Trend": "한국 중소형·성장주(코스닥)의 장기 추세와 국내 개인·성장주 체감 시장폭을 보여줍니다.",
     "VIX": "시장 기대 변동성(공포지수)입니다. 15 이하 평온, 25 이상 경계 구간입니다.",
     "High Yield ETF 200D Trend": "회사채 가격 추세로 신용 안전성을 교차 확인합니다.",
     "Long Treasury 200D Trend": "미 장기국채 가격 추세입니다.",
@@ -151,6 +163,7 @@ INDICATOR_DESCRIPTIONS = {
     "Treasury Cash Balance": "미 재무부 일반계정 현금 잔액입니다.",
     "S&P 500 Index": "미국 대형주 500개 대표 지수입니다.",
     "KOSPI Index": "한국 유가증권시장 대표 지수입니다.",
+    "KOSDAQ Index": "한국 기술·중소형 성장주 대표 지수입니다.",
 }
 
 SIGNAL_LABELS = {
@@ -214,6 +227,14 @@ SIGNAL_LABELS = {
     "Rate pressure moderate": "장기채 중립·금리 보통",
     "Long-bond pressure": "장기채 약세·금리 부담",
     "Long-bond selloff": "장기채 급락·고금리 압박",
+    "Korea cycle expanding": "국내 경기 확장 국면",
+    "Korea cycle steady": "국내 경기 완만한 회복",
+    "Korea cycle cooling": "국내 경기 둔화",
+    "Korea cycle contracting": "국내 경기 수축 경계",
+    "Korea exports solid": "한국 수출 호조",
+    "Korea exports steady": "한국 수출 완만",
+    "Korea exports cooling": "한국 수출 둔화",
+    "Korea exports contracting": "한국 수출 위축 경계",
     "Positioning balanced": "포지션 균형",
     "Crowded long": "매수 포지션 과열",
     "Crowded short": "매도 포지션 과열",
@@ -1247,8 +1268,40 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     ) or '<p style="color:var(--muted)">예정된 주요 분기점 일정이 없습니다.</p>'
 
     kospi = find_regime_row(result, "KOSPI Index")
+    kosdaq = find_regime_row(result, "KOSDAQ Index")
     sp500 = find_regime_row(result, "S&P 500 Index")
     usdkrw = find_regime_row(result, "USD/KRW")
+    total_regime_cnt = sum(len(rows) for rows in result.get("market_regime", {}).values())
+    risk_alerts = result.get("risk_alerts") or []
+    raw_alert_total = int((risk_alerts[0].get("raw_total_count") if risk_alerts else 0) or len(risk_alerts))
+    compressed_alerts_html = ""
+    if risk_alerts:
+        alert_cards = "".join(
+            f"""
+            <div class="scenario-box" style="border-left:4px solid {'var(--bad)' if a.get('level') == '높음' else 'var(--warn)'}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.25rem;flex-wrap:wrap">
+                <strong>{esc(a.get('theme') or a.get('source'))}</strong>
+                <div style="display:flex;gap:0.3rem;align-items:center">
+                  {f'<span class="tag">{a.get("grouped_count")}개 지표 통합</span>' if int(a.get("grouped_count") or 1) > 1 else ''}
+                  <b class="tag {'negative' if a.get('level') == '높음' else 'caution'}">위험도 {esc(a.get('level'))}</b>
+                </div>
+              </div>
+              <p style="font-size:0.87rem;color:var(--ink-2);margin:0">{esc(a.get('message'))}</p>
+            </div>
+            """
+            for a in risk_alerts
+        )
+        compressed_alerts_html = f"""
+        <section class="partition" id="risk-radar">
+          <div class="partition-head">
+            <div>
+              <h2>🚨 지금 가장 주의할 핵심 위험 TOP {len(risk_alerts)} (세부 경고 {raw_alert_total}건 자동 압축)</h2>
+              <p>비슷한 경고가 수십 개씩 나열되는 피로감을 없애고, 오늘 계좌에 실질적 부담을 주는 핵심 축만 묶었습니다.</p>
+            </div>
+          </div>
+          <div class="grid-2" style="margin-bottom:0">{alert_cards}</div>
+        </section>
+        """
 
     return f"""
     <section class="outlook-hero" id="decision">
@@ -1261,6 +1314,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
           <p class="hero-meaning" style="margin-bottom:0.65rem">{esc(headline.get('meaning'))}</p>
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;font-size:0.88rem;color:#cbd5e1">
             <span>🇰🇷 코스피 <strong style="color:#fff">{fmt(kospi.get('value'), 1)}</strong></span> ·
+            {f'<span>코스닥 <strong style="color:#fff">{fmt(kosdaq.get("value"), 1)}</strong></span> ·' if kosdaq.get("value") else ''}
             <span>🇺🇸 S&amp;P500 <strong style="color:#fff">{fmt(sp500.get('value'), 1)}</strong></span> ·
             <span>💵 원/달러 <strong style="color:#fff">{fmt(usdkrw.get('value'), 1)}원</strong></span> ·
             <span style="color:#fde68a;font-weight:700">{esc(headline.get('cash_guide'))}</span>
@@ -1278,7 +1332,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     {render_temp_trend_section(result)}
 
     <section class="partition" id="scenarios">
-      {section_heading('scenarios-head', f"앞으로 가장 확률이 높은 미래 시나리오 TOP 4 ({scen_data.get('evaluated_combinations', 729)}개 경로 · 거시 연쇄상관 보정)", "6대 핵심 동력(금리·물가·경기·신용·심리·환율)의 상태 확률에 6×6 거시 동조화·복합위기(Fat-Tail) 연쇄 계수를 결합해 가장 유력한 전개 시나리오를 도출했습니다.", 'scenarios')}
+      {section_heading('scenarios-head', f"앞으로 가장 확률이 높은 미래 시나리오 TOP 4 ({scen_data.get('evaluated_combinations', 729)}개 경로 · 거시 연쇄상관 보정)", "6대 핵심 동력(금리·물가·경기·신용·심리·환율/국내체감)의 상태 확률에 6×6 거시 동조화·복합위기(Fat-Tail) 연쇄 계수를 결합해 가장 유력한 전개 시나리오를 도출했습니다.", 'scenarios')}
       <div class="prob-dist-bar">{''.join(dist_segs)}</div>
       <div class="prob-legend">{''.join(dist_legends)}</div>
       {primary_html}
@@ -1289,14 +1343,16 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     {render_backtest_section(result)}
 
     <section class="partition" id="drivers">
-      {section_heading('drivers-head', '전망을 좌우하는 6대 핵심 동력과 진짜 의미', '복잡한 29개 경제 지표를 6가지 핵심 힘으로 압축했습니다. 숫자 자체보다 "무슨 의미인가요?"를 읽어보세요.', 'drivers')}
+      {section_heading('drivers-head', '전망을 좌우하는 6대 핵심 동력과 진짜 의미', f'복잡한 {total_regime_cnt}개 한·미 경제 지표를 6가지 핵심 힘으로 압축했습니다. 숫자 자체보다 "무슨 의미인가요?"를 읽어보세요.', 'drivers')}
       <div class="grid-3">{driver_cards}</div>
 
       <details class="drawer" id="market">
-        <summary>📋 시장·거시 모니터 원자료 전체 펼쳐보기 (29개 세부 지표·관측일·공식 출처)</summary>
+        <summary>📋 시장·거시 모니터 원자료 전체 펼쳐보기 ({total_regime_cnt}개 한·미 세부 지표·관측일·공식 출처)</summary>
         {render_market_monitor(result)}
       </details>
     </section>
+
+    {compressed_alerts_html}
 
     <div class="grid-2">
       <section class="partition" style="margin-bottom:0">
@@ -1885,6 +1941,34 @@ def render_action_tab(result: dict[str, Any]) -> str:
 
     portfolio = result.get("portfolio_analysis", {})
     holdings = portfolio.get("holdings", [])
+    account_cash = portfolio.get("account_cash") or {}
+    has_kis_cash = bool(account_cash.get("has_kis_cash"))
+    cash_krw = float(account_cash.get("cash_krw") or 0.0)
+    cash_usd = float(account_cash.get("cash_usd") or 0.0)
+    total_cash_krw = float(account_cash.get("total_cash_krw") or 0.0)
+    total_assets_krw = float(account_cash.get("total_assets_krw") or float(portfolio.get("total_value") or 0.0))
+    cash_weight_pct = float(account_cash.get("cash_weight_pct") or 0.0)
+    default_calc_account = int(round(total_assets_krw)) if total_assets_krw >= 100_000 else 30_000_000
+    default_split_budget = (
+        int(min(total_cash_krw, max(200_000, round(total_assets_krw * 0.25, -4))))
+        if total_cash_krw >= 100_000
+        else 3_000_000
+    )
+    kis_cash_chip_split = (
+        f'<div style="margin-bottom:0.55rem"><button type="button" class="chip on" data-preset-split="{int(round(total_cash_krw))}">🏦 내 한투 예수금 적용 ({fmt(total_cash_krw, 0)}원)</button></div>'
+        if (has_kis_cash and total_cash_krw > 0)
+        else ""
+    )
+    kis_cash_chip_account = (
+        f'<button type="button" class="chip on" data-preset-account="{int(round(total_assets_krw))}">🏦 내 한투 총자산 ({fmt(total_assets_krw, 0)}원)</button>'
+        if (has_kis_cash and total_assets_krw > 0)
+        else ""
+    )
+    cash_sub_note = (
+        f"원화 {fmt(cash_krw, 0)}원" + (f" · 외화 ${fmt(cash_usd, 2)}" if cash_usd > 0 else "")
+        if has_kis_cash
+        else ("🔒 공개 클라우드에서는 개인 잔고 비공개" if portfolio.get("public_redacted") else "한투 잔고 불러오기 시 예수금 자동 연동")
+    )
     manager = result.get("research_desk", {}).get("portfolio_manager", {})
     risk = manager.get("historical_risk", {})
     stress_rows = manager.get("stress", [])
@@ -1984,8 +2068,9 @@ def render_action_tab(result: dict[str, Any]) -> str:
     <div class="grid-2" id="position-calculator">
       <section class="partition">
         {section_heading('split-buy-calc', '3단계 분할매수 자동 플래너', '예산과 1차 가격만 넣으면 1~3차 매수가·수량·최종 평단가를 자동 계산합니다.', 'split_buy')}
+        {kis_cash_chip_split}
         <div class="form-section-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <div class="form-field"><label>이 종목 총 투자 예산 (원)</label><input id="split-budget" inputmode="decimal" value="3000000"></div>
+          <div class="form-field"><label>이 종목 총 투자 예산 (원)</label><input id="split-budget" inputmode="decimal" value="{default_split_budget}"></div>
           <div class="form-field"><label>1차 매수 기준 가격</label><input id="split-price" inputmode="decimal" value="75000"></div>
           <div class="form-field"><label>추가 매수 하락 간격 (%)</label><input id="split-gap" inputmode="decimal" value="5"></div>
           <div class="form-field">
@@ -2011,13 +2096,14 @@ def render_action_tab(result: dict[str, Any]) -> str:
       <section class="partition">
         {section_heading('loss-budget-calc', '손실예산 안전 수량 계산기', '손절하더라도 내 계좌 전체에서 정한 비율(예: 0.5%) 이상 잃지 않는 최대 주수를 계산합니다.', 'position_size')}
         <div style="display:flex;gap:0.35rem;flex-wrap:wrap;margin-bottom:0.65rem">
+          {kis_cash_chip_account}
           <button type="button" class="chip" data-preset-account="10000000">1,000만원</button>
           <button type="button" class="chip" data-preset-account="30000000">3,000만원</button>
           <button type="button" class="chip" data-preset-account="50000000">5,000만원</button>
           <button type="button" class="chip" data-preset-account="100000000">1억원</button>
         </div>
         <div class="form-section-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
-          <div class="form-field"><label>내 전체 계좌 평가액 (원)</label><input id="calc-account" inputmode="decimal" value="30000000"></div>
+          <div class="form-field"><label>내 전체 계좌 평가액 (원)</label><input id="calc-account" inputmode="decimal" value="{default_calc_account}"></div>
           <div class="form-field"><label>1회 감당 손실 한도 (%)</label><input id="calc-risk-pct" inputmode="decimal" value="0.5"></div>
           <div class="form-field"><label>매수 진입가</label><input id="calc-entry" inputmode="decimal" placeholder="예: 80000"></div>
           <div class="form-field"><label>예상 손절가</label><input id="calc-stop" inputmode="decimal" placeholder="예: 74000"></div>
@@ -2045,10 +2131,10 @@ def render_action_tab(result: dict[str, Any]) -> str:
       </div>
       <div id="portfolio-notice" hidden style="margin-bottom:0.85rem;padding:0.8rem 1rem;border-radius:11px;font-weight:700"></div>
       <div class="grid-4" style="margin-bottom:1rem">
-        <div class="kpi-card"><span>총 매입 원금 {help_button('fx_conversion', '환산 설명')}</span><strong>{fmt(portfolio.get('total_cost'), 0)}원</strong></div>
-        <div class="kpi-card"><span>현재 총 평가액</span><strong>{fmt(portfolio.get('total_value'), 0)}원</strong></div>
-        <div class="kpi-card"><span>평가손익</span><strong class="{pnl_cls}">{fmt(pnl, 0)}원 ({fmt_signed_pct(portfolio.get('return_pct'), 2)})</strong></div>
-        <div class="kpi-card"><span>과거 변동성 / 나쁜 날 손실(VaR) {help_button('historical_risk', '위험 설명')}</span><strong>{fmt(risk.get('annualized_volatility'), 1)}% / {fmt(risk.get('var_95'))}%</strong></div>
+        <div class="kpi-card"><span>주식 평가액 {help_button('fx_conversion', '환산 설명')}</span><strong>{fmt(portfolio.get('total_value'), 0)}원</strong><small>매입 원금 {fmt(portfolio.get('total_cost'), 0)}원</small></div>
+        <div class="kpi-card"><span>보유 예수금 (대기 현금)</span><strong>{fmt(total_cash_krw, 0)}원</strong><small>{esc(cash_sub_note)}</small></div>
+        <div class="kpi-card"><span>총 계좌 자산 (주식+현금)</span><strong>{fmt(total_assets_krw, 0)}원</strong><small>{f'현금 비중 {fmt(cash_weight_pct, 1)}%' if total_assets_krw > 0 else '주식+예수금 합산'}</small></div>
+        <div class="kpi-card"><span>평가손익 / 위험(VaR) {help_button('historical_risk', '위험 설명')}</span><strong class="{pnl_cls}">{fmt(pnl, 0)}원 ({fmt_signed_pct(portfolio.get('return_pct'), 2)})</strong><small>변동성 {fmt(risk.get('annualized_volatility'), 1)}% · VaR {fmt(risk.get('var_95'))}%</small></div>
       </div>
       {alloc_html}
       <div class="table-wrap"><table style="min-width:600px"><thead><tr><th>종목</th><th>수량</th><th>매입단가</th><th>현재가</th><th>원화 평가액</th><th>손익</th><th>비중</th><th></th></tr></thead><tbody>{holdings_body}</tbody></table></div>
@@ -2401,7 +2487,11 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
             </label>
             <button class="primary" type="submit">멀티 자동 수집 등록·저장</button>
           </form>
-          <form method="post" action="/scheduler/unregister" style="margin-top:0.45rem"><input type="hidden" name="return_tab" value="news"><button type="submit" class="ghost" style="font-size:0.8rem;padding:0.25rem 0.6rem">Windows 예약 해제</button></form>
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;margin-top:0.55rem">
+            <form method="post" action="/scheduler/unregister" style="margin:0"><input type="hidden" name="return_tab" value="news"><button type="submit" class="ghost" style="font-size:0.8rem;padding:0.25rem 0.6rem">Windows 예약 해제</button></form>
+            <button type="button" id="cloud-sync-button" class="ghost" style="font-size:0.8rem;padding:0.25rem 0.65rem">☁️ 지금 스마트폰 클라우드에 동기화</button>
+            <span style="font-size:0.8rem;color:var(--muted)">클라우드 상태: <b>{esc(load_cloud_sync_status().get('status', '자동 연동 활성'))}</b></span>
+          </div>
         </div>
       </details>
 
@@ -2555,8 +2645,28 @@ def render_dashboard(
     mobile_standalone: bool = False,
     industry_href: str = "/industry",
     pwa_relative: bool = False,
+    public_cloud: bool = False,
 ) -> str:
     result = load_analysis()
+    if public_cloud:
+        result = dict(result)
+        result["portfolio_analysis"] = {
+            "holdings": [],
+            "total_value": 0.0,
+            "total_cost": 0.0,
+            "unrealized_pnl": 0.0,
+            "return_pct": 0.0,
+            "base_currency": "KRW",
+            "fx_rates": {},
+            "fx_complete": True,
+            "by_market": [],
+            "by_sector": [],
+            "by_currency": [],
+            "alerts": [],
+            "public_redacted": True,
+            "account_cash": {"has_kis_cash": False, "cash_krw": 0.0, "cash_usd": 0.0, "total_cash_krw": 0.0, "total_assets_krw": 0.0, "cash_weight_pct": 0.0},
+        }
+        result["trade_journal"] = []
     market = result["market"]
     center = result.get("decision_center", {})
     refresh = result.get("refresh_status") or read_refresh_status()
@@ -2968,6 +3078,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as exc:
                 self.send_json({"error": f"호환 파일 생성 중 오류: {exc}"}, 500)
             return
+        if path == "/api/cloud/sync":
+            try:
+                from mobile_exporter import export_mobile_bundle
+
+                export_mobile_bundle()
+                self.send_json(sync_public_pwa_to_cloud("manual-ui"))
+            except Exception as exc:
+                self.send_json({"error": f"클라우드 동기화 오류: {exc}"}, 500)
+            return
         if path == "/api/alerts/test":
             try:
                 from alert_notifier import send_test_alert
@@ -3031,7 +3150,10 @@ class Handler(BaseHTTPRequestHandler):
                 return
             try:
                 imp = import_kis_account_holdings()
-                self.redirect_home("action", query=f"kis_import=ok&cnt={imp.get('imported_count', 0)}")
+                cash_k = int(round(float(imp.get("cash_krw") or 0)))
+                cash_u = round(float(imp.get("cash_usd") or 0), 2)
+                acc_m = quote(str(imp.get("account_masked") or ""), safe="")
+                self.redirect_home("action", query=f"kis_import=ok&cnt={imp.get('imported_count', 0)}&cash={cash_k}&usd={cash_u}&acc={acc_m}")
             except Exception as exc:
                 safe_msg = quote(str(exc)[:240], safe="")
                 self.redirect_home("action", query=f"kis_import=err&msg={safe_msg}")
