@@ -628,6 +628,8 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
         op_margin = _num(filing.get("operating_margin"))
         if op_margin is None:
             op_margin = _num(deep.get("operating_margin"))
+        q_op_margin = _num(filing.get("recent_quarter_op_margin"))
+        margin_mom = _num(filing.get("margin_momentum_pp"))
         debt_ratio = _num(filing.get("debt_ratio"))
         ret_1m = _num(tech.get("return_1m"), 0.0) or 0.0
         dist_200 = _num(tech.get("distance_sma200"))
@@ -647,6 +649,12 @@ def build_stock_outlooks(analysis: dict[str, Any], drivers: list[dict[str, Any]]
                 parts.append(f"공시 영업이익률은 {op_margin:.1f}% 수준이며 완만한 실적 흐름을 보이고 있습니다.")
         elif op_margin is not None:
             parts.append(f"본업 영업이익률이 {op_margin:.1f}% 수준으로 확인됩니다.")
+
+        if margin_mom is not None and q_op_margin is not None:
+            if margin_mom >= 1.5:
+                parts.append(f"특히 가장 최근 분기(3개월 단독) 영업이익률이 {q_op_margin:.1f}%로 연 누적 대비 {margin_mom:+.1f}%p 높아져 분기 이익 모멘텀이 가속 중입니다.")
+            elif margin_mom <= -2.0:
+                parts.append(f"최근 분기(3개월 단독) 영업이익률({q_op_margin:.1f}%)이 연 누적 대비 {margin_mom:+.1f}%p 낮아져 단기 마진 둔화 여부를 다음 실적에서 점검해야 합니다.")
 
         if dist_200 is not None:
             if dist_200 > 22:
@@ -757,6 +765,18 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
 
     sectors = analysis.get("sector_analysis") or []
     lead_sectors = [s.get("name") for s in sectors[:2] if s.get("name")]
+    screener_items = ((analysis.get("screener") or {}).get("items") or [])
+    lead_picks = [f"{r.get('name')}({r.get('discovery_score')}점)" for r in screener_items if r.get("signal_tone") == "positive"][:3]
+
+    quick_3lines = [
+        f"① 자산 배분 원칙: {top1['cash_guide']}",
+        f"② 우선 주목 대상: {', '.join(lead_sectors) if lead_sectors else '실적 우량 대장주'}" + (f" · 발굴 상위 {', '.join(lead_picks)}" if lead_picks else ""),
+        "③ 오늘 피할 행동: " + (
+            "급등한 종목의 추격 매수와 한 번에 몰빵 진입을 피하고 2~3회 분할 가격대를 지켜 대응하세요."
+            if m_score >= 48
+            else "바닥 예단 물타기와 레버리지(빚투)를 삼가고 현금과 손절 기준선을 최우선으로 지키세요."
+        ),
+    ]
 
     takeaways = [
         {
@@ -786,6 +806,7 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
             "cash_guide": top1["cash_guide"],
             "primary_scenario_name": top1["name"],
             "primary_probability": top1["probability"],
+            "quick_3lines": quick_3lines,
         },
         "takeaways": takeaways,
         "drivers": drivers,

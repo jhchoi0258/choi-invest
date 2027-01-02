@@ -310,17 +310,24 @@ def score_text(title: str, config: dict[str, Any], credibility: int) -> tuple[in
         matches.append("context:bearish_reversal")
 
     has_quant_evidence = bool(re.search(r"\d+(?:\.\d+)?\s*(?:%|조\s*원|억\s*원|십억|백만|bp|bps|배|달러|billion|million)", text))
-    clickbait_words = ("충격!", "경악", "발칵", "초비상!", "폭탄 발언", "대폭락?!")
-    is_clickbait = any(w in text for w in clickbait_words) and not has_quant_evidence
+    clickbait_words = ("충격!", "경악", "발칵", "초비상", "폭탄 발언", "대폭락", "4대 뇌관", "5대 뇌관", "대재앙", "거품 붕괴 경고")
+    is_clickbait = any(w in text for w in clickbait_words)
+    archival_regional_tables = (
+        "by county", "by metropolitan", "county and personal income", "gross domestic product by state",
+        "마그마파이낸스", "사전판매", "프리세일", "[비트코인·리플 시세]",
+    )
+    is_archival_table = any(p in text for p in archival_regional_tables)
 
     direction = positive_hits - caution_hits
     importance = 26 + max(1, min(5, credibility)) * 7
     importance += min(24, (positive_hits + caution_hits) * 8)
     importance += min(8, long_term_hits * 4)
-    if has_quant_evidence:
+    if has_quant_evidence and not is_clickbait:
         importance += 4
     if is_clickbait:
-        importance = max(18, importance - 8)
+        importance = max(18, importance - 14)
+    if is_archival_table:
+        importance = max(15, importance - 22)
     if direction >= 1:
         stance = k("\\uc6b0\\ud638")
     elif direction <= -1:
@@ -894,10 +901,15 @@ TRACKED_NAVER_SPEC: dict[str, tuple[str, list[str]]] = {
     "207940.KS": ("삼성바이오로직스 주가 | 삼성바이오로직스 수주 | 삼성바이오 실적", ["삼성바이오로직스", "삼성바이오", "삼바"]),
     "068270.KS": ("셀트리온 주가 | 셀트리온 실적 | 셀트리온 바이오", ["셀트리온"]),
     "105560.KS": ("KB금융 주가 | KB금융 실적 | KB금융 주주환원", ["kb금융", "국민은행"]),
+    "055550.KS": ("신한지주 주가 | 신한지주 실적 | 신한지주 주주환원", ["신한지주", "신한금융"]),
     "042700.KS": ("한미반도체 주가 | 한미반도체 수주 | 한미반도체 HBM", ["한미반도체"]),
     "267260.KS": ("HD현대일렉트릭 주가 | HD현대일렉트릭 수주 | 현대일렉트릭 변압기", ["hd현대일렉트릭", "현대일렉트릭"]),
     "012450.KS": ("한화에어로스페이스 주가 | 한화에어로스페이스 수주 | 한화에어로 방산", ["한화에어로스페이스", "한화에어로"]),
+    "064350.KS": ("현대로템 주가 | 현대로템 수주 | 현대로템 방산", ["현대로템"]),
     "009540.KS": ("HD한국조선해양 주가 | HD한국조선해양 수주 | 한국조선해양 실적", ["hd한국조선해양", "한국조선해양"]),
+    "259960.KS": ("크래프톤 주가 | 크래프톤 실적 | 크래프톤 신작", ["크래프톤", "krafton"]),
+    "005490.KS": ("POSCO홀딩스 주가 | 포스코홀딩스 실적 | 포스코 철강", ["posco홀딩스", "포스코홀딩스"]),
+    "003230.KS": ("삼양식품 주가 | 삼양식품 실적 | 삼양식품 수출", ["삼양식품", "불닭"]),
     "MSFT": ("마이크로소프트 주가 | 마이크로소프트 실적 | 마이크로소프트 AI | MS 클라우드", ["마이크로소프트", "microsoft", "ms"]),
     "NVDA": ("엔비디아 주가 | 엔비디아 실적 | 엔비디아 AI", ["엔비디아", "nvidia"]),
     "AAPL": ("애플 주가 | 애플 실적 | 애플 아이폰", ["애플", "apple"]),
@@ -907,10 +919,16 @@ TRACKED_NAVER_SPEC: dict[str, tuple[str, list[str]]] = {
     "TSLA": ("테슬라 주가 | 테슬라 실적 | 테슬라 전기차", ["테슬라", "tesla"]),
     "AVGO": ("브로드컴 주가 | 브로드컴 실적 | 브로드컴 AI", ["브로드컴", "broadcom"]),
     "TSM": ("TSMC 주가 | TSMC 실적 | TSMC 파운드리", ["tsmc"]),
+    "AMD": ("AMD 주가 | AMD 실적 | AMD AI 반도체", ["amd"]),
+    "NFLX": ("넷플릭스 주가 | 넷플릭스 실적 | 넷플릭스 구독", ["넷플릭스", "netflix"]),
     "ETN": ("이튼 전력 | Eaton 데이터센터 | 이튼 주가", ["이튼", "eaton"]),
     "ANET": ("아리스타 네트웍스 | Arista AI | 아리스타 실적", ["아리스타", "arista"]),
     "LLY": ("일라이릴리 주가 | 일라이릴리 비만약 | 일라이 릴리 실적", ["일라이릴리", "일라이 릴리", "eli lilly"]),
     "JPM": ("JP모건 실적 | JP모건 주가 | 제이피모건 증시", ["jp모건", "제이피모건", "jpmorgan"]),
+    "LMT": ("록히드마틴 주가 | 록히드마틴 수주 | Lockheed Martin 방산", ["록히드마틴", "록히드 마틴", "lockheed"]),
+    "XOM": ("엑슨모빌 주가 | 엑슨모빌 실적 | Exxon 유가", ["엑슨모빌", "exxon"]),
+    "COST": ("코스트코 주가 | 코스트코 실적 | Costco 소비", ["코스트코", "costco"]),
+    "COIN": ("코인베이스 주가 | 코인베이스 실적 | Coinbase 비트코인", ["코인베이스", "coinbase"]),
 }
 
 

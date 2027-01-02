@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-01T22:02:02+09:00",
+  "generated_at": "2027-01-02T12:16:35+09:00",
   "files": [
     {
       "name": "portfolio.csv",
@@ -26,6 +26,12 @@
       "purpose": "QuantStats 일별 수익률"
     },
     {
+      "name": "ohlcv_005930.KS.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_005930.KS.csv",
+      "rows": 245,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
       "name": "ohlcv_MSFT.csv",
       "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_MSFT.csv",
       "rows": 251,
@@ -35,12 +41,6 @@
       "name": "ohlcv_NVDA.csv",
       "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_NVDA.csv",
       "rows": 251,
-      "purpose": "Backtesting.py OHLCV"
-    },
-    {
-      "name": "ohlcv_005930.KS.csv",
-      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_005930.KS.csv",
-      "rows": 245,
       "purpose": "Backtesting.py OHLCV"
     },
     {

@@ -216,7 +216,6 @@ def finnhub_bundle(symbol: str, api_key: str) -> dict[str, Any]:
     profile = call(f"stock/profile2?symbol={encoded}", {})
     quote = call(f"quote?symbol={encoded}", {})
     metrics_payload = call(f"stock/metric?symbol={encoded}&metric=all", {})
-    target = call(f"stock/price-target?symbol={encoded}", {})
     recommendations = call(f"stock/recommendation?symbol={encoded}", [])
     today = datetime.now().date()
     earnings = call(
@@ -248,7 +247,7 @@ def finnhub_bundle(symbol: str, api_key: str) -> dict[str, Any]:
         "debt_to_equity": pct(metric.get("totalDebt/totalEquityAnnual") or metric.get("totalDebt/totalEquityQuarterly")),
         "current_ratio": metric.get("currentRatioAnnual") or metric.get("currentRatioQuarterly"),
         "free_cashflow": metric.get("freeCashFlowTTM") or metric.get("freeCashFlowAnnual"),
-        "target_mean_price": target.get("targetMean"),
+        "target_mean_price": None,
         "analyst_count": None,
         "earnings_date": next_earnings,
         "recommendation": {
@@ -468,6 +467,14 @@ def merge_recent_detail_cache(current: dict[str, Any], previous: dict[str, Any])
     retained: list[str] = []
     for field in DEEP_CACHE_FIELDS:
         if current.get(field) in (None, "", {}) and previous.get(field) not in (None, "", {}):
+            if field == "earnings_date" and (
+                previous.get("earnings_estimated")
+                or (
+                    str(current.get("ticker", "")).upper().endswith((".KS", ".KQ"))
+                    and previous.get("earnings_date") == estimate_kr_next_earnings_date()
+                )
+            ):
+                continue
             current[field] = previous[field]
             retained.append(field)
     if retained:
@@ -480,6 +487,24 @@ def merge_recent_detail_cache(current: dict[str, Any], previous: dict[str, Any])
     ]
     current["field_coverage"] = round(sum(current.get(key) not in (None, "") for key in core_fields) / len(core_fields) * 100)
     return current
+
+
+def estimate_kr_next_earnings_date() -> str:
+    """Return upcoming K-IFRS quarterly earnings season target date (late Jan / Apr / Jul / Oct)."""
+    today = datetime.now().date()
+    y = today.year
+    windows = [
+        (y, 1, 29),
+        (y, 4, 29),
+        (y, 7, 30),
+        (y, 10, 29),
+        (y + 1, 1, 29),
+    ]
+    for wy, wm, wd in windows:
+        cand = datetime(wy, wm, wd).date()
+        if cand >= today:
+            return cand.isoformat()
+    return f"{y + 1}-01-29"
 
 
 def enrich_from_regulatory_filing(current: dict[str, Any], reg_row: dict[str, Any]) -> dict[str, Any]:
@@ -506,6 +531,10 @@ def enrich_from_regulatory_filing(current: dict[str, Any], reg_row: dict[str, An
     _fill("earnings_growth", reg_row.get("net_income_yoy"))
     _fill("return_on_equity", reg_row.get("roe"))
     _fill("free_cashflow", reg_row.get("free_cashflow"))
+    _fill("current_ratio", reg_row.get("current_ratio"))
+    if current.get("earnings_date") in (None, "") and str(current.get("ticker", "")).upper().endswith((".KS", ".KQ")):
+        current["earnings_date"] = estimate_kr_next_earnings_date()
+        current["earnings_estimated"] = True
 
     if current.get("debt_to_equity") in (None, ""):
         liab = reg_row.get("liabilities")
@@ -572,18 +601,18 @@ def collect_deep_research(limit: int = 20, fast_quotes_only: bool = False) -> di
         for future in as_completed(futures):
             ticker = futures[future]
             try:
-                row = merge_recent_detail_cache(future.result(), previous_by_ticker.get(ticker, {}))
-                row = enrich_from_regulatory_filing(row, reg_by_ticker.get(ticker, {}))
+                row = enrich_from_regulatory_filing(future.result(), reg_by_ticker.get(ticker, {}))
                 if row.get("beta") in (None, ""):
                     b_key = "KR" if ticker.endswith((".KS", ".KQ")) else "US"
                     emp_beta = compute_empirical_beta((row.get("technicals") or {}).get("price_history") or [], bench_returns.get(b_key, {}))
                     if emp_beta is not None:
                         row["beta"] = emp_beta
-                        core_fields = [
-                            "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
-                            "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
-                        ]
-                        row["field_coverage"] = round(sum(row.get(k_f) not in (None, "") for k_f in core_fields) / len(core_fields) * 100)
+                row = merge_recent_detail_cache(row, previous_by_ticker.get(ticker, {}))
+                core_fields = [
+                    "price", "forward_pe", "price_to_book", "profit_margin", "revenue_growth",
+                    "return_on_equity", "debt_to_equity", "current_ratio", "beta", "earnings_date",
+                ]
+                row["field_coverage"] = round(sum(row.get(k_f) not in (None, "") for k_f in core_fields) / len(core_fields) * 100)
                 items.append(row)
                 transient = str(row.get("finnhub_warning", ""))
                 if transient and any(endpoint in transient for endpoint in ["stock/metric", "stock/profile2", "quote", "calendar/earnings"]):

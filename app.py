@@ -32,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.10"
+APP_VERSION = "2027.01.02.12"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -66,6 +66,15 @@ STOCK_KO_NAMES = {
     "AVGO": "브로드컴",
     "JPM": "JP모건 체이스",
     "055550.KS": "신한지주",
+    "064350.KS": "현대로템",
+    "259960.KS": "크래프톤",
+    "005490.KS": "POSCO홀딩스",
+    "003230.KS": "삼양식품",
+    "NFLX": "넷플릭스",
+    "LMT": "록히드마틴",
+    "XOM": "엑슨모빌",
+    "COST": "코스트코",
+    "COIN": "코인베이스",
     "012450.KS": "한화에어로스페이스",
     "MSFT": "마이크로소프트",
     "NVDA": "엔비디아",
@@ -1312,6 +1321,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
           </div>
           <h2>{esc(headline.get('title'))}</h2>
           <p class="hero-meaning" style="margin-bottom:0.65rem">{esc(headline.get('meaning'))}</p>
+          {"".join(f'<div style="background:rgba(15,23,42,0.42);border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:0.65rem 0.9rem;margin-bottom:0.65rem;display:grid;gap:0.28rem;font-size:0.87rem;color:#f8fafc"><strong style="color:#fde68a;font-size:0.82rem">📌 5초 만에 보는 오늘의 3줄 실전 결론</strong>' + "".join(f"<div>{esc(line)}</div>" for line in (headline.get("quick_3lines") or [])) + "</div>" for _ in [1] if headline.get("quick_3lines"))}
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;font-size:0.88rem;color:#cbd5e1">
             <span>🇰🇷 코스피 <strong style="color:#fff">{fmt(kospi.get('value'), 1)}</strong></span> ·
             {f'<span>코스닥 <strong style="color:#fff">{fmt(kosdaq.get("value"), 1)}</strong></span> ·' if kosdaq.get("value") else ''}
@@ -1484,10 +1494,10 @@ def render_screener_section(result: dict[str, Any]) -> str:
         <section class="partition" id="screener">
           <div class="partition-head">
             <div>
-              <h2>🔍 한·미 24대 대표주 실시간 유망 종목 발굴 레이더 (자동 스크리너)</h2>
-              <p>고정 관심종목 외에 10대 핵심 산업의 한국·미국 대표 24종목을 전수 스캔해 수급·추세·저평가 유망주를 발굴합니다.</p>
+              <h2>🔍 한·미 36대 대표주 실시간 유망 종목 발굴 레이더 (10대 전 산업 스크리너)</h2>
+              <p>고정 관심종목 외에 10대 핵심 산업 전체의 한국·미국 대표 36종목을 전수 스캔해 수급·추세·저평가 유망주를 발굴합니다.</p>
             </div>
-            <form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="primary" type="submit">🔍 지금 24종목 스캔하기</button></form>
+            <form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="primary" type="submit">🔍 지금 36종목 스캔하기</button></form>
           </div>
           <p style="color:var(--muted)">우측 버튼을 누르면 한투 실시간 외인·기관 수급과 1년 추세를 분석해 유망 후보를 바로 찾아줍니다.</p>
         </section>
@@ -1540,20 +1550,24 @@ def render_screener_section(result: dict[str, Any]) -> str:
         )
 
     kis_badge = " · 한투 외인·기관 수급 실시간 반영" if sc.get("kis_supply_active") else ""
+    univ_cnt = int(sc.get("universe_count") or len(items) or 36)
+    kr_sc_cnt = sum(1 for r in items if r.get("market") == "Korea")
+    us_sc_cnt = sum(1 for r in items if r.get("market") == "US")
     return f"""
     <section class="partition" id="screener">
       <div class="partition-head">
         <div>
-          <h2>🔍 한·미 24대 대표주 실시간 유망 종목 발굴 레이더 (자동 스크리너)</h2>
-          <p>10대 산업 한·미 대표 {sc.get('scanned_count', 0)}/{sc.get('universe_count', 24)}종목 전수 스캔 완료{kis_badge} · 원하는 종목을 1클릭으로 내 관심종목 심층 분석에 추가하세요.</p>
+          <h2>🔍 한·미 {univ_cnt}대 대표주 실시간 유망 종목 발굴 레이더 (10대 전 산업 스크리너)</h2>
+          <p>10대 핵심 산업 전체 한·미 대표 {sc.get('scanned_count', 0)}/{univ_cnt}종목(+내 관심종목) 전수 스캔 완료{kis_badge} · 원하는 종목을 1클릭으로 내 관심종목 심층 분석에 추가하세요.</p>
         </div>
-        <form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="ghost" type="submit">🔄 24종목 다시 스캔</button></form>
+        <form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="ghost" type="submit">🔄 {univ_cnt}종목 다시 스캔</button></form>
       </div>
       <div class="filter-bar">
         <div class="chip-group">
-          <button type="button" class="chip on" data-screener-filter="ALL">전체 상위 TOP 12</button>
-          <button type="button" class="chip" data-screener-filter="KR">🇰🇷 한국 대표주 (12)</button>
-          <button type="button" class="chip" data-screener-filter="US">🇺🇸 미국 대표주 (12)</button>
+          <button type="button" class="chip on" data-screener-filter="ALL">상위 TOP 12</button>
+          <button type="button" class="chip" data-screener-filter="FULL">전체 보기 ({univ_cnt})</button>
+          <button type="button" class="chip" data-screener-filter="KR">🇰🇷 한국 대표주 ({kr_sc_cnt})</button>
+          <button type="button" class="chip" data-screener-filter="US">🇺🇸 미국 대표주 ({us_sc_cnt})</button>
           <button type="button" class="chip" data-screener-filter="LEAD">🔥 수급·추세 주도주</button>
           <button type="button" class="chip" data-screener-filter="VALUE">💎 저평가·눌림목</button>
         </div>
@@ -1680,13 +1694,18 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
         )
 
         source_link = f'<a href="{esc(filing.get("source_url"))}" target="_blank" rel="noreferrer">공시 원문 열기 ↗</a>' if filing.get("source_url") else ""
+        earn_label = (
+            f"{row.get('earnings_date')} (예정)"
+            if (row.get("earnings_date") and (row.get("earnings_estimated") or deep.get("earnings_estimated")))
+            else (row.get("earnings_date") or "미정")
+        )
         raw_metrics = [
             ("공시 매출", fmt_amount(filing.get("revenue"), currency)),
             ("매출 성장률", f"{fmt(filing.get('revenue_yoy'))}%"),
             ("영업이익률", f"{fmt(filing.get('operating_margin'))}%"),
             ("부채 비율", f"{fmt(filing.get('debt_ratio'))}%"),
             ("Forward PER / PBR", f"{fmt(deep.get('forward_pe'))} / {fmt(deep.get('price_to_book'))}"),
-            ("다음 실적일", esc(row.get("earnings_date") or "미정")),
+            ("다음 실적일", esc(earn_label)),
         ]
         raw_html = "".join(f"<div><span>{esc(k)}</span><strong>{v}</strong></div>" for k, v in raw_metrics)
 
@@ -2686,7 +2705,7 @@ def render_dashboard(
     quick_right = (
         '<span class="status-pill">📱 스마트폰 독립 열람판 (API 키 미포함 · 오프라인 안전)</span>'
         if mobile_standalone
-        else '<div style="display:flex;gap:0.45rem;flex-wrap:wrap"><button type="button" class="ghost trigger-quick-refresh-btn" id="quick-refresh-button" title="무료 API 한도 소모 없이 현재가·외인/기관 수급·24대 주도주 발굴·포트폴리오를 약 5초 만에 동시 최신화합니다">⚡ 시세·수급 5초 갱신</button><button type="button" class="primary trigger-refresh-btn" id="refresh-button">🔄 전체 정보 새로고침</button><a class="button" href="/download/excel">📥 한글 엑셀</a><button type="button" class="open-mobile-guide">📱 핸드폰으로 보기</button></div>'
+        else '<div style="display:flex;gap:0.45rem;flex-wrap:wrap"><button type="button" class="ghost trigger-quick-refresh-btn" id="quick-refresh-button" title="무료 API 한도 소모 없이 현재가·외인/기관 수급·36대 주도주 발굴·포트폴리오를 약 5초 만에 동시 최신화합니다">⚡ 시세·수급 5초 갱신</button><button type="button" class="primary trigger-refresh-btn" id="refresh-button">🔄 전체 정보 새로고침</button><a class="button" href="/download/excel">📥 한글 엑셀</a><button type="button" class="open-mobile-guide">📱 핸드폰으로 보기</button></div>'
     )
 
     news_tab_html = render_news_and_settings_tab(result)

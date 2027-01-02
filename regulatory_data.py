@@ -34,6 +34,17 @@ KNOWN_SEC_CIKS = {
     "META": "0001326801",
     "TSLA": "0001318605",
     "JPM": "0000019617",
+    "AVGO": "0001730168",
+    "TSM": "0001046179",
+    "AMD": "0000002488",
+    "NFLX": "0001065280",
+    "ETN": "0001551182",
+    "ANET": "0001596532",
+    "LLY": "0000059478",
+    "LMT": "0000936468",
+    "XOM": "0002115436",
+    "COST": "0000909832",
+    "COIN": "0001679788",
 }
 
 
@@ -47,6 +58,8 @@ SEC_TAGS = {
     "net_income": ["NetIncomeLoss", "ProfitLoss"],
     "assets": ["Assets"],
     "liabilities": ["Liabilities"],
+    "current_assets": ["AssetsCurrent"],
+    "current_liabilities": ["LiabilitiesCurrent"],
     "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
     "operating_cashflow": ["NetCashProvidedByUsedInOperatingActivities"],
     "capex": ["PaymentsToAcquirePropertyPlantAndEquipment"],
@@ -287,18 +300,38 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
     net_income = metrics["net_income"]
     assets = metrics["assets"]
     liabilities = metrics["liabilities"]
+    cur_assets = metrics["current_assets"]
+    cur_liabilities = metrics["current_liabilities"]
     equity = metrics["equity"]
     operating_cashflow = metrics["operating_cashflow"]
     capex = metrics["capex"]
+    current_ratio = (
+        round(float(cur_assets["value"]) / float(cur_liabilities["value"]), 2)
+        if (cur_assets["value"] and cur_liabilities["value"] and float(cur_liabilities["value"]) > 0)
+        else None
+    )
     free_cashflow = None
     if operating_cashflow["value"] is not None and capex["value"] is not None:
         free_cashflow = operating_cashflow["value"] - abs(capex["value"])
     elif operating_cashflow["value"] is not None:
         free_cashflow = operating_cashflow["value"]
     p_days = revenue.get("period_days") or 365
+    comp_days = revenue.get("comparison_period_days")
     ann_factor = 365.0 / p_days if 60 <= int(p_days) <= 300 else 1.0
     raw_roe = ratio(net_income["value"], equity["value"])
     est_roe = round(raw_roe * ann_factor, 2) if raw_roe is not None else None
+    latest_op_margin = ratio(operating_income["value"], revenue["value"])
+    prior_op_margin = (
+        ratio(operating_income.get("prior"), revenue.get("prior"))
+        if (comp_days is None or abs(int(p_days) - int(comp_days)) <= 14)
+        else None
+    )
+    margin_momentum_pp = (
+        round(latest_op_margin - prior_op_margin, 2)
+        if (latest_op_margin is not None and prior_op_margin is not None)
+        else None
+    )
+    is_quarterly = 60 <= int(p_days) <= 120
     row = {
         "ticker": ticker,
         "name": companyfacts.get("entityName") or submissions.get("name") or ticker,
@@ -310,14 +343,18 @@ def collect_sec_company(ticker: str, cik: str) -> dict[str, Any]:
         "comparison_period_days": revenue.get("comparison_period_days"),
         "revenue": revenue["value"],
         "revenue_yoy": pct_change(revenue["value"], revenue["prior"]),
+        "recent_quarter_revenue_yoy": pct_change(revenue["value"], revenue["prior"]) if is_quarterly else None,
         "operating_income": operating_income["value"],
-        "operating_margin": ratio(operating_income["value"], revenue["value"]),
+        "operating_margin": latest_op_margin,
+        "recent_quarter_op_margin": latest_op_margin if is_quarterly else None,
+        "margin_momentum_pp": margin_momentum_pp,
         "net_income": net_income["value"],
         "net_margin": ratio(net_income["value"], revenue["value"]),
         "net_income_yoy": pct_change(net_income["value"], net_income["prior"]),
         "assets": assets["value"],
         "liabilities": liabilities["value"],
         "equity": equity["value"],
+        "current_ratio": current_ratio,
         "roe": est_roe,
         "debt_ratio": ratio(liabilities["value"], assets["value"]),
         "operating_cashflow": operating_cashflow["value"],
@@ -433,21 +470,24 @@ def dart_account(
             candidates.append((score, row))
     if candidates:
         _, row = max(candidates, key=lambda item: item[0])
-        current = safe_number(row.get("thstrm_add_amount"))
-        prior = safe_number(row.get("frmtrm_add_amount"))
-        if current is None:
-            current = safe_number(row.get("thstrm_amount"))
-        if prior is None:
-            prior = safe_number(row.get("frmtrm_amount"))
+        raw_thstrm = safe_number(row.get("thstrm_amount"))
+        raw_frmtrm = safe_number(row.get("frmtrm_amount"))
+        cum_current = safe_number(row.get("thstrm_add_amount"))
+        cum_prior = safe_number(row.get("frmtrm_add_amount"))
+        has_cum = cum_current is not None
+        current = cum_current if has_cum else raw_thstrm
+        prior = cum_prior if cum_prior is not None else raw_frmtrm
         return {
             "value": current,
             "prior": prior,
+            "q_value": raw_thstrm if has_cum else None,
+            "q_prior": raw_frmtrm if has_cum else None,
             "name": row.get("account_nm", ""),
             "account_id": row.get("account_id", ""),
             "period": row.get("thstrm_nm", ""),
-            "period_basis": "누적" if row.get("thstrm_add_amount") not in (None, "") else "당기",
+            "period_basis": "누적" if has_cum else "당기",
         }
-    return {"value": None, "prior": None, "name": "", "period": ""}
+    return {"value": None, "prior": None, "q_value": None, "q_prior": None, "name": "", "period": ""}
 
 
 def fetch_dart_events(api_key: str, corp_code: str, limit: int = 8) -> list[dict[str, Any]]:
@@ -489,6 +529,13 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
     assets = dart_account(rows, ["ifrs-full_Assets"], ["자산총계"])
     liabilities = dart_account(rows, ["ifrs-full_Liabilities"], ["부채총계"])
     equity = dart_account(rows, ["ifrs-full_Equity"], ["자본총계"])
+    cur_assets = dart_account(rows, ["ifrs-full_CurrentAssets"], ["유동자산"], {"BS"})
+    cur_liab = dart_account(rows, ["ifrs-full_CurrentLiabilities"], ["유동부채"], {"BS"})
+    current_ratio = (
+        round(float(cur_assets["value"]) / float(cur_liab["value"]), 2)
+        if (cur_assets["value"] and cur_liab["value"] and float(cur_liab["value"]) > 0)
+        else None
+    )
     op_cf = dart_account(
         rows,
         ["ifrs-full_CashFlowsFromUsedInOperatingActivities"],
@@ -515,6 +562,15 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
     raw_roe = ratio(net_income["value"], equity["value"])
     est_roe = round(raw_roe * ann_mult, 2) if raw_roe is not None else None
 
+    cum_op_margin = ratio(operating_income["value"], revenue["value"])
+    q_op_margin = ratio(operating_income.get("q_value"), revenue.get("q_value"))
+    q_rev_yoy = pct_change(revenue.get("q_value"), revenue.get("q_prior"))
+    margin_momentum_pp = (
+        round(q_op_margin - cum_op_margin, 2)
+        if (q_op_margin is not None and cum_op_margin is not None and str(report_code) != "11011")
+        else None
+    )
+
     row = {
         "ticker": ticker,
         "name": name or ticker,
@@ -524,14 +580,18 @@ def collect_dart_company(ticker: str, name: str, corp_code: str, api_key: str) -
         "period_basis": revenue.get("period_basis", ""),
         "revenue": revenue["value"],
         "revenue_yoy": pct_change(revenue["value"], revenue["prior"]),
+        "recent_quarter_revenue_yoy": q_rev_yoy,
         "operating_income": operating_income["value"],
-        "operating_margin": ratio(operating_income["value"], revenue["value"]),
+        "operating_margin": cum_op_margin,
+        "recent_quarter_op_margin": q_op_margin,
+        "margin_momentum_pp": margin_momentum_pp,
         "net_income": net_income["value"],
         "net_margin": ratio(net_income["value"], revenue["value"]),
         "net_income_yoy": pct_change(net_income["value"], net_income["prior"]),
         "assets": assets["value"],
         "liabilities": liabilities["value"],
         "equity": equity["value"],
+        "current_ratio": current_ratio,
         "roe": est_roe,
         "debt_ratio": ratio(liabilities["value"], assets["value"]),
         "operating_cashflow": op_cf["value"],

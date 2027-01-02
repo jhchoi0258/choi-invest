@@ -684,7 +684,7 @@ body.expand-all .tab-panel {
   font-size: 0.88rem;
 }
 
-/* 24-Stock Auto Discovery Screener Grid */
+/* 36-Stock Auto Discovery Screener Grid */
 .screener-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

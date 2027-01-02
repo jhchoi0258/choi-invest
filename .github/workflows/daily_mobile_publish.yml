@@ -89,8 +89,8 @@ jobs:
             echo "Running full 6x golden-time market/news/supply/screener/Gemini refresh..."
             python daily_collector.py
             python data_connectors.py
-            python deep_research.py
             python regulatory_data.py
+            python deep_research.py
             python stock_screener.py
             python backtest_engine.py
             python ai_analyzer.py

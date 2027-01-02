@@ -14,6 +14,10 @@ STOPWORDS = {
     "주요사항보고서", "자율공시", "단일판매", "공급계약체결", "유형자산양수결정", "유상증자결정", "기재정정",
     "전환사채권발행결정", "타법인주식및출자증권양수결정", "제이에스링크", "연합뉴스", "뉴시스", "뉴스1",
     "이데일리", "머니투데이", "한국경제", "매일경제", "서울경제",
+    "미국", "한국", "국내", "글로벌", "세계", "지수", "시세", "금융권", "업계",
+    "하락", "상승", "상승률", "하락률", "가격", "만원", "억원", "조원", "혜택", "시험대", "연속", "최고", "최저", "마지막", "주요",
+    "state", "county", "estimate", "estimates", "personal", "quarter", "annual", "monthly", "real",
+    "investor", "investors", "second", "third", "fourth", "profits", "profit",
     "the", "and", "for", "with", "that", "this", "from", "into", "over", "after", "amid", "says", "said",
     "say", "how", "but", "about", "has", "have", "had", "are", "was", "were", "will", "would", "could",
     "should", "can", "may", "might", "its", "their", "they", "them", "what", "when", "where", "who",
@@ -96,7 +100,7 @@ THEME_DEFINITIONS: list[dict[str, Any]] = [
             ("코스피", 4), ("코스닥", 4), ("kospi", 4), ("외국인", 3), ("순매수", 3), ("순매도", 3),
             ("개인 매수", 3), ("개인투자자", 3), ("기관", 2), ("배당락", 4), ("배당", 3), ("밸류업", 4),
             ("자사주", 3), ("유상증자", 4), ("공시", 3), ("금융위", 3), ("금감원", 3), ("한국거래소", 3),
-            ("네이버", 3), ("카카오", 3), ("수급", 3),
+            ("금융회장", 4), ("5대 금융", 4), ("은행장", 3), ("네이버", 3), ("카카오", 3), ("수급", 3),
         ],
         "action_positive": "국내 증시의 반등 탄력과 저가 매수세가 확인됩니다. 다만 외국인 수급이 꾸준히 뒷받침되는 실적 우량주 위주로 압축하는 것이 유리합니다.",
         "action_caution": "외국인 매도세나 개별 기업 자금조달(증자 등) 이슈에 주의가 필요합니다. 지수 전체 추종보다 수출 경쟁력과 주주환원이 확실한 종목만 선별하세요.",
@@ -189,12 +193,12 @@ def _classify_theme(title: str, summary: str, category_hint: str) -> str:
             if kw_low.isascii():
                 pat = rf"(?<![a-z0-9]){re.escape(kw_low)}(?![a-z0-9])"
                 if re.search(pat, title_low):
-                    score += weight * 2
+                    score += weight * 3
                 elif re.search(pat, full_text):
                     score += weight
             else:
                 if kw_low in title_low:
-                    score += weight * 2
+                    score += weight * 3
                 elif kw_low in full_text:
                     score += weight
         if score > best_score:
@@ -293,6 +297,24 @@ def _short_topic(title: str, max_len: int = 44) -> str:
     return cleaned if len(cleaned) <= max_len else cleaned[: max_len - 1].rstrip() + "…"
 
 
+BILINGUAL_KEYWORD_CANON = {
+    "trump": "트럼프",
+    "iran": "이란",
+    "nvidia": "엔비디아",
+    "bitcoin": "비트코인",
+    "tariff": "관세",
+    "tariffs": "관세",
+    "kospi": "코스피",
+    "semiconductor": "반도체",
+    "semiconductors": "반도체",
+    "hyundai": "현대차",
+    "kia": "기아",
+    "apple": "애플",
+    "google": "구글",
+    "tesla": "테슬라",
+}
+
+
 def _extract_top_keywords(clusters: list[dict[str, Any]], limit: int = 6) -> list[str]:
     freq: Counter[str] = Counter()
     for cl in clusters:
@@ -302,7 +324,10 @@ def _extract_top_keywords(clusters: list[dict[str, Any]], limit: int = 6) -> lis
                 continue
             if tok.isascii() and len(tok) <= 3 and tok not in ALLOWED_SHORT_EN_KEYWORDS:
                 continue
-            freq[tok] += weight
+            canon = BILINGUAL_KEYWORD_CANON.get(tok, tok)
+            if canon in STOPWORDS:
+                continue
+            freq[canon] += weight
     return [word for word, _ in freq.most_common(limit)]
 
 
@@ -318,17 +343,28 @@ def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[s
         verdict = "우호 신호 우세"
         tone = "positive"
         action_guide = theme_meta["action_positive"]
+        ordered_clusters = sorted(
+            theme_clusters,
+            key=lambda c: (1 if c["stance"] == "우호" else 0, c["cluster_score"], c["coverage_count"]),
+            reverse=True,
+        )
     elif cau_articles >= pos_articles * 1.25 and cau_articles >= 2:
         verdict = "주의·경계 우세"
         tone = "negative"
         action_guide = theme_meta["action_caution"]
+        ordered_clusters = sorted(
+            theme_clusters,
+            key=lambda c: (1 if c["stance"] == "주의" else 0, c["cluster_score"], c["coverage_count"]),
+            reverse=True,
+        )
     else:
         verdict = "긍정·경계 팽팽(혼조)"
         tone = "caution"
         action_guide = theme_meta["action_neutral"]
+        ordered_clusters = list(theme_clusters)
 
-    lead_topics = [_short_topic(c["title"], 42) for c in theme_clusters[:2]]
-    lead_summary_snippet = _clean(theme_clusters[0]["best_summary"])[:130] if theme_clusters else ""
+    lead_topics = [_short_topic(c["title"], 42) for c in ordered_clusters[:2]]
+    lead_summary_snippet = _clean(ordered_clusters[0]["best_summary"])[:130] if ordered_clusters else ""
 
     # Sentence 1: Core issue overview from reading all articles in this theme
     s1 = (
@@ -359,6 +395,18 @@ def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[s
     keywords = _extract_top_keywords(theme_clusters, 6)
     headline = f"{lead_topics[0]}" if lead_topics else theme_meta["title"]
 
+    # Build balanced top-4 representative issues: lead with verdict-aligned stories while keeping top contrasting view
+    top_pick_list = list(ordered_clusters[:3])
+    if tone == "positive" and cau_clusters and cau_clusters[0] not in top_pick_list:
+        top_pick_list.append(cau_clusters[0])
+    elif tone == "negative" and pos_clusters and pos_clusters[0] not in top_pick_list:
+        top_pick_list.append(pos_clusters[0])
+    elif len(ordered_clusters) >= 4:
+        top_pick_list.append(ordered_clusters[3])
+
+    picked_ids = {id(c) for c in top_pick_list}
+    remaining_clusters = [c for c in ordered_clusters if id(c) not in picked_ids]
+
     representative = [
         {
             "title": c["title"],
@@ -370,7 +418,7 @@ def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[s
             "coverage_count": c["coverage_count"],
             "score": c["cluster_score"],
         }
-        for c in theme_clusters[:4]
+        for c in top_pick_list[:4]
     ]
     more_items = [
         {
@@ -381,7 +429,7 @@ def _build_theme_opinion(theme_meta: dict[str, Any], theme_clusters: list[dict[s
             "stance": c["stance"],
             "coverage_count": c["coverage_count"],
         }
-        for c in theme_clusters[4:16]
+        for c in remaining_clusters[:12]
     ]
 
     return {
@@ -440,7 +488,9 @@ def build_thematic_news_synthesis(
             card["full_opinion"] = str(ai_row.get("opinion"))
             card["opinion_overview"] = str(ai_row.get("opinion"))
             card["opinion_contrast"] = ""
-            card["opinion_conclusion"] = f"[AI 종합 시사점] {meta['action_caution' if '주의' in str(ai_row.get('stance', '')) else 'action_neutral']}"
+            ai_st = str(ai_row.get("stance", ""))
+            ai_act_key = "action_positive" if "우호" in ai_st else ("action_caution" if "주의" in ai_st else "action_neutral")
+            card["opinion_conclusion"] = f"[AI 종합 시사점] {meta[ai_act_key]}"
             if ai_row.get("headline"):
                 card["headline"] = str(ai_row["headline"])
             card["ai_enhanced"] = True

@@ -252,7 +252,7 @@
     if (e.target === mobileModal) mobileModal.close();
   });
 
-  // 24-Stock Auto-Discovery Screener Filter
+  // 36-Stock Auto-Discovery Screener Filter
   const screenerCards = Array.from(document.querySelectorAll(".screener-card[data-sc-market]"));
   function applyScreenerFilter(mode) {
     let shown = 0;
@@ -262,7 +262,7 @@
       let match = true;
       if (mode === "KR") match = mkt === "Korea";
       else if (mode === "US") match = mkt === "US";
-      else if (mode === "LEAD") match = cat.includes("주도주");
+      else if (mode === "LEAD") match = cat.includes("주도주") || cat.includes("추세 회복");
       else if (mode === "VALUE") match = cat.includes("저평가") || cat.includes("눌림목");
       if (mode === "ALL" && shown >= 12) match = false;
       card.hidden = !match;

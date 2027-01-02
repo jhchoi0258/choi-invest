@@ -44,7 +44,7 @@ def _save_status(status: dict[str, Any]) -> None:
 def run_quick_quote_sync() -> dict[str, Any]:
     """
     Fast ~5-8s lightweight market, KIS foreign/institution supply, portfolio quote,
-    and 24-leader auto-discovery screener parallel refresh.
+    and 36-leader auto-discovery screener parallel refresh.
     Uses ZERO NewsAPI / Alpha Vantage / Gemini quota so it can run every 15-30 minutes safely.
     """
     from concurrent.futures import ThreadPoolExecutor
@@ -176,9 +176,9 @@ def run_refresh_all() -> dict[str, Any]:
     execute("뉴스·공시 고속 수집", collect_daily, lambda value: value.get("summary", {}).get("usable_item_count", value.get("summary", {}).get("item_count", 0)))
     execute("시장·거시·유동성 갱신", build_external_snapshot, lambda value: value.get("live_item_count", len(value.get("items", []))))
     execute("보유 포트폴리오 시세 동기화", sync_portfolio_prices, lambda value: value.get("updated", 0))
-    execute("관심종목 심층·수급 데이터", collect_deep_research, lambda value: len(value.get("items", [])))
     execute("SEC·OpenDART 원문 재무", collect_regulatory_data, lambda value: len(value.get("items", [])))
-    execute("한·미 24대 주도주 스크리너", run_stock_screener, lambda value: value.get("scanned_count", 0))
+    execute("관심종목 심층·수급 데이터", collect_deep_research, lambda value: len(value.get("items", [])))
+    execute("한·미 36대 주도주 스크리너", run_stock_screener, lambda value: value.get("scanned_count", 0))
     execute("10년 과거 데이터 백테스트", _ensure_fresh_backtest, lambda value: value.get("evaluated_weeks", 0))
     execute("Gemini AI 종합 분석", collect_ai_analysis, lambda value: 1 if value.get("status") == "완료" else 0)
 
@@ -222,7 +222,7 @@ def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description="투자 전망판 전체 또는 경량 고속 데이터 동기화")
-    parser.add_argument("--quick", action="store_true", help="시세·수급·24대 주도주 스크리너 경량 고속 동기화만 실행")
+    parser.add_argument("--quick", action="store_true", help="시세·수급·36대 주도주 스크리너 경량 고속 동기화만 실행")
     args = parser.parse_args()
     result = run_quick_quote_sync() if args.quick else run_refresh_all()
     print(json.dumps(result, indent=2, ensure_ascii=False))

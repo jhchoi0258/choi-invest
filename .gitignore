@@ -9,6 +9,8 @@ data/alert_history.json
 data/api_diagnostics.json
 data/scheduler_status.json
 data/dashboard_server*
+data/sec_ticker_map.json
+data/dart_corp_map.json
 data/*_failed_*.json
 data/*.tmp
 data/*.xml

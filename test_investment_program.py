@@ -515,10 +515,10 @@ class InvestmentProgramTests(unittest.TestCase):
         from investment_engine import deep_metric_score
         from stock_screener import DISCOVERY_UNIVERSE
 
-        self.assertEqual(len(DISCOVERY_UNIVERSE), 24)
+        self.assertEqual(len(DISCOVERY_UNIVERSE), 36)
         kr_cnt = sum(1 for x in DISCOVERY_UNIVERSE if x["market"] == "Korea")
         us_cnt = sum(1 for x in DISCOVERY_UNIVERSE if x["market"] == "US")
-        self.assertEqual((kr_cnt, us_cnt), (12, 12))
+        self.assertEqual((kr_cnt, us_cnt), (18, 18))
 
         _, pos, risks, _ = deep_metric_score(
             {
@@ -874,11 +874,14 @@ class InvestmentProgramTests(unittest.TestCase):
         engine_sec_map = {
             "반도체/AI": 66.0,
             "빅테크/클라우드": 63.0,
+            "플랫폼/인터넷": 59.0,
             "방산/우주": 61.0,
             "자동차/2차전지": 55.0,
             "금융": 58.0,
             "헬스케어/바이오": 57.0,
             "에너지/원자재": 49.0,
+            "소비/유통": 54.0,
+            "코인/블록체인": 45.0,
         }
         for cand in sscr.DISCOVERY_UNIVERSE:
             resolved = sscr._resolve_sector_score(cand["sector"], engine_sec_map, -1.0)
@@ -1085,10 +1088,135 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertIn("rates_macro", theme_ids)
         self.assertIn("korea_market", theme_ids)
 
-        # 4. Every stock in the 24-stock discovery universe resolves to a real sector (zero "미분류")
+        # 4. Every stock in the 36-stock discovery universe resolves to a real sector (zero "미분류")
         for cand in sscr.DISCOVERY_UNIVERSE:
             sec_nm = stock_sector_name({"ticker": cand["ticker"], "name": cand["name"]}, SECTOR_DEFINITIONS)
             self.assertNotEqual(sec_nm, "미분류", f"{cand['ticker']} mapped to 미분류")
+
+    def test_quarterly_margin_inflection_dart_current_ratio_and_3line_summary(self) -> None:
+        import regulatory_data as rd
+        from deep_research import enrich_from_regulatory_filing
+        from investment_engine import load_analysis, regulatory_metric_score
+
+        # 1. OpenDART single-quarter vs cumulative operating margin acceleration & current_ratio extraction
+        sample_rows = [
+            {"sj_div": "CIS", "account_id": "ifrs-full_Revenue", "account_nm": "매출액", "thstrm_amount": "400", "thstrm_add_amount": "1000", "frmtrm_add_amount": "800"},
+            {"sj_div": "CIS", "account_id": "dart_OperatingIncomeLoss", "account_nm": "영업이익", "thstrm_amount": "120", "thstrm_add_amount": "200", "frmtrm_add_amount": "140"},
+            {"sj_div": "BS", "account_id": "ifrs-full_CurrentAssets", "account_nm": "유동자산", "thstrm_amount": "500"},
+            {"sj_div": "BS", "account_id": "ifrs-full_CurrentLiabilities", "account_nm": "유동부채", "thstrm_amount": "200"},
+        ]
+        rev = rd.dart_account(sample_rows, ["ifrs-full_Revenue"], ["매출액"])
+        op = rd.dart_account(sample_rows, ["dart_OperatingIncomeLoss"], ["영업이익"])
+        ca = rd.dart_account(sample_rows, ["ifrs-full_CurrentAssets"], ["유동자산"], {"BS"})
+        cl = rd.dart_account(sample_rows, ["ifrs-full_CurrentLiabilities"], ["유동부채"], {"BS"})
+        self.assertEqual((rev["value"], rev["q_value"]), (1000.0, 400.0))
+        self.assertEqual((op["value"], op["q_value"]), (200.0, 120.0))
+        self.assertEqual(round(ca["value"] / cl["value"], 2), 2.5)
+
+        sc_acc, pos_acc, _, _ = regulatory_metric_score(
+            {"revenue_yoy": 25.0, "operating_margin": 20.0, "margin_momentum_pp": 8.0, "debt_ratio": 30.0, "free_cashflow": 100.0}
+        )
+        sc_dec, _, risk_dec, _ = regulatory_metric_score(
+            {"revenue_yoy": 25.0, "operating_margin": 20.0, "margin_momentum_pp": -5.0, "debt_ratio": 30.0, "free_cashflow": 100.0}
+        )
+        self.assertGreater(sc_acc, sc_dec)
+        self.assertTrue(any("단독 마진 가속" in p for p in pos_acc))
+        self.assertTrue(any("단독 마진 둔화" in r for r in risk_dec))
+
+        # 2. Korean stock missing current_ratio & earnings_date reaches 100% field_coverage after regulatory enrichment
+        enriched = enrich_from_regulatory_filing(
+            {
+                "ticker": "005930.KS", "price": 176500.0, "forward_pe": 26.8, "price_to_book": 2.7,
+                "debt_to_equity": 28.9, "beta": 1.29,
+            },
+            {"revenue": 1000, "net_income": 250, "operating_margin": 25.0, "revenue_yoy": 20.0, "roe": 22.0, "current_ratio": 2.45},
+        )
+        self.assertEqual(enriched["current_ratio"], 2.45)
+        self.assertTrue(bool(enriched["earnings_date"]))
+        self.assertEqual(enriched["field_coverage"], 100)
+
+        # 3. Top-of-page 3-line beginner summary exists
+        analysis = load_analysis()
+        q3 = analysis["forecast"]["headline"].get("quick_3lines", [])
+        self.assertEqual(len(q3), 3)
+
+    def test_round2_screener_supply_consistency_aliases_ciks_and_event_transparency(self) -> None:
+        from unittest.mock import patch
+        import news_synthesizer as ns
+        import regulatory_data as rd
+        import stock_screener as sscr
+        from app import STOCK_KO_NAMES
+        from daily_collector import TRACKED_NAVER_SPEC
+        from investment_engine import STOCK_NEWS_ALIASES, build_event_radar
+
+        fake_chart = {
+            "price": 100.0,
+            "return_1m": 3.2,
+            "return_3m": 7.5,
+            "distance_sma200": 4.0,
+            "range_position_52w": 55.0,
+            "price_history": [{"date": f"2026-01-{i:02d}", "close": 95.0 + i * 0.18 + (-0.65 if i % 3 == 0 else 0.0), "volume": 1000} for i in range(1, 41)],
+        }
+
+        # 1. Low-PER stock with heavy net selling (supply_score=15.3) must NOT claim "수급 유입 포착"
+        cand_selling = {"ticker": "259960.KS", "name": "크래프톤", "market": "Korea", "sector": "플랫폼/인터넷", "theme": "게임 IP"}
+        with patch("deep_research.chart_metrics", return_value=fake_chart), patch(
+            "kis_connector.domestic_quote", return_value={"price": 310000.0, "per": 13.5, "pbr": 1.32}
+        ), patch(
+            "kis_connector.domestic_investor_flow",
+            return_value={"supply_score": 15.3, "supply_label": "수급 이탈", "foreign_20d_eok": -578.0, "inst_20d_eok": -374.0},
+        ):
+            res_sell = sscr._scan_one(cand_selling, True, {"플랫폼/인터넷": 52.0})
+            self.assertNotIn("수급 유입 포착", res_sell["signal_tag"])
+            self.assertIn("저평가", res_sell["signal_tag"])
+
+        # 2. High-PBR US stock (PER=18.0, PBR=8.74) must NOT be tagged "저평가"
+        cand_high_pbr = {"ticker": "NFLX", "name": "넷플릭스", "market": "US", "sector": "플랫폼/인터넷", "theme": "스트리밍"}
+        with patch("deep_research.chart_metrics", return_value=fake_chart), patch(
+            "kis_connector.overseas_price_detail", return_value={"price": 920.0, "per": 18.01, "pbr": 8.74}
+        ):
+            res_hi_pbr = sscr._scan_one(cand_high_pbr, True, {"플랫폼/인터넷": 55.0})
+            self.assertNotIn("저평가", res_hi_pbr["signal_tag"])
+
+        # 3. OpenDART row without thstrm_add_amount must keep q_value=None to prevent 3M-vs-9M ratio distortion
+        no_cum_rows = [{"sj_div": "CIS", "account_id": "dart_OperatingIncomeLoss", "account_nm": "영업이익", "thstrm_amount": "900"}]
+        parsed_no_cum = rd.dart_account(no_cum_rows, ["dart_OperatingIncomeLoss"], ["영업이익"])
+        self.assertEqual(parsed_no_cum["value"], 900.0)
+        self.assertIsNone(parsed_no_cum["q_value"])
+
+        # 4. 100% 36-leader coverage across Korean names, news aliases, Naver specs, and US SEC CIKs
+        for cand in sscr.DISCOVERY_UNIVERSE:
+            tkr = cand["ticker"]
+            self.assertIn(tkr, STOCK_KO_NAMES)
+            self.assertIn(tkr, STOCK_NEWS_ALIASES)
+            self.assertIn(tkr, TRACKED_NAVER_SPEC)
+            if cand["market"] == "US":
+                self.assertIn(tkr, rd.KNOWN_SEC_CIKS)
+
+        # 5. Estimated Korean statutory earnings window is labeled transparently in event_radar
+        ev_rows = build_event_radar(
+            {
+                "stocks": [{"ticker": "005930.KS", "name": "삼성전자"}],
+                "deep_research": {"items": [{"ticker": "005930.KS", "earnings_date": "2099-01-29", "earnings_estimated": True}]},
+                "regulatory_snapshot": {"items": []},
+                "external_snapshot": {"economic_calendar": []},
+            }
+        )
+        self.assertTrue(any(r.get("type") == "정기 실적 시즌(예정)" for r in ev_rows))
+
+        # 6. Bilingual duplicate keywords ("trump" & "트럼프") collapse into a single canonical Korean chip
+        bilingual_syn = ns.build_thematic_news_synthesis(
+            {
+                "items": [
+                    {"title": "트럼프 관세 정책과 이란 지정학 긴장", "summary": "Trump tariff warning and Iran crude oil", "category": "global", "stance": "주의", "impact_score": 78, "source": "연합뉴스"},
+                    {"title": "Trump tariff threat shakes global trade amid Iran tension", "summary": "트럼프 관세 우려", "category": "global", "stance": "주의", "impact_score": 76, "source": "CNBC"},
+                ]
+            }
+        )
+        kws = bilingual_syn["themes"][0]["keywords"]
+        self.assertIn("트럼프", kws)
+        self.assertNotIn("trump", kws)
+        self.assertNotIn("iran", kws)
 
 
 if __name__ == "__main__":

@@ -14,34 +14,46 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 SCREENER_PATH = DATA_DIR / "screener_snapshot.json"
 
-# 24 Representative Liquid Sector Leaders (12 Korea + 12 US) spanning all 10 major investment sectors
+# 36 Representative Liquid Sector Leaders (18 Korea + 18 US) spanning all 10 major investment sectors
 DISCOVERY_UNIVERSE: list[dict[str, str]] = [
-    # Korea Leaders (12)
+    # Korea Leaders (18)
     {"ticker": "005930.KS", "name": "삼성전자", "market": "Korea", "sector": "AI/반도체", "theme": "메모리·파운드리 대표"},
     {"ticker": "000660.KS", "name": "SK하이닉스", "market": "Korea", "sector": "AI/반도체", "theme": "AI HBM 메모리 선두"},
     {"ticker": "042700.KS", "name": "한미반도체", "market": "Korea", "sector": "AI/반도체", "theme": "HBM TC본더 핵심장비"},
     {"ticker": "267260.KS", "name": "HD현대일렉트릭", "market": "Korea", "sector": "전력/인프라", "theme": "북미 AI 데이터센터 변압기"},
     {"ticker": "012450.KS", "name": "한화에어로스페이스", "market": "Korea", "sector": "방산/우주", "theme": "글로벌 방산 수출 대장"},
+    {"ticker": "064350.KS", "name": "현대로템", "market": "Korea", "sector": "방산/우주", "theme": "방산 K2전차·철도 수출 호조"},
     {"ticker": "009540.KS", "name": "HD한국조선해양", "market": "Korea", "sector": "산업재/인프라", "theme": "LNG·친환경 선박 수주 호황"},
     {"ticker": "005380.KS", "name": "현대차", "market": "Korea", "sector": "자동차/모빌리티", "theme": "하이브리드·수출·주주환원"},
     {"ticker": "000270.KS", "name": "기아", "market": "Korea", "sector": "자동차/모빌리티", "theme": "고수익 북미 SUV·저PER"},
     {"ticker": "105560.KS", "name": "KB금융", "market": "Korea", "sector": "금융/자본시장", "theme": "밸류업 자사주 소각·배당 선두"},
+    {"ticker": "055550.KS", "name": "신한지주", "market": "Korea", "sector": "금융/자본시장", "theme": "저PBR 주주환원·배당 확대"},
     {"ticker": "207940.KS", "name": "삼성바이오로직스", "market": "Korea", "sector": "바이오/헬스케어", "theme": "글로벌 CDMO 수주 성장"},
-    {"ticker": "035420.KS", "name": "네이버", "market": "Korea", "sector": "빅테크/클라우드", "theme": "국내 검색·커머스·AI 플랫폼"},
+    {"ticker": "068270.KS", "name": "셀트리온", "market": "Korea", "sector": "바이오/헬스케어", "theme": "글로벌 바이오시밀러·신약 확대"},
+    {"ticker": "035420.KS", "name": "네이버", "market": "Korea", "sector": "플랫폼/콘텐츠", "theme": "국내 검색·커머스·AI 플랫폼"},
+    {"ticker": "259960.KS", "name": "크래프톤", "market": "Korea", "sector": "플랫폼/콘텐츠", "theme": "글로벌 게임 IP·고마진 현금창출"},
     {"ticker": "373220.KS", "name": "LG에너지솔루션", "market": "Korea", "sector": "2차전지/전력", "theme": "북미 ESS·배터리 공급망"},
-    # US Leaders (12)
+    {"ticker": "005490.KS", "name": "POSCO홀딩스", "market": "Korea", "sector": "에너지/소재", "theme": "철강 본업·리튬/소재 밸류체인"},
+    {"ticker": "003230.KS", "name": "삼양식품", "market": "Korea", "sector": "소비/필수소비", "theme": "K-푸드 글로벌 수출 고성장"},
+    # US Leaders (18)
     {"ticker": "NVDA", "name": "엔비디아 (NVIDIA)", "market": "US", "sector": "AI/반도체", "theme": "AI 가속기 독점 생태계"},
     {"ticker": "AVGO", "name": "브로드컴 (Broadcom)", "market": "US", "sector": "AI/반도체", "theme": "맞춤형 AI ASIC·네트워크"},
     {"ticker": "TSM", "name": "TSMC", "market": "US", "sector": "AI/반도체", "theme": "글로벌 초미세 AI 파운드리 독점"},
+    {"ticker": "AMD", "name": "AMD", "market": "US", "sector": "AI/반도체", "theme": "데이터센터 GPU·서버 CPU 확장"},
     {"ticker": "MSFT", "name": "마이크로소프트", "market": "US", "sector": "빅테크/클라우드", "theme": "Azure 클라우드·기업용 AI"},
     {"ticker": "GOOGL", "name": "알파벳 (구글)", "market": "US", "sector": "빅테크/클라우드", "theme": "검색 현금흐름·Gemini·클라우드"},
     {"ticker": "AMZN", "name": "아마존 (Amazon)", "market": "US", "sector": "빅테크/클라우드", "theme": "AWS 마진 확대·물류 자동화"},
     {"ticker": "META", "name": "메타 (Meta)", "market": "US", "sector": "빅테크/클라우드", "theme": "AI 광고 효율 극대화"},
     {"ticker": "AAPL", "name": "애플 (Apple)", "market": "US", "sector": "빅테크/클라우드", "theme": "온디바이스 AI 생태계·자사주"},
+    {"ticker": "NFLX", "name": "넷플릭스 (Netflix)", "market": "US", "sector": "플랫폼/콘텐츠", "theme": "글로벌 스트리밍·광고요금제 독주"},
     {"ticker": "ETN", "name": "이튼 (Eaton)", "market": "US", "sector": "전력/인프라", "theme": "미국 데이터센터 전력망 핵심"},
     {"ticker": "ANET", "name": "아리스타 네트웍스", "market": "US", "sector": "전력/인프라", "theme": "AI 데이터센터 초고속 스위치"},
     {"ticker": "LLY", "name": "일라이 릴리", "market": "US", "sector": "바이오/헬스케어", "theme": "비만·대사질환 신약 초고성장"},
     {"ticker": "JPM", "name": "JP모건 체이스", "market": "US", "sector": "금융/자본시장", "theme": "미국 최대 은행·고금리 수혜"},
+    {"ticker": "LMT", "name": "록히드마틴", "market": "US", "sector": "방산/우주", "theme": "미국 방산·항공우주 핵심 수주"},
+    {"ticker": "XOM", "name": "엑슨모빌 (Exxon)", "market": "US", "sector": "에너지/소재", "theme": "북미 메이저 에너지·고배당 현금흐름"},
+    {"ticker": "COST", "name": "코스트코 (Costco)", "market": "US", "sector": "소비/필수소비", "theme": "북미 멤버십 유통·방어 성장주"},
+    {"ticker": "COIN", "name": "코인베이스 (Coinbase)", "market": "US", "sector": "디지털자산/핀테크", "theme": "글로벌 디지털자산·스테이블코인 거래"},
 ]
 
 
@@ -49,6 +61,7 @@ DISCOVERY_UNIVERSE: list[dict[str, str]] = [
 SCREENER_SECTOR_ALIASES: dict[str, tuple[str, ...]] = {
     "AI/반도체": ("반도체/AI",),
     "빅테크/클라우드": ("빅테크/클라우드",),
+    "플랫폼/콘텐츠": ("플랫폼/인터넷",),
     "방산/우주": ("방산/우주",),
     "자동차/모빌리티": ("자동차/2차전지",),
     "2차전지/전력": ("자동차/2차전지",),
@@ -56,6 +69,9 @@ SCREENER_SECTOR_ALIASES: dict[str, tuple[str, ...]] = {
     "바이오/헬스케어": ("헬스케어/바이오",),
     "전력/인프라": ("반도체/AI", "에너지/원자재"),
     "산업재/인프라": ("방산/우주", "에너지/원자재"),
+    "에너지/소재": ("에너지/원자재",),
+    "소비/필수소비": ("소비/유통",),
+    "디지털자산/핀테크": ("코인/블록체인", "금융"),
 }
 
 
@@ -193,8 +209,8 @@ def _scan_one(
         val_score = _clamp(68.0 - abs(pos_52w - 55.0) * 0.42, 34.0, 74.0)
 
     is_truly_undervalued = bool(
-        (per_val is not None and 0 < per_val <= 18.5)
-        or (pbr_val is not None and 0 < pbr_val <= 1.45 and (per_val is None or per_val <= 24.0))
+        (per_val is not None and 0 < per_val <= 16.5 and (pbr_val is None or pbr_val <= 3.0))
+        or (pbr_val is not None and 0 < pbr_val <= 1.35 and (per_val is None or per_val <= 22.0))
     )
 
     # 3. Sector Tailwind Score (mapped cleanly from 10 Engine SECTOR_DEFINITIONS)
@@ -209,15 +225,17 @@ def _scan_one(
         1,
     )
 
-    # Discovery Category Tag (never label high-PBR / loss-making stocks as "💎 저평가")
+    # Discovery Category Tag (never label high-PBR/loss-making stocks as "💎 저평가", and never claim "수급 유입" on net selling)
     if is_overheated:
         signal_tag, signal_tone = "⚡ 단기 과열 · 눌림 대기", "caution"
     elif discovery_score >= 58.0 and supply_score >= 55.5 and dist_200 >= -2.0:
         signal_tag, signal_tone = "🔥 수급·추세 동반 주도주", "positive"
-    elif is_truly_undervalued and val_score >= 62.0 and (supply_score >= 52.5 or ret_1m > 0):
+    elif is_truly_undervalued and val_score >= 62.0 and supply_score >= 53.5:
         signal_tag, signal_tone = "💎 저평가·수급 유입 포착", "positive"
     elif discovery_score >= 54.0 and (supply_score >= 54.0 or ret_1m >= 2.0):
         signal_tag, signal_tone = "📈 추세 회복·수급 유입", "positive"
+    elif is_truly_undervalued and val_score >= 62.0 and dist_200 >= -8.0:
+        signal_tag, signal_tone = "💎 저평가·바닥 다지기", ("positive" if discovery_score >= 53.5 else "caution")
     elif dist_200 >= 0 and (rsi14 is None or 36 <= rsi14 <= 64):
         signal_tag, signal_tone = "🛡️ 우량 상승추세 눌림목", "positive"
     else:
@@ -284,12 +302,35 @@ def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> d
         except (OSError, json.JSONDecodeError):
             deep_val_cache = {}
 
+    # Merge any user-added custom watchlist stocks outside the 36-leader base universe
+    candidates_list = list(DISCOVERY_UNIVERSE)
+    seen_tkrs = {c["ticker"].upper() for c in candidates_list}
+    wl_path = DATA_DIR / "watchlist.json"
+    if wl_path.exists():
+        try:
+            wl_rows = json.loads(wl_path.read_text(encoding="utf-8")).get("stocks", [])
+            for w in wl_rows:
+                wt = str(w.get("ticker") or "").strip().upper()
+                if wt and wt not in seen_tkrs:
+                    seen_tkrs.add(wt)
+                    candidates_list.append(
+                        {
+                            "ticker": wt,
+                            "name": str(w.get("name") or wt),
+                            "market": "Korea" if wt.endswith((".KS", ".KQ")) else "US",
+                            "sector": str(w.get("sector") or "빅테크/클라우드"),
+                            "theme": "사용자 추가 관심종목 실시간 스캔",
+                        }
+                    )
+        except (OSError, json.JSONDecodeError):
+            pass
+
     items: list[dict[str, Any]] = []
     errors: list[str] = []
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = {
             executor.submit(_scan_one, cand, has_kis, sector_scores, deep_val_cache): cand["ticker"]
-            for cand in DISCOVERY_UNIVERSE
+            for cand in candidates_list
         }
         for fut in as_completed(futures):
             tkr = futures[fut]
@@ -306,7 +347,7 @@ def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> d
     payload = {
         "status": "완료" if items else "수집 실패",
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
-        "universe_count": len(DISCOVERY_UNIVERSE),
+        "universe_count": len(candidates_list),
         "scanned_count": len(items),
         "kis_supply_active": has_kis,
         "items": items,

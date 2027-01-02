@@ -55,13 +55,24 @@ STOCK_NEWS_ALIASES = {
     "042700.KS": ["hanmi semiconductor", "한미반도체"],
     "267260.KS": ["hd현대일렉트릭", "현대일렉트릭"],
     "012450.KS": ["hanwha aerospace", "한화에어로스페이스", "한화에어로"],
+    "064350.KS": ["hyundai rotem", "현대로템"],
     "009540.KS": ["hd한국조선해양", "한국조선해양"],
     "105560.KS": ["kb financial", "kb금융"],
+    "055550.KS": ["shinhan", "신한지주", "신한금융"],
     "207940.KS": ["samsung biologics", "삼성바이오로직스", "삼바"],
+    "068270.KS": ["celltrion", "셀트리온"],
+    "259960.KS": ["krafton", "크래프톤"],
+    "005490.KS": ["posco", "posco홀딩스", "포스코홀딩스"],
+    "003230.KS": ["samyang foods", "삼양식품", "불닭"],
     "TSM": ["tsmc", "taiwan semiconductor"],
+    "NFLX": ["netflix", "넷플릭스"],
     "ETN": ["eaton", "이튼"],
     "ANET": ["arista", "아리스타"],
     "LLY": ["eli lilly", "일라이릴리", "릴리"],
+    "LMT": ["lockheed martin", "록히드마틴", "록히드 마틴"],
+    "XOM": ["exxon mobil", "exxonmobil", "엑슨모빌"],
+    "COST": ["costco", "코스트코"],
+    "COIN": ["coinbase", "코인베이스"],
 }
 
 
@@ -594,16 +605,16 @@ def sector_item_matches(item: dict[str, Any], keywords: list[str]) -> bool:
 
 
 SECTOR_LEADER_TICKERS: dict[str, tuple[str, ...]] = {
-    "반도체/AI": ("NVDA", "AVGO", "TSM", "005930.KS", "000660.KS", "042700.KS"),
+    "반도체/AI": ("NVDA", "AVGO", "TSM", "AMD", "005930.KS", "000660.KS", "042700.KS"),
     "빅테크/클라우드": ("MSFT", "GOOGL", "AMZN", "META", "AAPL", "035420.KS"),
-    "플랫폼/인터넷": ("035420.KS", "GOOGL", "META"),
+    "플랫폼/인터넷": ("035420.KS", "259960.KS", "NFLX", "GOOGL", "META"),
     "자동차/2차전지": ("005380.KS", "000270.KS", "373220.KS"),
-    "금융": ("105560.KS", "JPM"),
-    "헬스케어/바이오": ("207940.KS", "LLY"),
-    "에너지/원자재": ("267260.KS", "ETN"),
-    "방산/우주": ("012450.KS", "009540.KS"),
-    "코인/블록체인": (),
-    "소비/유통": ("AMZN",),
+    "금융": ("105560.KS", "055550.KS", "JPM"),
+    "헬스케어/바이오": ("207940.KS", "068270.KS", "LLY"),
+    "에너지/원자재": ("005490.KS", "XOM", "267260.KS", "ETN"),
+    "방산/우주": ("012450.KS", "064350.KS", "009540.KS", "LMT"),
+    "코인/블록체인": ("COIN",),
+    "소비/유통": ("003230.KS", "COST", "AMZN"),
 }
 
 
@@ -1272,6 +1283,8 @@ def stock_sector_name(stock: dict[str, Any], sectors: list[dict[str, Any]]) -> s
         "META": "빅테크/클라우드",
         "035420.KS": "플랫폼/인터넷",
         "035720.KS": "플랫폼/인터넷",
+        "259960.KS": "플랫폼/인터넷",
+        "NFLX": "플랫폼/인터넷",
         "005380.KS": "자동차/2차전지",
         "000270.KS": "자동차/2차전지",
         "373220.KS": "자동차/2차전지",
@@ -1300,6 +1313,7 @@ def stock_sector_name(stock: dict[str, Any], sectors: list[dict[str, Any]]) -> s
         "COST": "소비/유통",
         "CPNG": "소비/유통",
         "090430.KS": "소비/유통",
+        "003230.KS": "소비/유통",
         "COIN": "코인/블록체인",
         "MSTR": "코인/블록체인",
     }
@@ -1469,6 +1483,9 @@ def regulatory_metric_score(row: dict[str, Any]) -> tuple[float, list[str], list
         if growth_values
         else 50.0
     )
+    margin_mom = row.get("margin_momentum_pp")
+    if margin_mom is not None:
+        growth_score = max(25.0, min(92.0, growth_score + max(-6.0, min(6.0, safe_float(margin_mom) * 1.4))))
     margin_score = score_high_better(row.get("operating_margin"), 0, 25)
     leverage_score = 100 - score_high_better(row.get("debt_ratio"), 35, 85) + 20 if row.get("debt_ratio") is not None else 50
     leverage_score = max(25, min(85, leverage_score))
@@ -1482,6 +1499,10 @@ def regulatory_metric_score(row: dict[str, Any]) -> tuple[float, list[str], list
         positives.append(f"공시 매출 증가율 {row.get('revenue_yoy')}%")
     if safe_float(row.get("operating_margin")) >= 12:
         positives.append(f"공시 영업이익률 {row.get('operating_margin')}%")
+    if margin_mom is not None and safe_float(margin_mom) >= 1.5:
+        positives.append(f"최근 분기 단독 마진 가속 ({safe_float(margin_mom):+.2f}%p)")
+    elif margin_mom is not None and safe_float(margin_mom) <= -2.0:
+        risks.append(f"최근 분기 단독 마진 둔화 ({safe_float(margin_mom):+.2f}%p)")
     if row.get("free_cashflow") is not None and safe_float(row.get("free_cashflow")) > 0:
         positives.append("공시 기준 잉여현금흐름 양호")
     if row.get("revenue_yoy") is not None and safe_float(row.get("revenue_yoy")) < 0:
@@ -1660,6 +1681,7 @@ def build_equity_research(
                 "news_caution_count": caution,
                 "entry_plan": entry_plan,
                 "earnings_date": deep.get("earnings_date", ""),
+                "earnings_estimated": bool(deep.get("earnings_estimated")),
                 "event_days": event_days,
                 "data_sources": [source for source in [deep.get("source"), regulatory.get("source"), "뉴스/공시 수집기"] if source],
                 "checks": [
@@ -1756,6 +1778,12 @@ def source_health(name: str, timestamp: Any, count: int, expected: int, errors: 
     elif age_hours is None:
         status = "시각 확인 필요"
         score = 45
+    elif age_hours <= 6:
+        status = "정상"
+        score = 96
+    elif age_hours <= 24:
+        status = "정상"
+        score = 92
     elif age_hours <= 84:
         status = "정상"
         score = 85
@@ -2049,8 +2077,10 @@ def build_event_radar(analysis: dict[str, Any]) -> list[dict[str, Any]]:
         earnings_date = deep.get("earnings_date")
         days = days_until(earnings_date)
         if earnings_date and days is not None and days >= -7:
+            is_est = bool(deep.get("earnings_estimated"))
             urgency = "임박" if 0 <= days <= 7 else "예정" if days > 7 else "결과 확인"
-            key = (ticker, str(earnings_date), "실적 발표")
+            ev_type = "정기 실적 시즌(예정)" if is_est else "실적 발표"
+            key = (ticker, str(earnings_date), ev_type)
             if key not in seen_keys:
                 seen_keys.add(key)
                 events.append(
@@ -2058,10 +2088,10 @@ def build_event_radar(analysis: dict[str, Any]) -> list[dict[str, Any]]:
                         "date": earnings_date,
                         "ticker": ticker,
                         "name": stock.get("name", ticker),
-                        "type": "실적 발표",
+                        "type": ev_type,
                         "urgency": urgency,
                         "impact": "분기 매출·영업이익률과 다음 분기 가이던스(전망치) 상향 여부를 확인합니다.",
-                        "source": deep.get("price_source") or "시세 데이터",
+                        "source": "K-IFRS 정기보고 일정" if is_est else (deep.get("price_source") or "시세 데이터"),
                         "url": "",
                         "sort_days": days,
                         "is_future": days >= 0,
