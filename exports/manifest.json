@@ -1,5 +1,5 @@
 {
-  "generated_at": "2027-01-02T12:16:35+09:00",
+  "generated_at": "2027-01-02T16:11:05+09:00",
   "files": [
     {
       "name": "portfolio.csv",
@@ -38,15 +38,15 @@
       "purpose": "Backtesting.py OHLCV"
     },
     {
-      "name": "ohlcv_NVDA.csv",
-      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_NVDA.csv",
-      "rows": 251,
-      "purpose": "Backtesting.py OHLCV"
-    },
-    {
       "name": "ohlcv_000660.KS.csv",
       "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_000660.KS.csv",
       "rows": 245,
+      "purpose": "Backtesting.py OHLCV"
+    },
+    {
+      "name": "ohlcv_NVDA.csv",
+      "path": "C:\\Users\\choij\\Documents\\Codex\\2026-06-25\\fj\\outputs\\investment_direction_program\\exports\\ohlcv_NVDA.csv",
+      "rows": 251,
       "purpose": "Backtesting.py OHLCV"
     },
     {

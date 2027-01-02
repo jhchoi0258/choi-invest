@@ -32,7 +32,7 @@ from trade_journal import add_trade, delete_trade
 
 HOST = os.environ.get("INVESTMENT_DASHBOARD_HOST", "127.0.0.1")
 PORT = int(os.environ.get("INVESTMENT_DASHBOARD_PORT", "8765"))
-APP_VERSION = "2027.01.02.12"
+APP_VERSION = "2027.01.02.13"
 MAX_POST_BYTES = 65_536
 BASE_DIR = Path(__file__).resolve().parent
 REFRESH_STATUS_PATH = BASE_DIR / "data" / "last_refresh.json"
@@ -1120,7 +1120,7 @@ def render_market_monitor(result: dict[str, Any]) -> str:
                   <td><strong>{esc(name)}</strong> {help_button(description, name + ' 설명')}<span>{esc(description)}</span></td>
                   <td><strong>{fmt(row.get('value'))}</strong> <small style="display:inline">{esc(row.get('unit', ''))}</small></td>
                   <td><b class="tag {tone_class(signal)}">{esc(signal)}</b><span>{score}</span></td>
-                  <td><b class="tag {tone_class(row.get('freshness', ''))}">{esc(row.get('freshness', '-'))}</b><span>{esc(str(row.get('last_updated') or '-')[:19])}</span></td>
+                  <td class="nowrap-cell"><b class="tag {tone_class(row.get('freshness', ''))}">{esc(row.get('freshness_label') or row.get('freshness', '-'))}</b><span>{esc(str(row.get('last_updated') or '-')[:19])}</span></td>
                   <td>{source_html}</td>
                 </tr>
                 """
@@ -1245,20 +1245,31 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
         for d in drivers
     )
 
-    # Upcoming Turning-Point Schedule
+    # Upcoming Turning-Point Schedule (strictly future >= today, deduplicated)
+    today_ymd = datetime.now().strftime("%Y-%m-%d")
     econ = result.get("external_snapshot", {}).get("economic_calendar") or []
-    events = [ev for ev in (result.get("research_desk", {}).get("event_radar") or []) if ev.get("urgency") in {"임박", "예정"}]
+    events = [
+        ev
+        for ev in (result.get("research_desk", {}).get("event_radar") or [])
+        if ev.get("urgency") in {"임박", "예정"} and str(ev.get("date") or "")[:10] >= today_ymd
+    ]
     combined_events = []
-    for e in econ[:4]:
-        combined_events.append((str(e.get("date", "")), "거시 발표", str(e.get("name", "")), e.get("source_url", "")))
-    for ev in events[:4]:
+    for e in econ:
+        e_dt = str(e.get("date", ""))[:10]
+        e_nm = str(e.get("name", "")).strip()
+        if e_dt and e_dt >= today_ymd and e_nm:
+            combined_events.append((e_dt, "거시 발표", e_nm, e.get("source_url", "")))
+    for ev in events[:6]:
         tkr = ev.get("ticker", "")
+        ev_dt = str(ev.get("date", ""))[:10]
         title = ev.get("name") if tkr == "거시" else f"{stock_ko_label(tkr, ev.get('name'))} {ev.get('type', '실적')}"
-        combined_events.append((str(ev.get("date", "")), str(ev.get("type", "일정")), str(title), ev.get("url", "")))
+        if ev_dt >= today_ymd:
+            combined_events.append((ev_dt, str(ev.get("type", "일정")), str(title).strip(), ev.get("url", "")))
     unique_sched = []
     seen_sched = set()
     for item in sorted(combined_events, key=lambda x: x[0] or "9999"):
-        key = (item[0], item[2])
+        norm_title = re.sub(r"\s+", " ", item[2]).lower()
+        key = (item[0], norm_title)
         if key not in seen_sched:
             seen_sched.add(key)
             unique_sched.append(item)
@@ -1281,6 +1292,9 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     sp500 = find_regime_row(result, "S&P 500 Index")
     usdkrw = find_regime_row(result, "USD/KRW")
     total_regime_cnt = sum(len(rows) for rows in result.get("market_regime", {}).values())
+    ext_total_cnt = len(result.get("external_snapshot", {}).get("items") or [])
+    extra_ref_cnt = max(0, ext_total_cnt - total_regime_cnt)
+    ref_note = f" (+보조 참고지표 {extra_ref_cnt}종 = 총 {ext_total_cnt}종 수집)" if extra_ref_cnt > 0 else ""
     risk_alerts = result.get("risk_alerts") or []
     raw_alert_total = int((risk_alerts[0].get("raw_total_count") if risk_alerts else 0) or len(risk_alerts))
     compressed_alerts_html = ""
@@ -1317,11 +1331,11 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
       <div class="hero-top-split">
         <div>
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.6rem">
-            <span class="hero-eyebrow">🔭 {scen_data.get('evaluated_combinations', 729)}가지 거시·수급 경우의 수 종합 전망 · 현재 운용 판단: {esc(decision_status)} {help_button('decision', '운용 판단 설명')}</span>
+            <span class="hero-eyebrow">🔭 {scen_data.get('evaluated_combinations', 729)}가지 경로 종합 전망 · 데이터 기준일 {esc(result.get('as_of'))} · 운용 판단: {esc(decision_status)} {help_button('decision', '운용 판단 설명')}</span>
           </div>
           <h2>{esc(headline.get('title'))}</h2>
+          {"".join(f'<div style="background:rgba(15,23,42,0.52);border:1px solid rgba(253,230,138,0.34);border-radius:10px;padding:0.65rem 0.9rem;margin-bottom:0.65rem;display:grid;gap:0.28rem;font-size:0.88rem;color:#f8fafc"><strong style="color:#fde68a;font-size:0.83rem">📌 5초 만에 보는 오늘의 3줄 실전 결론</strong>' + "".join(f"<div>{esc(line)}</div>" for line in (headline.get("quick_3lines") or [])) + "</div>" for _ in [1] if headline.get("quick_3lines"))}
           <p class="hero-meaning" style="margin-bottom:0.65rem">{esc(headline.get('meaning'))}</p>
-          {"".join(f'<div style="background:rgba(15,23,42,0.42);border:1px solid rgba(255,255,255,0.16);border-radius:10px;padding:0.65rem 0.9rem;margin-bottom:0.65rem;display:grid;gap:0.28rem;font-size:0.87rem;color:#f8fafc"><strong style="color:#fde68a;font-size:0.82rem">📌 5초 만에 보는 오늘의 3줄 실전 결론</strong>' + "".join(f"<div>{esc(line)}</div>" for line in (headline.get("quick_3lines") or [])) + "</div>" for _ in [1] if headline.get("quick_3lines"))}
           <div style="display:flex;gap:0.6rem;flex-wrap:wrap;align-items:center;font-size:0.88rem;color:#cbd5e1">
             <span>🇰🇷 코스피 <strong style="color:#fff">{fmt(kospi.get('value'), 1)}</strong></span> ·
             {f'<span>코스닥 <strong style="color:#fff">{fmt(kosdaq.get("value"), 1)}</strong></span> ·' if kosdaq.get("value") else ''}
@@ -1332,7 +1346,7 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
         </div>
         <div>
           {svg_speedometer_dial(market.score, result.get("history", []))}
-          <div style="text-align:center;font-size:0.83rem;color:#e2e8f0;margin-top:0.25rem;font-weight:700">{esc(market.label)} {help_button('market_score', '시장 온도 설명')}</div>
+          <div style="text-align:center;font-size:0.81rem;color:#e2e8f0;margin-top:0.25rem;font-weight:700">{esc(market.label)} · <small style="font-weight:600;color:#cbd5e1">7대 그룹 가중합산</small> {help_button('market_score', '시장 온도 설명')}</div>
         </div>
       </div>
 
@@ -1353,11 +1367,12 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
     {render_backtest_section(result)}
 
     <section class="partition" id="drivers">
-      {section_heading('drivers-head', '전망을 좌우하는 6대 핵심 동력과 진짜 의미', f'복잡한 {total_regime_cnt}개 한·미 경제 지표를 6가지 핵심 힘으로 압축했습니다. 숫자 자체보다 "무슨 의미인가요?"를 읽어보세요.', 'drivers')}
+      {section_heading('drivers-head', '전망을 좌우하는 6대 핵심 동력과 진짜 의미', f'복잡한 {total_regime_cnt}개 핵심 한·미 지표{ref_note}를 6가지 테마로 알기 쉽게 묶었습니다. (상단 시장 온도는 7대 원시 거시그룹 가중 평균으로 산출됩니다.)', 'drivers')}
       <div class="grid-3">{driver_cards}</div>
 
       <details class="drawer" id="market">
-        <summary>📋 시장·거시 모니터 원자료 전체 펼쳐보기 ({total_regime_cnt}개 한·미 세부 지표·관측일·공식 출처)</summary>
+        <summary>📋 시장·거시 모니터 원자료 전체 펼쳐보기 ({total_regime_cnt}개 핵심 지표·실제 관측일·공식 출처)</summary>
+        <p class="mobile-scroll-hint">↔ 표를 좌우로 밀어 관측일과 출처를 확인하세요</p>
         {render_market_monitor(result)}
       </details>
     </section>
@@ -1409,17 +1424,23 @@ def render_outlook_tab(result: dict[str, Any]) -> str:
 def render_backtest_section(result: dict[str, Any]) -> str:
     bt = result.get("backtest") or {}
     buckets = bt.get("buckets") or []
+    read_only = bool(result.get("_read_only"))
     if bt.get("status") != "검증 완료" or not buckets:
-        return """
+        btn_html = (
+            ""
+            if read_only
+            else '<form method="post" action="/backtest/update"><input type="hidden" name="return_tab" value="outlook"><button class="primary" type="submit">📊 10년 백테스트 실행</button></form>'
+        )
+        return f"""
         <section class="partition" id="backtest">
           <div class="partition-head">
             <div>
               <h2>📊 과거 10년 실제 시장 데이터 백테스트 검증 성적표</h2>
               <p>시장 온도 모형이 과거 실제 상승장·폭락장에서 얼마나 효과적이었는지 시점 선행 편향 없이 검증합니다.</p>
             </div>
-            <form method="post" action="/backtest/update"><input type="hidden" name="return_tab" value="outlook"><button class="primary" type="submit">📊 10년 백테스트 실행</button></form>
+            {btn_html}
           </div>
-          <p style="color:var(--muted)">아직 백테스트 결과 파일이 없습니다. 우측 버튼을 누르거나 전체 새로고침을 실행하면 최근 10년 한·미 주간 데이터로 즉시 검증합니다.</p>
+          <p style="color:var(--muted)">아직 백테스트 결과 파일이 없습니다. PC 대시보드에서 전체 새로고침을 실행하면 최근 10년 한·미 주간 데이터로 즉시 검증합니다.</p>
         </section>
         """
 
@@ -1427,14 +1448,22 @@ def render_backtest_section(result: dict[str, Any]) -> str:
     def_b = next((b for b in buckets if b.get("id") == "defensive"), buckets[-1])
     bh = bt.get("buy_and_hold") or {}
     st = bt.get("regime_strategy") or {}
+    fwd_weeks = int(bt.get("forward_sample_weeks") or sum(int(b.get("sample_weeks", 0)) for b in buckets))
+    eval_weeks = int(bt.get("evaluated_weeks") or 0)
+    unmatured_weeks = max(0, eval_weeks - fwd_weeks)
+    recheck_btn = (
+        ""
+        if read_only
+        else '<form method="post" action="/backtest/update"><input type="hidden" name="return_tab" value="outlook"><button class="ghost" type="submit">🔄 백테스트 재검증</button></form>'
+    )
     bucket_rows = "".join(
         f"""
         <tr>
           <td><strong>{esc(b.get('label'))}</strong><span>{esc(b.get('alloc_rule'))}</span></td>
-          <td>{b.get('sample_weeks', 0)}주 ({fmt(b.get('share_pct'), 1)}%)</td>
+          <td class="nowrap-cell">{b.get('sample_weeks', 0)}주 ({fmt(b.get('share_pct'), 1)}%)</td>
           <td class="{'gain' if float(b.get('sp500_avg_3m', 0)) >= 0 else 'loss'}"><strong>{fmt_signed_pct(b.get('sp500_avg_3m'))}</strong> (승률 {fmt(b.get('sp500_win_3m'), 1)}%)</td>
           <td class="{'gain' if float(b.get('kospi_avg_3m', 0)) >= 0 else 'loss'}"><strong>{fmt_signed_pct(b.get('kospi_avg_3m'))}</strong> (승률 {fmt(b.get('kospi_win_3m'), 1)}%)</td>
-          <td class="{'gain' if float(b.get('blend_avg_3m', 0)) >= 0 else 'loss'}"><strong>{fmt_signed_pct(b.get('blend_avg_3m'))}</strong> (승률 {fmt(b.get('blend_win_3m'), 1)}%)</td>
+          <td class="{'gain' if float(b.get('blend_avg_3m', 0)) >= 0 else 'loss'}"><strong>{fmt_signed_pct(b.get('blend_avg_3m'))}</strong> (최악 {fmt_signed_pct(b.get('worst_blend_3m'))})</td>
         </tr>
         """
         for b in buckets
@@ -1443,41 +1472,42 @@ def render_backtest_section(result: dict[str, Any]) -> str:
     <section class="partition" id="backtest">
       <div class="partition-head">
         <div>
-          <h2>📊 이 전망 모형은 과거 10년 실제 시장에서 얼마나 맞았나? (백테스트 검증)</h2>
-          <p>{esc(bt.get('methodology'))} · 검증 구간 {esc(bt.get('period_start'))} ~ {esc(bt.get('period_end'))} ({bt.get('evaluated_weeks', 0)}주)</p>
+          <h2>📊 과거 10년 백테스트 검증 — 수익률 예측이 아닌 '폭락장 계좌 방어력' 점검</h2>
+          <p>{esc(bt.get('methodology'))} · 검증 구간 {esc(bt.get('period_start'))} ~ {esc(bt.get('period_end'))} (누적 {eval_weeks}주 / 3개월 선행 확정 표본 {fwd_weeks}주{f' · 최근 {unmatured_weeks}주는 3개월 미도래 제외' if unmatured_weeks else ''})</p>
         </div>
-        <form method="post" action="/backtest/update"><input type="hidden" name="return_tab" value="outlook"><button class="ghost" type="submit">🔄 백테스트 재검증</button></form>
+        {recheck_btn}
       </div>
       <div class="backtest-banner">
         <p style="font-size:0.93rem;line-height:1.65;color:var(--ink)"><strong>✅ 실증 검증 요약:</strong> {esc(bt.get('summary_ko'))}</p>
       </div>
       <div class="grid-3">
         <div class="kpi-card">
-          <span>🟢 우호 구간(60점↑) 진입 3개월 후</span>
-          <strong class="gain">{fmt_signed_pct(bull_b.get('blend_avg_3m'))} (승률 {fmt(bull_b.get('blend_win_3m'), 1)}%)</strong>
-          <small>S&amp;P500 {fmt_signed_pct(bull_b.get('sp500_avg_3m'))} · KOSPI {fmt_signed_pct(bull_b.get('kospi_avg_3m'))} ({bull_b.get('sample_weeks', 0)}주 표본)</small>
-        </div>
-        <div class="kpi-card">
-          <span>🟠 방어 구간(48점↓) 진입 3개월 후</span>
-          <strong>승률 {fmt(def_b.get('sp500_win_3m'), 1)}% (혼합 {fmt_signed_pct(def_b.get('blend_avg_3m'))})</strong>
-          <small>우호 구간(S&amp;P 승률 <b>{fmt(bull_b.get('sp500_win_3m'), 1)}%</b>) 대비 상승 확률 격차 뚜렷</small>
-        </div>
-        <div class="kpi-card">
-          <span>🛡️ 10년 최대 계좌 낙폭(MDD) 방어력</span>
+          <span>🛡️ 10년 최대 계좌 낙폭(MDD) 방어력 (핵심 목적)</span>
           <strong class="gain">{fmt(bh.get('mdd_pct'), 1)}% → {fmt(st.get('mdd_pct'), 1)}% ({fmt(bt.get('mdd_reduction_pct'), 1)}%p 방어)</strong>
           <small>위험 대비 효율(샤프지수) <b>{fmt(bh.get('sharpe'), 2)} → {fmt(st.get('sharpe'), 2)}</b> · 급락 방어 {bt.get('crisis_defense_weeks', 0)}주 작동</small>
         </div>
+        <div class="kpi-card">
+          <span>🟢 우호 구간(60점↑) 진입 3개월 후 승률</span>
+          <strong class="gain">S&amp;P 승률 {fmt(bull_b.get('sp500_win_3m'), 1)}% (혼합 {fmt_signed_pct(bull_b.get('blend_avg_3m'))})</strong>
+          <small>S&amp;P500 {fmt_signed_pct(bull_b.get('sp500_avg_3m'))} · KOSPI {fmt_signed_pct(bull_b.get('kospi_avg_3m'))} ({bull_b.get('sample_weeks', 0)}주 표본)</small>
+        </div>
+        <div class="kpi-card">
+          <span>🟠 방어 구간(48점↓) 주의점 (바닥 반등 혼재)</span>
+          <strong>S&amp;P 승률 {fmt(def_b.get('sp500_win_3m'), 1)}% (최악 {fmt_signed_pct(def_b.get('worst_blend_3m'))})</strong>
+          <small>급락 바닥 통과 반등으로 평균({fmt_signed_pct(def_b.get('blend_avg_3m'))})은 양수일 수 있으나 대형 손실 회피가 목적입니다.</small>
+        </div>
       </div>
       <details class="drawer">
-        <summary>구간별 3개월 실제 수익률·승률 및 연복리(CAGR) 비교표 펼쳐보기</summary>
+        <summary>구간별 3개월 실제 수익률·승률·최악 낙폭 및 검증 한계 펼쳐보기</summary>
+        <p class="mobile-scroll-hint">↔ 표를 좌우로 밀어 한·미 수익률과 최악 구간을 확인하세요</p>
         <div class="table-wrap">
           <table style="min-width:560px">
-            <thead><tr><th>시장 온도 구간 (운용 원칙)</th><th>관측 표본</th><th>미국 S&amp;P500 3개월 후</th><th>한국 KOSPI 3개월 후</th><th>한·미 50:50 평균</th></tr></thead>
+            <thead><tr><th>시장 온도 구간 (운용 원칙)</th><th>3개월 확정 표본</th><th>미국 S&amp;P500 3개월 후</th><th>한국 KOSPI 3개월 후</th><th>한·미 50:50 평균 (최악)</th></tr></thead>
             <tbody>{bucket_rows}</tbody>
           </table>
         </div>
-        <p style="font-size:0.82rem;color:var(--muted);margin-top:0.55rem">
-          * 10년 누적 비교: 단순 100% 보유(연복리 {fmt(bh.get('cagr_pct'), 1)}%, 변동성 {fmt(bh.get('volatility_pct'), 1)}%, MDD {fmt(bh.get('mdd_pct'), 1)}%) vs 온도 기반 비중조절(연복리 {fmt(st.get('cagr_pct'), 1)}%, 변동성 {fmt(st.get('volatility_pct'), 1)}%, MDD {fmt(st.get('mdd_pct'), 1)}%). 과거 성과가 미래 수익을 보장하지는 않습니다.
+        <p style="font-size:0.81rem;color:var(--muted);margin-top:0.55rem;line-height:1.55">
+          * <b>검증 기준 및 통계 한계 고지:</b> ① 누적 포트폴리오 비교는 총 {eval_weeks}주(연복리 단순보유 {fmt(bh.get('cagr_pct'), 1)}% vs 비중조절 {fmt(st.get('cagr_pct'), 1)}%)이며, 위 표의 구간 합계({fwd_weeks}주)는 아직 3개월(13주) 뒤 결과가 확정되지 않은 최근 {unmatured_weeks}주를 제외한 수치입니다. ② 주간 단위로 3개월 수익률을 측정하므로 인접 주간 표본끼리 구간이 일부 중첩(Overlapping)됩니다. ③ 비중 변경 시 편도 0.15% 매매비용을 차감하고 현금 보유분에는 연 2.4% 단기금리를 반영했으며, 지수 가격 수익률 기준(배당 재투자 및 개인별 세금 미포함)입니다.
         </p>
       </details>
     </section>
@@ -1487,19 +1517,25 @@ def render_backtest_section(result: dict[str, Any]) -> str:
 def render_screener_section(result: dict[str, Any]) -> str:
     sc = result.get("screener") or {}
     items = sc.get("items") or []
+    read_only = bool(result.get("_read_only"))
     watched_tickers = {str(s.get("ticker") or "").upper() for s in (result.get("stocks") or [])}
 
     if not items:
-        return """
+        scan_btn = (
+            ""
+            if read_only
+            else '<form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="primary" type="submit">🔍 지금 36종목 스캔하기</button></form>'
+        )
+        return f"""
         <section class="partition" id="screener">
           <div class="partition-head">
             <div>
               <h2>🔍 한·미 36대 대표주 실시간 유망 종목 발굴 레이더 (10대 전 산업 스크리너)</h2>
               <p>고정 관심종목 외에 10대 핵심 산업 전체의 한국·미국 대표 36종목을 전수 스캔해 수급·추세·저평가 유망주를 발굴합니다.</p>
             </div>
-            <form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="primary" type="submit">🔍 지금 36종목 스캔하기</button></form>
+            {scan_btn}
           </div>
-          <p style="color:var(--muted)">우측 버튼을 누르면 한투 실시간 외인·기관 수급과 1년 추세를 분석해 유망 후보를 바로 찾아줍니다.</p>
+          <p style="color:var(--muted)">PC 대시보드에서 스캔을 실행하면 한투 실시간 외인·기관 수급과 1년 추세를 분석해 유망 후보를 바로 찾아줍니다.</p>
         </section>
         """
 
@@ -1512,7 +1548,9 @@ def render_screener_section(result: dict[str, Any]) -> str:
         r1 = row.get("return_1m")
         r3 = row.get("return_3m")
         if is_watched:
-            action_btn = '<span class="tag positive">✓ 내 관심종목 등록됨</span>'
+            action_btn = '<span class="tag positive">✓ 관심종목 등록됨</span>'
+        elif read_only:
+            action_btn = '<span class="tag" title="관심종목 추가·제외는 PC 본체 대시보드에서 가능하며 클라우드에 자동 동기화됩니다">💻 PC에서 추가</span>'
         else:
             action_btn = (
                 f'<form method="post" action="/watchlist/add" style="margin:0">'
@@ -1531,7 +1569,7 @@ def render_screener_section(result: dict[str, Any]) -> str:
               <div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.35rem">
                   <span class="tag {esc(row.get('signal_tone', 'caution'))}">{esc(row.get('signal_tag'))}</span>
-                  <strong style="color:var(--blue);font-size:1.05rem">{fmt(row.get('discovery_score'), 1)}점</strong>
+                  <span title="단기 20일 수급(30%)·주가 추세(32%)·업종 순풍(20%)·밸류 매력(18%)을 결합한 진입 타이밍 점수입니다 (아래 심층 카드의 장기 기업 체력 점수와 역할이 다릅니다)"><small style="font-size:0.74rem;color:var(--muted);font-weight:700">타이밍</small> <strong style="color:var(--blue);font-size:1.05rem">{fmt(row.get('discovery_score'), 1)}점</strong></span>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.4rem">
                   <strong style="font-size:1.08rem">{mkt_flag} #{row.get('rank')} {esc(row.get('name'))}</strong>
@@ -1553,14 +1591,19 @@ def render_screener_section(result: dict[str, Any]) -> str:
     univ_cnt = int(sc.get("universe_count") or len(items) or 36)
     kr_sc_cnt = sum(1 for r in items if r.get("market") == "Korea")
     us_sc_cnt = sum(1 for r in items if r.get("market") == "US")
+    rescan_form = (
+        ""
+        if read_only
+        else f'<form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="ghost" type="submit">🔄 {univ_cnt}종목 다시 스캔</button></form>'
+    )
     return f"""
     <section class="partition" id="screener">
       <div class="partition-head">
         <div>
-          <h2>🔍 한·미 {univ_cnt}대 대표주 실시간 유망 종목 발굴 레이더 (10대 전 산업 스크리너)</h2>
-          <p>10대 핵심 산업 전체 한·미 대표 {sc.get('scanned_count', 0)}/{univ_cnt}종목(+내 관심종목) 전수 스캔 완료{kis_badge} · 원하는 종목을 1클릭으로 내 관심종목 심층 분석에 추가하세요.</p>
+          <h2>🔍 한·미 {univ_cnt}대 대표주 실시간 유망 종목 발굴 레이더 (단기 수급·타이밍 점수순)</h2>
+          <p>10대 전 산업 한·미 대표 {sc.get('scanned_count', 0)}/{univ_cnt}종목 스캔 완료{kis_badge} · <b>타이밍 점수</b>(단기 수급·추세) 높은 순으로 #1~#{len(items)} 정렬되며, 아래 관심종목 카드의 <b>기업 체력 점수</b>(장기 실적·재무)와 상호 보완해 봅니다.</p>
         </div>
-        <form method="post" action="/screener/update"><input type="hidden" name="return_tab" value="stocks"><button class="ghost" type="submit">🔄 {univ_cnt}종목 다시 스캔</button></form>
+        {rescan_form}
       </div>
       <div class="filter-bar">
         <div class="chip-group">
@@ -1583,7 +1626,7 @@ def render_sector_analysis(result: dict[str, Any]) -> str:
     tiles = []
     for idx, s in enumerate(sectors):
         sc = float(s.get("score") or 0)
-        heat_cls = "heat-strong" if idx < 2 and sc >= 62 else ("heat-mild" if sc >= 55 else ("heat-neutral" if sc >= 42 else "heat-weak"))
+        heat_cls = "heat-strong" if sc >= 56.5 else ("heat-mild" if sc >= 51.5 else ("heat-neutral" if sc >= 45.5 else "heat-weak"))
         tiles.append(
             f"""
             <article class="heat-tile {heat_cls}" title="{esc(s.get('action_reason'))} | 대표주: {esc(s.get('leaders'))}">
@@ -1593,7 +1636,7 @@ def render_sector_analysis(result: dict[str, Any]) -> str:
               </div>
               <strong style="font-size:1.03rem">{esc(s.get('name'))}</strong>
               <div class="heat-score">{esc(s.get('percentile'))}</div>
-              <div class="heat-meta">우호 {s.get('supportive_count', 0)} · 주의 {s.get('caution_count', 0)}건</div>
+              <div class="heat-meta">거시 {fmt(s.get('macro_score'), 0)}점 · 뉴스 우호 {s.get('supportive_count', 0)}/주의 {s.get('caution_count', 0)}</div>
             </article>
             """
         )
@@ -1603,12 +1646,12 @@ def render_sector_analysis(result: dict[str, Any]) -> str:
         f"""
         <article class="scenario-card" style="background:var(--good-bg);border-color:var(--good-line)">
           <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="tag positive">🟢 순풍 {idx + 1}위 상세</span>
-            <strong>상대 {esc(s.get('percentile'))}</strong>
+            <span class="tag positive">🟢 상위 {idx + 1}위 추진 동력 &amp; 대표주</span>
+            <strong>업종 {esc(s.get('percentile'))}</strong>
           </div>
-          <h3 style="font-size:1.12rem">{esc(s.get('name'))}</h3>
-          <p style="font-size:0.89rem;font-weight:700">{esc(s.get('action'))} — {esc(s.get('action_reason'))}</p>
-          <small style="color:var(--ink-2)"><strong>대표 관찰주:</strong> {esc(s.get('leaders'))}</small>
+          <h3 style="font-size:1.08rem">{esc(s.get('name'))}</h3>
+          <p style="font-size:0.86rem;color:var(--ink-2)">{esc(s.get('summary') or s.get('action_reason'))}</p>
+          <small style="color:var(--ink-2)"><strong>핵심 대표주:</strong> {esc(s.get('leaders'))}</small>
         </article>
         """
         for idx, s in enumerate(top3)
@@ -1616,39 +1659,36 @@ def render_sector_analysis(result: dict[str, Any]) -> str:
 
     return f"""
     <div style="margin-bottom:0.5rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
-      <small style="color:var(--muted);font-weight:700">🎨 컬러 히트맵: 진한 초록일수록 돈과 호재가 모이는 순풍 업종, 붉은색은 신중 관찰 업종입니다 {help_button('sector_rank', '섹터 순위 설명')}</small>
+      <small style="color:var(--muted);font-weight:700">🎨 컬러 히트맵 (진초록/연초록=순풍 · 노랑=중립 · 적색=역풍) — 업종 점수는 <b>뉴스(40%) + 금리·환율 거시 민감도(35%) + 대장주 수급·추세(15%) + 시장 온도(10%)</b>를 합산합니다 {help_button('sector_rank', '섹터 순위 설명')}</small>
     </div>
-    <div class="heatmap-grid" style="margin-bottom:1.15rem">{''.join(tiles)}</div>
+    <div class="heatmap-grid" style="margin-bottom:1.05rem">{''.join(tiles)}</div>
     <div class="grid-3">{lead_cards}</div>
     """
 
 
 def render_watchlist(result: dict[str, Any]) -> str:
+    read_only = bool(result.get("_read_only"))
     research_rows = result.get("research_desk", {}).get("equity_research", [])
     watch_rows = research_rows or result.get("stocks", [])
+    mgmt_th = "" if read_only else "<th>관리</th>"
     body = "".join(
         f"""
         <tr>
           <td><strong>{esc(stock_ko_label(row.get('ticker'), row.get('name')))}</strong><span>{esc(row.get('ticker'))} · {esc(row.get('name'))}</span></td>
           <td>{esc(row.get('market'))}</td>
-          <td><strong style="color:var(--blue)">{fmt(row.get('score'), 1)}</strong></td>
+          <td><strong style="color:var(--blue)">{fmt(row.get('score'), 1)}점</strong></td>
           <td><b class="tag {tone_class(row.get('opinion') or row.get('direction', ''))}">{esc(row.get('opinion') or row.get('direction'))}</b></td>
           <td>{esc(row.get('thesis') or row.get('explanation'))}</td>
-          <td>
-            <form method="post" action="/watchlist/remove">
-              <input type="hidden" name="return_tab" value="stocks">
-              <input type="hidden" name="ticker" value="{esc(row.get('ticker'))}">
-              <button class="link-button" type="submit">삭제</button>
-            </form>
-          </td>
+          {'' if read_only else f'<td><form method="post" action="/watchlist/remove"><input type="hidden" name="return_tab" value="stocks"><input type="hidden" name="ticker" value="{esc(row.get("ticker"))}"><button class="link-button" type="submit">제외</button></form></td>'}
         </tr>
         """
         for row in watch_rows
     )
     return f"""
+    <p class="mobile-scroll-hint">↔ 표를 좌우로 밀어 전체 내용을 확인하세요</p>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>종목</th><th>시장</th><th>종합 점수</th><th>현재 판단</th><th>핵심 의미 요약</th><th>관리</th></tr></thead>
+        <thead><tr><th>종목</th><th>시장</th><th>기업 체력 점수</th><th>현재 판단</th><th>핵심 의미 요약</th>{mgmt_th}</tr></thead>
         <tbody>{body}</tbody>
       </table>
     </div>
@@ -1658,10 +1698,11 @@ def render_watchlist(result: dict[str, Any]) -> str:
 def render_stocks_tab(result: dict[str, Any]) -> str:
     desk = result.get("research_desk", {})
     outlooks = (result.get("forecast") or {}).get("stock_outlooks") or {}
+    read_only = bool(result.get("_read_only"))
     cards = []
 
     equity_rows = desk.get("equity_research", [])[:12]
-    can_remove_card = len(equity_rows) > 1
+    can_remove_card = (len(equity_rows) > 1) and (not read_only)
     for idx, row in enumerate(equity_rows):
         ticker = str(row.get("ticker") or "")
         ko_name = stock_ko_label(ticker, row.get("name"))
@@ -1699,12 +1740,45 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
             if (row.get("earnings_date") and (row.get("earnings_estimated") or deep.get("earnings_estimated")))
             else (row.get("earnings_date") or "미정")
         )
+        stmt_code = str(filing.get("statement_type") or "")
+        p_days = int(filing.get("period_days") or 0)
+        if stmt_code.startswith("11014"):
+            period_tag = "3Q 누적·9개월"
+        elif stmt_code.startswith("11012"):
+            period_tag = "반기 누적·6개월"
+        elif stmt_code.startswith("11013"):
+            period_tag = "1Q·3개월"
+        elif stmt_code.startswith("11011") or stmt_code == "10-K" or p_days >= 330:
+            period_tag = "연간·12개월"
+        elif stmt_code == "10-Q" or (60 <= p_days <= 120):
+            period_tag = "분기 단독·3개월"
+        else:
+            period_tag = "최근 공시"
+
+        is_kr_stock = ticker.upper().endswith((".KS", ".KQ"))
+        per_title = "실적 PER / PBR" if is_kr_stock else "예상 PER(Fwd) / PBR"
+        per_display = (
+            f"{fmt(deep.get('trailing_pe') or deep.get('forward_pe'))}배"
+            if is_kr_stock
+            else f"{fmt(deep.get('forward_pe'))}배" + (f" (실적 {fmt(deep.get('trailing_pe'))})" if deep.get("trailing_pe") else "")
+        )
+        dte_val = deep.get("debt_to_equity")
+        dr_asset = filing.get("debt_ratio")
+        debt_display = (
+            f"{fmt(dte_val)}%" + (f" (자산대비 {fmt(dr_asset)}%)" if dr_asset is not None else "")
+            if dte_val is not None
+            else (f"자산대비 {fmt(dr_asset)}%" if dr_asset is not None else "-")
+        )
+        q_op_m = filing.get("recent_quarter_op_margin")
+        op_m_display = f"{fmt(filing.get('operating_margin'))}%" + (
+            f" (단독 {fmt(q_op_m)}%)" if (q_op_m is not None and stmt_code.startswith(("11012", "11014"))) else ""
+        )
         raw_metrics = [
-            ("공시 매출", fmt_amount(filing.get("revenue"), currency)),
-            ("매출 성장률", f"{fmt(filing.get('revenue_yoy'))}%"),
-            ("영업이익률", f"{fmt(filing.get('operating_margin'))}%"),
-            ("부채 비율", f"{fmt(filing.get('debt_ratio'))}%"),
-            ("Forward PER / PBR", f"{fmt(deep.get('forward_pe'))} / {fmt(deep.get('price_to_book'))}"),
+            (f"공시 매출 ({period_tag})", fmt_amount(filing.get("revenue"), currency)),
+            ("매출 성장률 (전년동기비)", f"{fmt(filing.get('revenue_yoy'))}%"),
+            (f"영업이익률 ({period_tag})", op_m_display),
+            ("부채비율 (자본 대비)", debt_display),
+            (per_title, f"{per_display} / {fmt(deep.get('price_to_book'))}배"),
             ("다음 실적일", esc(earn_label)),
         ]
         raw_html = "".join(f"<div><span>{esc(k)}</span><strong>{v}</strong></div>" for k, v in raw_metrics)
@@ -1723,10 +1797,10 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
                 "ret1m": fmt_signed_pct(ret1m),
                 "ret1m_num": float(ret1m or 0),
                 "band": band_text,
-                "per": fmt(deep.get("forward_pe")),
-                "pbr": fmt(deep.get("price_to_book")),
-                "rev_yoy": f"{fmt(filing.get('revenue_yoy'))}%",
-                "op_margin": f"{fmt(filing.get('operating_margin'))}%",
+                "per": f"실적 {fmt(deep.get('trailing_pe') or deep.get('forward_pe'))}배" if is_kr_stock else f"Fwd {fmt(deep.get('forward_pe'))}배",
+                "pbr": f"{fmt(deep.get('price_to_book'))}배",
+                "rev_yoy": f"{fmt(filing.get('revenue_yoy'))}% ({period_tag})",
+                "op_margin": op_m_display,
                 "action": str(plan.get("action") or "-"),
             },
             ensure_ascii=False,
@@ -1770,8 +1844,8 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
                 <div class="supply-grid">
                   <div class="supply-cell"><span>매수 의견 비율</span><strong class="gain">{fmt(buy_p, 0) + '%' if buy_p is not None else '-'}</strong></div>
                   <div class="supply-cell"><span>참여 애널리스트</span><strong>{analyst_dig.get('total_analysts', 0)}명</strong></div>
-                  <div class="supply-cell"><span>평균 목표주가</span><strong>{'$' + fmt(t_mean, 1) if t_mean else '-'}</strong></div>
-                  <div class="supply-cell"><span>목표가 여력</span><strong class="{up_cls}">{fmt_signed_pct(up_val) if up_val is not None else '-'}</strong></div>
+                  <div class="supply-cell"><span>평균 목표주가</span><strong>{'$' + fmt(t_mean, 1) if t_mean else '무료API 미제공'}</strong></div>
+                  <div class="supply-cell"><span>목표가 여력</span><strong class="{up_cls}">{fmt_signed_pct(up_val) if up_val is not None else '투자의견만 반영'}</strong></div>
                 </div>
               </div>
             """
@@ -1799,6 +1873,7 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
                   <small style="color:var(--muted)">{esc(ticker)} · {esc(row.get('sector'))} ({'🇰🇷 한국' if row.get('market') == 'Korea' else '🇺🇸 미국'}){remove_btn_html}</small>
                 </div>
                 <div style="text-align:right">
+                  <small style="display:block;font-size:0.74rem;color:var(--muted);font-weight:700">기업 체력 점수</small>
                   <strong style="font-size:1.38rem;color:var(--blue)">{fmt(row.get('score'), 1)}점 {help_button('research_score', '종목 점수 설명')}</strong>
                   <label style="display:block;font-size:0.8rem;color:var(--blue);font-weight:700;cursor:pointer;margin-top:0.2rem">
                     <input type="checkbox" class="compare-check" style="width:auto" {prechecked} data-stock-json="{esc(compare_payload)}"> ⚖️ 비교 담기
@@ -1866,6 +1941,26 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
             """
         )
 
+    add_watchlist_form_html = (
+        '<div style="background:var(--soft);padding:0.7rem 0.95rem;border-radius:11px;border:1px solid var(--line);margin-bottom:0.9rem;font-size:0.85rem;color:var(--muted)">'
+        '💻 <b>스마트폰 열람 전용 안내:</b> 관심종목 추가·제외는 PC 본체 대시보드에서 관리(SEC·OpenDART 원문 재무 및 한투 수급 실시간 검산)되며, 저장 시 스마트폰 클라우드에 자동 동기화됩니다.'
+        '</div>'
+        if read_only
+        else """
+      <form class="filter-bar auto-ticker-form" method="post" action="/watchlist/add" style="background:var(--soft);padding:0.85rem 1rem;border-radius:12px;border:1px solid var(--line)">
+        <input type="hidden" name="return_tab" value="stocks">
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;flex:1;min-width:0;align-items:center">
+          <div class="lookup" style="min-width:min(210px,100%);flex:1">
+            <input name="ticker" data-autofill="ticker" placeholder="새 관심종목 티커 입력 (예: 005380.KS, AAPL)">
+            <button class="lookup-button" type="button">자동 조회</button>
+          </div>
+          <input name="name" data-autofill="name" placeholder="종목명" style="flex:1 1 130px;min-width:0">
+          <input name="market" data-autofill="market" placeholder="시장 (Korea/US)" style="flex:0 1 135px;min-width:0">
+          <button class="primary" type="submit">+ 관심종목 추가</button>
+        </div>
+      </form>"""
+    )
+
     return f"""
     <section class="partition">
       {section_heading('sectors', '섹터별 종합 판단 — 지금 순풍이 부는 업종 vs 조심할 업종', '뉴스 기류와 금리·환율 민감도를 결합해 어느 산업에 돈과 호재가 모이는지 비교합니다.', 'sector_rank')}
@@ -1886,20 +1981,9 @@ def render_stocks_tab(result: dict[str, Any]) -> str:
     </section>
 
     <section class="partition">
-      {section_heading('research', '내 관심종목 심층 의미 & 종목별 시나리오 전망', '단순 점수 나열 대신 실제 공시 실적이 뜻하는 의미와 향후 3대 시나리오 확률을 보여줍니다.', 'research')}
+      {section_heading('research', '내 관심종목 심층 의미 & 종목별 시나리오 전망 (장기 기업 체력 점수)', '공시 실적·재무 건전성·수익성을 종합한 장기 기업 체력 점수와 향후 3대 시나리오 확률을 보여줍니다.', 'research')}
 
-      <form class="filter-bar auto-ticker-form" method="post" action="/watchlist/add" style="background:var(--soft);padding:0.85rem 1rem;border-radius:12px;border:1px solid var(--line)">
-        <input type="hidden" name="return_tab" value="stocks">
-        <div style="display:flex;gap:0.5rem;flex-wrap:wrap;flex:1;min-width:0;align-items:center">
-          <div class="lookup" style="min-width:min(210px,100%);flex:1">
-            <input name="ticker" data-autofill="ticker" placeholder="새 관심종목 티커 입력 (예: 005380.KS, AAPL)">
-            <button class="lookup-button" type="button">자동 조회</button>
-          </div>
-          <input name="name" data-autofill="name" placeholder="종목명" style="flex:1 1 130px;min-width:0">
-          <input name="market" data-autofill="market" placeholder="시장 (Korea/US)" style="flex:0 1 135px;min-width:0">
-          <button class="primary" type="submit">+ 관심종목 추가</button>
-        </div>
-      </form>
+      {add_watchlist_form_html}
 
       <div class="filter-bar">
         <div class="chip-group">
@@ -2045,13 +2129,16 @@ def render_action_tab(result: dict[str, Any]) -> str:
         for r in reversed(journal_rows)
     ) or "<tr><td colspan='7'>아직 작성된 매매일지가 없습니다.</td></tr>"
 
+    read_only = bool(result.get("_read_only"))
     kis_import_btn = (
         '<form method="post" action="/portfolio/import-kis" style="margin:0">'
         '<input type="hidden" name="return_tab" value="action">'
         '<button class="ghost" type="submit" title="주문 기능 없이 안전하게 한투 실계좌 국내·미국 보유주식만 불러옵니다">🏦 한투 실계좌 잔고 불러오기</button>'
         '</form>'
     )
-    if holdings:
+    if read_only:
+        port_action_btns = '<span class="tag">🔒 공개 클라우드 개인자산 비공개</span>'
+    elif holdings:
         port_action_btns = (
             kis_import_btn
             + '<form method="post" action="/portfolio/sync" style="margin:0"><input type="hidden" name="return_tab" value="action"><button class="primary" type="submit">🔄 보유종목 현재가 실시간 갱신</button></form>'
@@ -2159,7 +2246,7 @@ def render_action_tab(result: dict[str, Any]) -> str:
       <div class="table-wrap"><table style="min-width:600px"><thead><tr><th>종목</th><th>수량</th><th>매입단가</th><th>현재가</th><th>원화 평가액</th><th>손익</th><th>비중</th><th></th></tr></thead><tbody>{holdings_body}</tbody></table></div>
       {f'<div class="grid-3" style="margin-top:1rem">{stress_html}</div>' if stress_html else ''}
 
-      <details class="drawer">
+      {'' if read_only else f"""<details class="drawer">
         <summary>+ 내 보유 종목 추가하기 (티커 자동 조회 지원)</summary>
         <form class="auto-ticker-form" method="post" action="/portfolio/add">
           <input type="hidden" name="return_tab" value="action">
@@ -2181,12 +2268,12 @@ def render_action_tab(result: dict[str, Any]) -> str:
           </div>
           <div style="margin-top:0.75rem;text-align:right"><button class="primary" type="submit">보유 종목 저장</button></div>
         </form>
-      </details>
+      </details>"""}
     </section>
 
     <section class="partition" id="journal">
       {section_heading('journal-head', '매매일지 & 매매습관 코치', coach.get('summary', '진입 이유와 손절가를 기록해 반복되는 실수를 줄이세요.'), 'journal')}
-      <details class="drawer" style="margin-top:0;margin-bottom:0.9rem">
+      {'' if read_only else f"""<details class="drawer" style="margin-top:0;margin-bottom:0.9rem">
         <summary>+ 새 매매일지 기록하기</summary>
         <form class="auto-ticker-form" method="post" action="/journal/add">
           <input type="hidden" name="return_tab" value="action">
@@ -2210,7 +2297,7 @@ def render_action_tab(result: dict[str, Any]) -> str:
           </div>
           <div style="margin-top:0.75rem;text-align:right"><button class="primary" type="submit">매매일지 저장</button></div>
         </form>
-      </details>
+      </details>"""}
       <div class="table-wrap"><table style="min-width:560px"><thead><tr><th>일자</th><th>종목</th><th>구분</th><th>가격·수량</th><th>결과</th><th>복기 교훈</th><th></th></tr></thead><tbody>{journal_body}</tbody></table></div>
     </section>
     """
@@ -2228,7 +2315,7 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
     ai_provider_used = synthesis.get("ai_provider", "")
 
     theme_chips = "".join(
-        f'<button type="button" class="chip" data-theme-filter="{esc(t.get("id"))}">{esc(t.get("icon"))} {esc(t.get("title", "").split("·")[0].strip())} ({t.get("article_count", 0)})</button>'
+        f'<button type="button" class="chip" data-theme-filter="{esc(t.get("id"))}">{esc(t.get("icon"))} {esc(t.get("title", "").split("·")[0].strip())} ({t.get("issue_count", 0)}개 이슈)</button>'
         for t in themes
     )
 
@@ -2277,7 +2364,7 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
                     <b class="tag {esc(t.get('tone', 'caution'))}">{esc(t.get('verdict'))}</b>
                     {ai_badge}
                   </div>
-                  <p style="font-size:0.85rem;color:var(--muted);margin-top:0.15rem">{esc(t.get('subtitle'))} · 관련 기사 {t.get('article_count', 0)}건 (우호 {t.get('supportive_count', 0)} / 주의 {t.get('caution_count', 0)})</p>
+                  <p style="font-size:0.85rem;color:var(--muted);margin-top:0.15rem">{esc(t.get('subtitle'))} · 고유 이슈 {t.get('issue_count', 0)}개 (원문 기사 {t.get('article_count', 0)}건 통합 · 우호 {t.get('supportive_count', 0)} / 주의 {t.get('caution_count', 0)})</p>
                 </div>
                 <div style="display:flex;gap:0.3rem;flex-wrap:wrap">{kw_html}</div>
               </div>
@@ -2306,7 +2393,7 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
         tkr = r.get("ticker", "")
         who = "🇺🇸 미국 거시" if tkr == "거시" else stock_ko_label(tkr, r.get("name"))
         ev_list.append(
-            f"<tr><td><strong>{esc(r.get('date'))}</strong> {dday_badge(r.get('date'))}</td><td><strong>{esc(who)}</strong></td><td><b class='tag {tone_class(r.get('urgency'))}'>{esc(r.get('type'))}</b></td><td>{imp_cell}</td></tr>"
+            f"<tr><td class='nowrap-cell'><strong>{esc(r.get('date'))}</strong> {dday_badge(r.get('date'))}</td><td class='nowrap-cell'><strong>{esc(who)}</strong></td><td class='nowrap-cell'><b class='tag {tone_class(r.get('urgency'))}'>{esc(r.get('type'))}</b></td><td>{imp_cell}</td></tr>"
         )
     event_rows = "".join(ev_list) or "<tr><td colspan='4'>예정된 일정이 없습니다.</td></tr>"
 
@@ -2380,54 +2467,38 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
         for r in refresh.get("steps", [])
     )
 
-    return f"""
-    <section class="partition" id="news">
-      {section_heading('news-head', '분야별 뉴스 전수 분석 & 종합의견 브리핑', f'수집된 기사 {total_articles}건을 하나씩 대조해 중복 기사({dup_collapsed}건)를 걷어내고, 6대 주제별 핵심 쟁점과 투자 종합의견으로 정리했습니다.', 'news_flow')}
-
-      <div class="news-editorial-banner">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.4rem">
-          <strong style="font-size:1.08rem">📰 {esc(synthesis.get('overall_title', '오늘의 뉴스 총괄 의견'))}</strong>
-          <div style="display:flex;gap:0.4rem;align-items:center">
-            <span class="tag {esc(synthesis.get('overall_tone', 'caution'))}">{f'✨ {esc(ai_provider_used)} 구동 중' if ai_provider_used else '내장 전수판독 종합엔진 구동 중'}</span>
-            <form method="post" action="/ai-analysis/update" style="margin:0">
-              <input type="hidden" name="return_tab" value="news">
-              <button type="submit" class="ghost" style="padding:0.25rem 0.65rem;font-size:0.8rem">✨ AI 종합의견 갱신</button>
-            </form>
-          </div>
-        </div>
-        <p style="font-size:0.95rem;color:var(--ink)">{esc(synthesis.get('overall_opinion', ''))}</p>
+    read_only = bool(result.get("_read_only"))
+    public_cloud = bool(result.get("_public_cloud"))
+    ai_refresh_btn = (
+        ""
+        if read_only
+        else '<form method="post" action="/ai-analysis/update" style="margin:0"><input type="hidden" name="return_tab" value="news"><button type="submit" class="ghost" style="padding:0.25rem 0.65rem;font-size:0.8rem">✨ AI 종합의견 갱신</button></form>'
+    )
+    settings_section_html = (
+        f"""
+    <section class="partition" id="settings">
+      {section_heading('quality', f"데이터 신뢰도 검수 ({fmt(quality.get('score'), 1)}점 · {quality.get('grade', '-')})", '공개 클라우드 열람판에서는 데이터 완전성 요약만 제공하며, API 키·계좌·개인 운영 설정은 비공개로 보호됩니다.', 'quality_score')}
+      <p class="mobile-scroll-hint">↔ 표를 좌우로 밀어 수집률과 갱신 시각을 확인하세요</p>
+      <div class="table-wrap" style="margin-bottom:0.8rem">
+        <table style="min-width:520px"><thead><tr><th>데이터 영역</th><th>상태</th><th>수집률 {help_button('completeness', '수집률 설명')}</th><th>신뢰 점수</th><th>최근 갱신</th></tr></thead><tbody>{quality_rows}</tbody></table>
       </div>
-
-      <div class="filter-bar">
-        <div class="chip-group">
-          <button type="button" class="chip on" data-theme-filter="ALL">전체 분야 ({len(themes)})</button>
-          {theme_chips}
-        </div>
-        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;max-width:100%">
-          <small id="news-visible-count" style="color:var(--muted);font-weight:700">{len(themes)}개 분류 브리핑 표시 중</small>
-          <input type="search" id="news-search" placeholder="주제·종목 키워드 검색..." style="width:210px;max-width:100%">
-        </div>
-      </div>
-
-      <div class="theme-synthesis-grid">{''.join(theme_cards_html) or '<p style="color:var(--muted)">분석할 뉴스가 없습니다.</p>'}</div>
+      <div class="glossary-item"><strong>🔒 클라우드 보안·프라이버시 보호 적용됨</strong><p>스마트폰 공개 발행본에는 API 인증키, 텔레그램 설정, 개인 계좌 잔고 및 내부 스케줄러 운영 정보가 일절 노출되지 않습니다.</p></div>
     </section>
-
-    <section class="partition" id="events">
-      {section_heading('events-head', '다가오는 실적·경제지표 및 주요 공시 일정 (중복 제거됨)', '앞으로 예정된 일정이 맨 위에 표시되며, 반복되는 단순 임원 지분·내부거래 공시는 자동으로 압축했습니다.', 'events')}
-      <div class="table-wrap"><table style="min-width:540px"><thead><tr><th>일자</th><th>대상</th><th>구분</th><th>핵심 내용 및 공시 원문</th></tr></thead><tbody>{event_rows}</tbody></table></div>
-    </section>
-
+    """
+        if public_cloud
+        else f"""
     <section class="partition" id="settings">
       <div id="api-save-notice" hidden style="margin-bottom:0.9rem;padding:0.85rem 1.05rem;background:var(--good-bg);border:1.5px solid var(--good-line);border-radius:12px;color:var(--good);font-weight:700">
         ✅ API 키 설정이 안전하게 암호화 저장되었고 실제 연결 상태까지 즉시 확인했습니다! 아래 '🔌 API 실제 연결 진단' 표에서 Google Gemini 연결 결과를 확인하세요.
       </div>
       {section_heading('quality', f"데이터 신뢰도 검수 ({fmt(quality.get('score'), 1)}점 · {quality.get('grade', '-')}) & Gemini·API 연결 관리", 'API 실제 연결 진단, Google Gemini 키 저장, 자동 수집 예약을 한곳에서 관리합니다.', 'quality_score')}
 
+      <p class="mobile-scroll-hint">↔ 표를 좌우로 밀어 수집률과 갱신 시각을 확인하세요</p>
       <div class="table-wrap" style="margin-bottom:1rem">
         <table style="min-width:520px"><thead><tr><th>데이터 영역</th><th>상태</th><th>수집률 {help_button('completeness', '수집률 설명')}</th><th>신뢰 점수</th><th>최근 갱신</th></tr></thead><tbody>{quality_rows}</tbody></table>
       </div>
 
-      <details class="drawer" open>
+      <details class="drawer">
         <summary>🔌 API 실제 연결 진단 ({diagnostics.get('usable_count', 0)}/{diagnostics.get('configured_count', 0)}개 정상 작동 중)</summary>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;flex-wrap:wrap;gap:0.5rem">
           <span style="font-size:0.9rem;color:var(--muted)">API 실제 연결 진단 {help_button('api_diagnostics', '진단 설명')}: 필수 권장 연동 {diagnostics.get('required_usable_count', 0)}/{diagnostics.get('required_count', 4)} 정상</span>
@@ -2533,6 +2604,51 @@ def render_news_and_settings_tab(result: dict[str, Any]) -> str:
         <button id="opensource-export-button" type="button" class="ghost" style="font-size:0.82rem;padding:0.32rem 0.65rem">CSV 백업 갱신</button>
       </div>
     </section>
+    """
+    )
+
+    return f"""
+    <section class="partition" id="news">
+      {section_heading('news-head', '분야별 뉴스 전수 분석 & 종합의견 브리핑', f'원문 기사 {total_articles}건을 전수 대조해 중복 기사({dup_collapsed}건)를 하나로 묶고, 고유 핵심 이슈 {unique_issues}개를 6대 분야별 투자 종합의견으로 정리했습니다.', 'news_flow')}
+
+      <div class="news-editorial-banner">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.6rem;flex-wrap:wrap;margin-bottom:0.4rem">
+          <strong style="font-size:1.08rem">📰 {esc(synthesis.get('overall_title', '오늘의 뉴스 총괄 의견'))}</strong>
+          <div style="display:flex;gap:0.4rem;align-items:center">
+            <span class="tag {esc(synthesis.get('overall_tone', 'caution'))}">{f'✨ {esc(ai_provider_used)} 구동 중' if ai_provider_used else '내장 전수판독 종합엔진 구동 중'}</span>
+            {ai_refresh_btn}
+          </div>
+        </div>
+        <p style="font-size:0.95rem;color:var(--ink)">{esc(synthesis.get('overall_opinion', ''))}</p>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group">
+          <button type="button" class="chip on" data-theme-filter="ALL">전체 분야 ({unique_issues}개 이슈)</button>
+          {theme_chips}
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;max-width:100%">
+          <small id="news-visible-count" style="color:var(--muted);font-weight:700">{len(themes)}개 분류 브리핑 표시 중</small>
+          <input type="search" id="news-search" placeholder="주제·종목 키워드 검색..." style="width:210px;max-width:100%">
+        </div>
+      </div>
+
+      <div id="news-empty-guide" hidden class="glossary-item" style="text-align:center;margin-bottom:1rem">
+        <strong>🔍 입력하신 검색어와 일치하는 뉴스 분야가 없습니다.</strong>
+        <p style="margin:0.3rem 0 0.6rem">철자를 확인하거나 아래 버튼을 눌러 전체 6대 분야 종합의견을 다시 확인해 보세요.</p>
+        <button type="button" class="ghost" id="news-reset-filter">전체 뉴스 필터 초기화</button>
+      </div>
+
+      <div class="theme-synthesis-grid">{''.join(theme_cards_html) or '<p style="color:var(--muted)">분석할 뉴스가 없습니다.</p>'}</div>
+    </section>
+
+    <section class="partition" id="events">
+      {section_heading('events-head', '다가오는 실적·경제지표 및 주요 공시 일정 (중복 제거됨)', '앞으로 예정된 일정이 맨 위에 표시되며, 반복되는 단순 임원 지분·내부거래 공시는 자동으로 압축했습니다.', 'events')}
+      <p class="mobile-scroll-hint">↔ 표를 좌우로 밀어 핵심 내용과 공시 원문 링크를 확인하세요</p>
+      <div class="table-wrap"><table class="events-table" style="min-width:540px"><thead><tr><th>일자</th><th>대상</th><th>구분</th><th>핵심 내용 및 공시 원문</th></tr></thead><tbody>{event_rows}</tbody></table></div>
+    </section>
+
+    {settings_section_html}
     """
 
 
@@ -2661,14 +2777,16 @@ def industry_data() -> dict:
 
 
 def render_dashboard(
+    result: dict[str, Any] | None = None,
     mobile_standalone: bool = False,
     industry_href: str = "/industry",
     pwa_relative: bool = False,
     public_cloud: bool = False,
 ) -> str:
-    result = load_analysis()
+    result = dict(result) if isinstance(result, dict) else dict(load_analysis())
+    result["_read_only"] = bool(mobile_standalone or public_cloud)
+    result["_public_cloud"] = bool(public_cloud)
     if public_cloud:
-        result = dict(result)
         result["portfolio_analysis"] = {
             "holdings": [],
             "total_value": 0.0,
@@ -2703,9 +2821,9 @@ def render_dashboard(
         else f'<link rel="manifest" href="{manifest_href}"><link rel="icon" href="{icon_href}" type="image/svg+xml"><link rel="apple-touch-icon" href="{icon_href}">'
     )
     quick_right = (
-        '<span class="status-pill">📱 스마트폰 독립 열람판 (API 키 미포함 · 오프라인 안전)</span>'
+        '<span class="status-pill hide-mobile">📱 스마트폰 독립 열람판 (API 키 미포함 · 오프라인 안전)</span>'
         if mobile_standalone
-        else '<div style="display:flex;gap:0.45rem;flex-wrap:wrap"><button type="button" class="ghost trigger-quick-refresh-btn" id="quick-refresh-button" title="무료 API 한도 소모 없이 현재가·외인/기관 수급·36대 주도주 발굴·포트폴리오를 약 5초 만에 동시 최신화합니다">⚡ 시세·수급 5초 갱신</button><button type="button" class="primary trigger-refresh-btn" id="refresh-button">🔄 전체 정보 새로고침</button><a class="button" href="/download/excel">📥 한글 엑셀</a><button type="button" class="open-mobile-guide">📱 핸드폰으로 보기</button></div>'
+        else '<div class="quick-right-wrap" style="display:flex;gap:0.45rem;flex-wrap:wrap"><button type="button" class="ghost trigger-quick-refresh-btn" id="quick-refresh-button" title="무료 API 한도 소모 없이 현재가·외인/기관 수급·36대 주도주 발굴·포트폴리오를 약 5초 만에 동시 최신화합니다">⚡ 시세·수급 5초 갱신</button><button type="button" class="primary trigger-refresh-btn" id="refresh-button">🔄 전체 정보 새로고침</button><a class="button" href="/download/excel">📥 한글 엑셀</a><button type="button" class="open-mobile-guide">📱 핸드폰으로 보기</button></div>'
     )
 
     news_tab_html = render_news_and_settings_tab(result)
@@ -2740,10 +2858,11 @@ def render_dashboard(
         <div class="brand-icon" aria-hidden="true">🔭</div>
         <div>
           <h1>장기 투자 전망 &amp; 시나리오 점검판</h1>
-          <p>복잡한 경제 숫자의 '진짜 의미'와 앞으로 가장 유력한 '미래 시나리오'를 한눈에 보여줍니다 · 기준일 {esc(result.get('as_of'))} (v{APP_VERSION})</p>
+          <p>복잡한 경제 숫자의 '진짜 의미'와 앞으로 가장 유력한 '미래 시나리오'를 한눈에 보여줍니다 · 데이터 기준일 {esc(result.get('as_of'))} (v{APP_VERSION})</p>
         </div>
       </div>
-      <div class="toolbar-group">
+      <button type="button" id="mobile-tools-toggle" class="mobile-tools-toggle" aria-expanded="false">⚙️ 글자·화면·사전</button>
+      <div class="toolbar-group" id="top-toolbar-group">
         <div class="font-controls" role="group" aria-label="글자 크기 조절">
           <button type="button" data-font-btn="md" class="on">가 기본</button>
           <button type="button" data-font-btn="lg">가+ 크게</button>
@@ -2760,11 +2879,11 @@ def render_dashboard(
   <div class="status-strip">
     <div class="status-strip-inner">
       <div class="status-pills">
-        <span class="status-pill"><i class="dot {tone_class(decision_status)}"></i> 현재 운용 판단: <strong>{esc(decision_status)}</strong></span>
-        <span class="status-pill">🌡️ 시장 온도 <strong>{fmt(market.score, 1)}점</strong> ({esc(market.label)})</span>
-        <span class="status-pill">🛡️ 데이터 신뢰도 <strong>{fmt(center.get('quality_score'), 1)}점</strong></span>
+        <span class="status-pill"><i class="dot {tone_class(decision_status)}"></i> <span class="hide-mobile">현재 운용 판단: </span><strong>{esc(decision_status)}</strong></span>
+        <span class="status-pill">🌡️ <span class="hide-mobile">시장 </span>온도 <strong>{fmt(market.score, 1)}점</strong> ({esc(market.label)})</span>
+        <span class="status-pill hide-mobile">🛡️ 데이터 신뢰도 <strong>{fmt(center.get('quality_score'), 1)}점</strong></span>
         <span class="status-pill" id="freshness-age-pill" title="가장 최근 데이터 갱신 경과 시간">⏱️ <strong id="js-elapsed-age">방금 갱신</strong> <small id="js-updated-hm" style="color:var(--muted)">({esc(fresh['updated_hm'])})</small></span>
-        <span class="status-pill">🕒 <strong class="js-refresh-status">{esc(refresh.get('status', '-'))}</strong></span>
+        <span class="status-pill hide-mobile">🕒 <strong class="js-refresh-status">{esc(refresh.get('status', '-'))}</strong></span>
       </div>
       {quick_right}
     </div>
@@ -2815,8 +2934,10 @@ def render_dashboard(
     <button type="button" class="mobile-nav-btn" data-tab-target="stocks"><span class="m-ico">🏆</span><span>산업·종목</span></button>
     <button type="button" class="mobile-nav-btn" data-tab-target="action"><span class="m-ico">💼</span><span>계산·자산</span></button>
     <button type="button" class="mobile-nav-btn" data-tab-target="news"><span class="m-ico">📰</span><span>뉴스의견</span></button>
-    <button type="button" class="mobile-nav-btn open-mobile-guide"><span class="m-ico">📱</span><span>폰연결</span></button>
+    <button type="button" class="mobile-nav-btn modal-nav-trigger open-mobile-guide" title="스마트폰 접속 안내 팝업 열기"><span class="m-ico">📱</span><span>연결안내↗</span></button>
   </nav>
+
+  <button type="button" id="back-to-top-btn" class="back-to-top-btn" hidden aria-label="맨 위로 이동">↑ 맨 위로</button>
 
   {render_glossary_modal()}
   {render_mobile_guide_modal()}

@@ -220,18 +220,31 @@ def annotate_market_regime(groups: dict[str, Any]) -> dict[str, list[dict[str, A
             usable = bool(has_value and observed and not explicitly_invalid and age_days is not None and age_days <= max_age)
             if explicitly_invalid:
                 freshness = status
+                freshness_label = status
             elif not observed:
                 freshness = "관측일 없음"
+                freshness_label = "관측일 없음"
             elif age_days <= max_age:
                 freshness = "최신" if status != "캐시" else "최신 캐시"
+                obs_ymd = str(row.get("last_updated") or "")[:10]
+                obs_md = obs_ymd[5:] if len(obs_ymd) >= 10 else obs_ymd
+                if age_days >= 14:
+                    freshness_label = f"공식 최신 ({int(round(age_days))}일 전 통계)"
+                elif age_days >= 1.5 and obs_md:
+                    freshness_label = f"{freshness} ({obs_md} 기준)"
+                else:
+                    freshness_label = f"{freshness} ({obs_md})" if obs_md else freshness
             elif age_days <= max_age * 2:
                 freshness = "지연"
+                freshness_label = f"지연 ({int(round(age_days))}일 경과)"
             else:
                 freshness = "오래됨"
+                freshness_label = f"오래됨 ({int(round(age_days))}일 경과)"
             row.update(
                 {
                     "usable": usable,
                     "freshness": freshness,
+                    "freshness_label": freshness_label,
                     "age_days": age_days,
                     "max_age_days": max_age,
                 }
@@ -738,7 +751,7 @@ def build_sector_analysis(digest: dict[str, Any], analysis_seed: dict[str, Any] 
             blended_score = min(blended_score, 48.0)
         row["absolute_score"] = round(absolute_score, 1)
         row["score"] = round(blended_score, 1)
-        row["percentile"] = f"{round(blended_score, 1)}%"
+        row["percentile"] = f"{round(blended_score, 1)}점"
         row["view"] = sector_view(blended_score)
         row["action"], row["action_reason"] = sector_rank_action(
             absolute_score,
@@ -1423,13 +1436,28 @@ def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = N
     ) / 3
     kis_supply = (row or {}).get("kis_supply") or {}
     supply_sc = kis_supply.get("supply_score")
+    analyst_dig = (row or {}).get("analyst_digest") or {}
+    buy_pct = analyst_dig.get("buy_pct") if int(analyst_dig.get("total_analysts") or 0) > 0 else None
+    analyst_score: float | None = None
+    analyst_basis = "미수집"
     if row.get("target_upside") is not None and supply_sc is not None:
         analyst_score = (score_high_better(row.get("target_upside"), -15, 35) + safe_float(supply_sc)) / 2
+        analyst_basis = "목표주가 괴리율 + 외인·기관 수급"
     elif supply_sc is not None:
         analyst_score = safe_float(supply_sc)
-    else:
+        analyst_basis = "한투 20일 외인·기관 수급"
+    elif row.get("target_upside") is not None:
         analyst_score = score_high_better(row.get("target_upside"), -15, 35)
-    total = valuation_score * 0.18 + quality_score * 0.24 + growth_score * 0.20 + balance_score * 0.12 + trend_score * 0.16 + analyst_score * 0.10
+        analyst_basis = "월가 목표주가 괴리율"
+    elif buy_pct is not None:
+        analyst_score = clamp_score(30.0 + safe_float(buy_pct) * 0.58)
+        analyst_basis = f"월가 투자의견 컨센서스(매수 {safe_float(buy_pct):.0f}%)"
+
+    if analyst_score is not None:
+        total = valuation_score * 0.18 + quality_score * 0.24 + growth_score * 0.20 + balance_score * 0.12 + trend_score * 0.16 + analyst_score * 0.10
+    else:
+        base_sum = 0.18 + 0.24 + 0.20 + 0.12 + 0.16
+        total = (valuation_score * 0.18 + quality_score * 0.24 + growth_score * 0.20 + balance_score * 0.12 + trend_score * 0.16) / base_sum
     positives: list[str] = []
     risks: list[str] = []
     if kis_supply:
@@ -1461,7 +1489,8 @@ def deep_metric_score(row: dict[str, Any], regulatory: dict[str, Any] | None = N
         "growth_score": round(growth_score, 1),
         "balance_score": round(balance_score, 1),
         "trend_score": round(trend_score, 1),
-        "analyst_score": round(analyst_score, 1),
+        "analyst_score": round(analyst_score, 1) if analyst_score is not None else None,
+        "analyst_basis": analyst_basis,
     }
     return round(max(0, min(100, total)), 1), positives, risks, metrics
 
@@ -1539,7 +1568,22 @@ def build_entry_plan(score: float, deep: dict[str, Any], confidence: float, even
     technicals = deep.get("technicals") or {}
     distance_200 = safe_float(technicals.get("distance_sma200"))
     price = safe_float(deep.get("price"))
+    ticker = str(deep.get("ticker") or "").upper()
+    is_krw = str(deep.get("currency") or "").upper() == "KRW" or ticker.endswith((".KS", ".KQ"))
+
+    def _fmt_p(val: float) -> str:
+        return f"{val:,.0f}원" if is_krw else f"${val:,.2f}"
+
     sma200 = price / (1 + distance_200 / 100) if price and distance_200 > -99 else 0
+    hist_closes = [
+        safe_float(pt.get("close"))
+        for pt in (technicals.get("price_history") or [])[-60:]
+        if isinstance(pt, dict) and safe_float(pt.get("close")) > 0
+    ]
+    recent_support = min(hist_closes) if hist_closes else (price * 0.92 if price else 0.0)
+    if price and recent_support >= price * 0.985:
+        recent_support = price * 0.93
+
     if event_days is not None and 0 <= event_days <= 7:
         action = "실적 확인 후 판단"
         entry = "실적 발표가 7일 이내입니다. 발표 전 신규 진입은 평소 계획 비중의 절반 이하로 제한합니다."
@@ -1548,7 +1592,11 @@ def build_entry_plan(score: float, deep: dict[str, Any], confidence: float, even
         entry = "초기 30%, 조정 확인 30%, 실적·추세 재확인 후 40%로 나누어 접근합니다."
     elif score >= 62 and confidence >= 65 and distance_200 <= 25:
         action = "소규모 탐색 진입"
-        entry = "계획 비중의 20~30%만 먼저 진입하고 다음 실적 또는 50일선 지지 여부를 확인합니다."
+        entry = (
+            "주가가 장기 평균선 아래 조정권에 있어 계획 비중의 20~30%만 분할 탐색하고 바닥 지지 및 실적 유지를 확인합니다."
+            if distance_200 < 0
+            else "계획 비중의 20~30%만 먼저 진입하고 다음 실적 또는 50일선 지지 여부를 확인합니다."
+        )
     elif distance_200 > 25:
         action = "추격매수 보류"
         entry = "200일선 이격이 커 가격 부담이 높습니다. 가격 조정이나 이익 추정치 상향을 기다립니다."
@@ -1557,10 +1605,14 @@ def build_entry_plan(score: float, deep: dict[str, Any], confidence: float, even
         entry = "재무·추세·뉴스 중 두 가지 이상이 개선될 때까지 관찰합니다."
     else:
         action = "관찰 유지"
-        entry = "점수와 데이터 신뢰도가 충분히 개선되는지 확인한 뒤 분할 진입을 검토합니다."
-    invalidation_parts = ["다음 실적에서 매출 또는 이익 가이던스가 하향될 때"]
-    if sma200:
-        invalidation_parts.append(f"종가가 추정 200일선 {sma200:,.2f} 아래에서 연속 약세를 보일 때")
+        entry = "점수와 추세 회복 신호가 확인될 때까지 관찰하며 분할 진입 가격대를 대기합니다."
+
+    invalidation_parts = ["다음 분기 실적에서 매출·영업이익 가이던스가 하향될 때"]
+    if sma200 and price:
+        if distance_200 >= 0:
+            invalidation_parts.append(f"종가가 200일 장기 평균선({_fmt_p(sma200)}) 아래로 하향 이탈해 연속 약세를 보일 때")
+        elif recent_support > 0:
+            invalidation_parts.append(f"200일선({_fmt_p(sma200)}) 회복에 실패한 채 최근 60일 지지 저점({_fmt_p(recent_support)})을 종가로 이탈할 때")
     if deep.get("target_mean_price"):
         invalidation_parts.append("현재가가 목표가에 근접했는데 이익 추정치가 따라오지 못할 때")
     return {
@@ -1600,28 +1652,32 @@ def build_equity_research(
         deep_score, deep_positives, deep_risks, deep_metrics = deep_metric_score(deep, regulatory)
         filing_score, filing_positives, filing_risks, filing_metrics = regulatory_metric_score(regulatory)
         news_score = clamp_score(50 + (supportive - caution) * 10)
+        has_analyst = deep_metrics.get("analyst_score") is not None
         components = {
             "밸류에이션": safe_float(deep_metrics.get("valuation_score", stock.get("valuation", 50))),
             "사업 품질": safe_float(deep_metrics.get("quality_score", stock.get("quality", 50))),
             "성장성": safe_float(deep_metrics.get("growth_score", 50)),
             "재무 건전성": round((safe_float(deep_metrics.get("balance_score", 50)) + filing_score) / 2, 1),
             "가격 추세": safe_float(deep_metrics.get("trend_score", stock.get("trend", 50))),
-            "애널리스트": safe_float(deep_metrics.get("analyst_score", 50)),
+            "수급/컨센서스": safe_float(deep_metrics.get("analyst_score")) if has_analyst else 0.0,
             "뉴스/공시": news_score,
             "섹터 환경": sector_score,
             "시장 환경": safe_float(market.score),
         }
-        weights = {
+        raw_weights = {
             "밸류에이션": 0.15,
             "사업 품질": 0.16,
             "성장성": 0.15,
             "재무 건전성": 0.12,
             "가격 추세": 0.12,
-            "애널리스트": 0.07,
+            "수급/컨센서스": 0.07 if has_analyst else 0.0,
             "뉴스/공시": 0.08,
             "섹터 환경": 0.08,
             "시장 환경": 0.07,
         }
+        w_sum = sum(raw_weights.values()) or 1.0
+        weights = {k_w: v_w / w_sum for k_w, v_w in raw_weights.items() if v_w > 0}
+        components = {k_c: v_c for k_c, v_c in components.items() if k_c in weights}
         research_score = round(sum(components[key] * weight for key, weight in weights.items()), 1)
         available_fields = [
             deep.get("forward_pe"),

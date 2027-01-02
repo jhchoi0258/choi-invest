@@ -337,13 +337,13 @@ def run_historical_backtest() -> dict[str, Any]:
     regime_spread_3m = round(float(bull_b.get("blend_avg_3m", 0.0)) - float(def_b.get("blend_avg_3m", 0.0)), 2)
     win_spread_3m = round(float(bull_b.get("sp500_win_3m", 0.0)) - float(def_b.get("sp500_win_3m", 0.0)), 1)
 
+    forward_sample_weeks = sum(int(b.get("sample_weeks", 0)) for b in buckets_out)
     summary_ko = (
-        f"최근 약 10년({aligned_weeks[warmup]} ~ {aligned_weeks[-1]}, 총 {len(bh_rets)}주) 실제 한·미 시장 데이터를 미래 참조 0% 및 "
-        f"비중 변경 시 거래비용(편도 0.15% · 총 {rebalance_count}회 리밸런싱, 누적 비용 {cumulative_fee_pct:.2f}%p) 차감 기준으로 검증한 결과, "
-        f"시장 온도 우호 구간(60점↑) 진입 시 3개월 후 S&P500 상승 승률은 {bull_b.get('sp500_win_3m', 0):.1f}%로 "
-        f"방어 구간 승률({def_b.get('sp500_win_3m', 0):.1f}%) 대비 안정성이 뚜렷하게 높았습니다(승률 {win_spread_3m:+.1f}%p). "
-        f"수수료·슬리피지를 모두 공제한 뒤에도 단순 100% 보유 대비 최대 계좌 낙폭(MDD)을 "
-        f"{bh_stats['mdd_pct']}% → {strat_stats['mdd_pct']}%로 {mdd_reduction_pct}%p 방어하고 위험 대비 효율(샤프 {bh_stats['sharpe']} → {strat_stats['sharpe']}, 칼마 {bh_stats['calmar']} → {strat_stats['calmar']})을 개선했습니다."
+        f"최근 약 10년({aligned_weeks[warmup]} ~ {aligned_weeks[-1]}, 주간 누적 시뮬레이션 {len(bh_rets)}주 · 3개월 선행 수익률 확정 표본 {forward_sample_weeks}주, 최근 12주는 3개월 미도래 제외) "
+        f"사후 수정이 없는 한·미 시장 종가 6종을 사용해 거래비용(편도 0.15% · 총 {rebalance_count}회 리밸런싱, 누적 비용 {cumulative_fee_pct:.2f}%p 차감) 및 대기 현금 이자(연 2.4%) 기준으로 검증했습니다. "
+        f"이 전략의 핵심 가치는 단순 수익률 예측이 아니라 폭락장 계좌 생존력으로, 단순 100% 보유 대비 10년 최대 계좌 낙폭(MDD)을 "
+        f"{bh_stats['mdd_pct']}% → {strat_stats['mdd_pct']}%로 {mdd_reduction_pct}%p 줄이고 위험 대비 효율(샤프 {bh_stats['sharpe']} → {strat_stats['sharpe']}, 칼마 {bh_stats['calmar']} → {strat_stats['calmar']})을 개선했습니다. "
+        f"(우호 구간 S&P500 3개월 상승 승률 {bull_b.get('sp500_win_3m', 0):.1f}% vs 방어 구간 {def_b.get('sp500_win_3m', 0):.1f}%, 급락 바닥 반등 구간이 일부 포함되므로 방어 구간의 목적은 변동성·최대낙폭 방어에 있습니다.)"
     )
 
     weekly_series = [
@@ -418,10 +418,12 @@ def run_historical_backtest() -> dict[str, Any]:
         "period_start": aligned_weeks[warmup],
         "period_end": aligned_weeks[-1],
         "evaluated_weeks": len(bh_rets),
+        "forward_sample_weeks": forward_sample_weeks,
         "transaction_cost_bps": 15,
+        "cash_yield_pct": 2.4,
         "rebalance_count": rebalance_count,
         "cumulative_fee_pct": round(cumulative_fee_pct, 2),
-        "methodology": "주간 워크포워드(미래 참조 0%) · 비중 조절 시 매매수수료/슬리피지(편도 0.15%) 실차감 · 한·미 50:50(S&P500·KOSPI) 6축 복원",
+        "methodology": "주간 워크포워드(사후 수정 없는 시장 종가 6종 · 미래 참조 없음) · 매매비용(편도 0.15%) 차감 · 현금 연 2.4% 반영(지수 가격 기준, 배당·세금 별도)",
         "buckets": buckets_out,
         "buy_and_hold": bh_stats,
         "regime_strategy": strat_stats,

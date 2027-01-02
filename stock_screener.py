@@ -134,6 +134,7 @@ def _scan_one(
     foreign_20d = None
     inst_20d = None
 
+    per_label = "PER"
     if market == "Korea" and has_kis:
         try:
             import kis_connector
@@ -143,6 +144,7 @@ def _scan_one(
                 price = float(kq["price"])
             per_val = kq.get("per")
             pbr_val = kq.get("pbr")
+            per_label = "실적 PER"
             flow = kis_connector.domestic_investor_flow(ticker, kq)
             if flow:
                 supply_score = float(flow.get("supply_score") or 52.0)
@@ -153,7 +155,7 @@ def _scan_one(
         except Exception:
             pass
     else:
-        # US stocks: enrich live price + PER/PBR via KIS overseas_price_detail (or deep_research fallback)
+        # US stocks: enrich live price + PER/PBR via KIS overseas_price_detail, synchronized with deep_research when watched
         if market == "US" and has_kis:
             try:
                 import kis_connector
@@ -163,15 +165,18 @@ def _scan_one(
                     price = float(uq["price"])
                 per_val = uq.get("per")
                 pbr_val = uq.get("pbr")
+                per_label = "실적 PER"
             except Exception:
                 pass
-        if (per_val is None or pbr_val is None) and deep_val_cache and ticker.upper() in deep_val_cache:
+        if deep_val_cache and ticker.upper() in deep_val_cache:
             d_row = deep_val_cache[ticker.upper()]
-            if per_val is None and d_row.get("forward_pe"):
-                per_val = round(float(d_row["forward_pe"]), 2)
-            elif per_val is None and d_row.get("trailing_pe"):
+            if d_row.get("trailing_pe"):
                 per_val = round(float(d_row["trailing_pe"]), 2)
-            if pbr_val is None and d_row.get("price_to_book"):
+                per_label = "실적 PER"
+            elif per_val is None and d_row.get("forward_pe"):
+                per_val = round(float(d_row["forward_pe"]), 2)
+                per_label = "예상 PER"
+            if d_row.get("price_to_book"):
                 pbr_val = round(float(d_row["price_to_book"]), 2)
 
         # Volume-confirmed price trend proxy when institutional daily flow isn't applicable (US)
@@ -245,7 +250,7 @@ def _scan_one(
     if supply_detail:
         reason_parts.append(supply_detail)
     if per_val:
-        reason_parts.append(f"PER {per_val:.1f}배" + (f"·PBR {pbr_val:.2f}배" if pbr_val else ""))
+        reason_parts.append(f"{per_label} {per_val:.1f}배" + (f"·PBR {pbr_val:.2f}배" if pbr_val else ""))
     elif pbr_val:
         reason_parts.append(f"PBR {pbr_val:.2f}배")
     if rsi14:
@@ -265,6 +270,7 @@ def _scan_one(
         "range_position_52w": round(pos_52w, 1),
         "rsi14": rsi14,
         "per": per_val,
+        "per_label": per_label,
         "pbr": pbr_val,
         "foreign_20d_eok": foreign_20d,
         "inst_20d_eok": inst_20d,
@@ -339,8 +345,8 @@ def run_stock_screener(sector_analysis: list[dict[str, Any]] | None = None) -> d
             except Exception as exc:
                 errors.append(f"{tkr}: {exc}")
 
-    # Prioritize actionable positive picks ahead of overheated/wait-and-see items at equal/near scores
-    items.sort(key=lambda r: (1 if r["signal_tone"] == "positive" else 0, r["discovery_score"]), reverse=True)
+    # Sort strictly by timing/discovery score descending so #1..#36 rank numbers never invert
+    items.sort(key=lambda r: (r["discovery_score"], 1 if r["signal_tone"] == "positive" else 0), reverse=True)
     for rank_idx, row in enumerate(items, start=1):
         row["rank"] = rank_idx
 

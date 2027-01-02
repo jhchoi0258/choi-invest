@@ -1,16 +1,16 @@
 {
   "summary": {
-    "generated_at": "2027-01-02T03:59:03.420147+00:00",
-    "item_count": 511,
-    "usable_item_count": 511,
+    "generated_at": "2027-01-02T07:10:23.164528+00:00",
+    "item_count": 512,
+    "usable_item_count": 512,
     "advisory_item_count": 0,
-    "average_impact_score": 58.4,
-    "supportive_count": 44,
-    "caution_count": 64,
-    "neutral_count": 403,
-    "directional_count": 108,
-    "directional_breadth": -18.5,
-    "news_direction_score": 43.5,
+    "average_impact_score": 58.6,
+    "supportive_count": 41,
+    "caution_count": 73,
+    "neutral_count": 398,
+    "directional_count": 114,
+    "directional_breadth": -28.1,
+    "news_direction_score": 40.2,
     "source_count": 40,
     "successful_source_count": 40,
     "expected_source_count": 35,
@@ -20,11 +20,11 @@
     "collection_errors": [],
     "label": "뉴스 흐름 소폭 주의",
     "analysis_method": "키워드 방향·영향도 분리 + 출처 커버리지",
-    "analysis": "방향성이 확인된 기사 108건 중 우호 44건, 주의 64건입니다. 방향 폭은 -18.5%이고 뉴스 방향점수는 43.5점입니다. 기사 수 자체보다 출처 신뢰도와 실제 이익 추정치·공시 변화로 이어지는지 확인해야 합니다.",
+    "analysis": "방향성이 확인된 기사 114건 중 우호 41건, 주의 73건입니다. 방향 폭은 -28.1%이고 뉴스 방향점수는 40.2점입니다. 기사 수 자체보다 출처 신뢰도와 실제 이익 추정치·공시 변화로 이어지는지 확인해야 합니다.",
     "top_titles": [
       "[5대 금융회장 전망] \"4% 성장, AI 투자에 달렸다... 코스피 최고 9000대\"",
       "5대 금융지주 회장 \"올해 코스피 9,000도 가능…AI 투자 속도가 변수\"",
-      "美 증시 4년 연속 상승…2027년 ‘AI 거품론’ 시험대"
+      "[주간증시전망] 코스피, 연초 반등 시험대…美 추가 긴축·반도체 변수..."
     ]
   },
   "items": [
@@ -51,18 +51,6 @@
       "stance": "우호",
       "reason": "risk_on:완화, risk_on:상승, risk_off:둔화, long_term:ai, long_term:AI",
       "summary": "이재근 KB금융지주 회장과 임종룡 우리금융지주 회장이 나란히 4% 안팎을 제시해 한국은행 전망치(4.1%)에... 임 회장은 \"에너지 가격 상승 압력 완화와 원/달러 환율 안정에 따른 수입 물가 부담 경감으로 오름세가 둔화할..."
-    },
-    {
-      "source": "Naver News: 미국 증시",
-      "category": "global",
-      "title": "美 증시 4년 연속 상승…2027년 ‘AI 거품론’ 시험대",
-      "url": "https://www.kbmaeil.com/article/20270101500032",
-      "published": "2026-12-31T22:10:00+00:00",
-      "credibility": 4,
-      "impact_score": 90,
-      "stance": "주의",
-      "reason": "risk_on:금리 인하, risk_on:상승, risk_off:거품, risk_off:약세, risk_off:둔화, long_term:ai, long_term:AI",
-      "summary": "2026년 뉴욕증시 상승폭 둔화…연말 85년 만의 이례적 약세 지난해 연간 상승률은 S&P500지수가 6%, 나스닥종... 미국 연방준비제도(Fed·연준)의 통화정책도 주요 변수다. 지난해 연초 금리 인하 기대와 달리 인플레이션..."
     },
     {
       "source": "Naver News: 한국 증시",
@@ -99,6 +87,18 @@
       "stance": "주의",
       "reason": "risk_on:상승, risk_off:금리 인상, risk_off:하락, long_term:반도체",
       "summary": "따른 달러 공급 확대와 한국은행의 기준금리 인상에 힘입어 상승세를 나타냈다. 1일 국제금융시장에... 지난해 마지막 거래일 원·달러 환율은 1325.9원으로 2025년 말(1439원)보다 113.1원 하락했다. 달러 대비 원화 가치는..."
+    },
+    {
+      "source": "Naver News: 한국 매크로",
+      "category": "macro",
+      "title": "[美이란재공습] 하나증권 \"전쟁보단 국제유가 상승기간이 중요\"",
+      "url": "https://www.edaily.co.kr/News/Read?newsId=01403846648593784&mediaCodeNo=257&utm_source=naver&utm_medium=referral&utm_campaign=news_syndication&utm_content=original_article",
+      "published": "2027-01-02T05:14:00+00:00",
+      "credibility": 4,
+      "impact_score": 82,
+      "stance": "주의",
+      "reason": "risk_on:금리 인하, risk_on:상승, risk_off:침체, risk_off:하향, risk_off:우려, risk_off:외국인 순매도",
+      "summary": "원달러 환율 상승, 외국인 순매도, 한국은행 기준금리 인하 여력 축소 등의 부담이 발생할 수 있다”고... 또 110달러 이상으로 급등하면 스태그플레이션(경기침체 속 물가상승) 우려 확대, EPS 하향 조정, 주식·채권 동반..."
     },
     {
       "source": "Naver News: 미국 증시",
@@ -161,6 +161,42 @@
       "summary": "Investment in AI will continue to rise or the bubble will burst. With climate risks circling too, the threat of a global financial crisis is all too real Analysis: Five charts that underpin the UK economy in 2027 Recession alarm bells started to clang when the US and Israel attacked Iran at the end of February. Anybody who knew anything about the history of the Middle East understood the potential economic consequences of an oil shock – and they had every reason to be worried. The closure of the strait of Hormuz sent the price of crude soaring above $100 a barrel . In the past, a sustained price move of that sort has been enough to derail the global economy. Larry Elliott is a Guardian columnist Continue reading..."
     },
     {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[Weekly IT Report] 메모리 슈퍼사이클의 변곡점: DRAM 상승세 둔화와 NAN...",
+      "url": "https://www.businesskorea.co.kr/news/articleView.html?idxno=285128",
+      "published": "2027-01-02T06:58:00+00:00",
+      "credibility": 4,
+      "impact_score": 78,
+      "stance": "중립",
+      "reason": "risk_on:상승, risk_off:둔화, long_term:ai, long_term:hbm, long_term:반도체, long_term:인공지능, long_term:AI, long_term:HBM",
+      "summary": "인공지능(AI) 인프라 투자 확대에 힘입어 사상 유례없는 호황을 누려온 글로벌 메모리 반도체 산업이 2027년... 앞으로 삼성전자와 SK하이닉스의 실적은 전체 메모리 가격 상승 여부뿐 아니라 HBM과 서버용 메모리의..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "마이크론, 1,720억 달러 공급계약 기반 확보…메모리 가격 둔화에 장기...",
+      "url": "https://www.jemin.com/news/articleView.html?idxno=856907",
+      "published": "2027-01-02T06:46:00+00:00",
+      "credibility": 4,
+      "impact_score": 78,
+      "stance": "중립",
+      "reason": "risk_on:상승, risk_off:둔화, long_term:반도체, long_term:인공지능",
+      "summary": "마이크론이 확보한 대규모 구매 약정은 단기적인 반도체 가격 상승에 의존했던 기존 사업 구조에서 벗어나 중장기 공급 안정성을 강화하는 기반이 될 전망이다. 삼성전자와 SK하이닉스 역시 인공지능용 고부가가치..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "삼성전자 메모리 현물가격 하락에도 실적 자신감…주가 반등 가능성",
+      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519948",
+      "published": "2027-01-02T05:32:00+00:00",
+      "credibility": 4,
+      "impact_score": 78,
+      "stance": "중립",
+      "reason": "risk_on:반등, risk_off:하락, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:데이터센터, long_term:HBM",
+      "summary": "메모리 반도체 현물가격 하락과 중국 고객사의 주문 축소에도 삼성전자의 실적 흐름은 예상보다 견조할... 대표적인 관련 종목은 SK하이닉스다. AI 데이터센터 확산에 따른 HBM 수요 증가가 핵심 성장 동력이다. 삼성전자의..."
+    },
+    {
       "source": "Naver News: 미국 증시",
       "category": "global",
       "title": "[다음주 환율전망] 연준 추가 긴축에 강달러 지속…연초 수급·美 경제지...",
@@ -171,18 +207,6 @@
       "stance": "주의",
       "reason": "risk_off:긴축, risk_off:금리 인상, risk_off:부도",
       "summary": "미국 경제가 견조한 흐름을 유지할 경우 연준의 추가 금리 인상 기대가 강화되면서 달러화 강세를 뒷받침할 수 있다. 미국 증시를 비롯한 글로벌 위험자산 투자심리 회복 여부도 주요 변수다. 최근 뉴욕증시가..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "반도체·조선 '질주', 철강·석유화학 '버티기'…2027년 산업 기상도",
-      "url": "https://www.econovill.com/news/articleView.html?idxno=762499",
-      "published": "2027-01-01T23:00:00+00:00",
-      "credibility": 4,
-      "impact_score": 78,
-      "stance": "우호",
-      "reason": "risk_on:반등, risk_on:상승, long_term:ai, long_term:반도체, long_term:AI, long_term:데이터센터",
-      "summary": "AI 데이터센터 투자 확대에 각종 정보통신기기들도 수혜가 예상되지만, 스마트폰은 부품 가격 상승과 함께 메모리 반도체 공급 제약으로 전체 출하량의 뚜렷한 반등은 어려울 것으로 보인다. 현재 삼성전자, 애플 등..."
     },
     {
       "source": "Naver News: 한국 매크로",
@@ -207,18 +231,6 @@
       "stance": "중립",
       "reason": "risk_on:상승, risk_off:하락, long_term:반도체",
       "summary": "8% 감소 미국증시 주요 지수는 2026년 연간 기준으로 상승했으나 상승률은 최근 몇 년보다 낮아졌다. AP통신에 따르면 S&P500지수는 연간 6.1%, 나스닥종합지수는 5.4%, 다우지수는 3.0% 상승했다. S&P500지수는 4개월..."
-    },
-    {
-      "source": "Naver 종목추적: 엔비디아",
-      "category": "news",
-      "title": "엔비디아 65% 폭락·유가 30달러 경고…낙관론 뒤덮은 월가 '4대 뇌관'",
-      "url": "https://www.mt.co.kr/world/2027/01/02/2027010207401969945",
-      "published": "2027-01-01T22:43:00+00:00",
-      "credibility": 4,
-      "impact_score": 75,
-      "stance": "주의",
-      "reason": "관심종목(NVDA) 맞춤 추적 · risk_on:상승, risk_off:폭락, risk_off:하락, risk_off:경고, risk_off:약세, risk_off:뇌관, long_term:ai, long_term:AI",
-      "summary": "상승하더라도 엔비디아(-65%), 마이크로소프트(-50%), 메타·아마존·알파벳(-45%) 등 빅테크 주가가 40~70% 폭락하면서 지수 전체가 약 20% 하락하는 약세장에 진입할 수 있다는 것이다. 삭소뱅크는 AI 쇼핑 에이전트 간 가격..."
     },
     {
       "source": "Naver News: 코인 유동성",
@@ -259,6 +271,42 @@
     {
       "source": "Naver News: 반도체 AI",
       "category": "news",
+      "title": "[단독] 美 의원, 엔비디아 최대 467억 매도…24%하락 뒤 늑장 공시",
+      "url": "http://www.hansbiz.co.kr/news/articleView.html?idxno=900601",
+      "published": "2027-01-02T06:42:00+00:00",
+      "credibility": 4,
+      "impact_score": 74,
+      "stance": "주의",
+      "reason": "risk_off:하락, long_term:ai, long_term:AI",
+      "summary": "글로벌 빅테크의 자체 AI 칩 개발과 AMD의 시장 확대 움직임은 삼성전자와 SK하이닉스에도 새로운 변수가 될 수 있다. 차세대 고대역폭메모리(HBM4·HBM4E)의 고객사 다변화와 공급망 내 협상력 확보가 향후 양사의..."
+    },
+    {
+      "source": "Naver News: 한국 매크로",
+      "category": "macro",
+      "title": "새해부터 중동發 '고유가 복병'…물가·환율·금리까지 흔든다",
+      "url": "https://www.mt.co.kr/economy/2027/01/02/2027010214295651057",
+      "published": "2027-01-02T06:04:00+00:00",
+      "credibility": 4,
+      "impact_score": 74,
+      "stance": "중립",
+      "reason": "risk_on:상승, risk_off:하락",
+      "summary": "소비자물가 상승률은 월평균 약 0.6%포인트 하락한 것으로 분석됐다. 물가는 기준금리 결정에도 중요한 변수다. 한국은행은 오는 14일 금융통화위원회를 열고 새해 첫 기준금리를 결정한다. 신현송 한은 총재는 물가가..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[신년사] 곽노정 SK하이닉스 사장 “AI가 세상을 바꾸는 속도보다 우리...",
+      "url": "https://www.thepowernews.co.kr/view.php?ud=20270102145158622de3f0aa1be_7",
+      "published": "2027-01-02T05:54:00+00:00",
+      "credibility": 4,
+      "impact_score": 74,
+      "stance": "우호",
+      "reason": "risk_on:상승, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
+      "summary": "반면 삼성전자는 31%에서 40%로 상승할 것으로 내다봤다. SK하이닉스는 지난달 27일 7세대 HBM인 HBM4E 8단 제품... 고객사의 AI 반도체 설계에 최적화한 주문형 HBM 개발도 병행하고 있다. 곽 사장은 시장 경쟁에서 지속적인..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
       "title": "AI 거품? 삼전닉스 영업이익 230조 현실… 100원 팔아 81원 남겼다",
       "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089719",
       "published": "2027-01-02T01:50:00+00:00",
@@ -267,6 +315,18 @@
       "stance": "주의",
       "reason": "risk_off:거품, long_term:ai, long_term:AI",
       "summary": "컨센서스는 삼성전자 603조4882억원, SK하이닉스 463조844억원으로 합쳐 1066조5726억원입니다. 엔비디아는 지난달 1일 GTC에서 차세대 AI 서버 '베라 루빈' 랙을 월 1000대 넘게 출하한다고 밝혔습니다. 랙 한 대에 HBM4가..."
+    },
+    {
+      "source": "Naver News: 미국 증시",
+      "category": "global",
+      "title": "트럼프 새해 벽두 공격에 유가 7% 치솟고 금리 급등 … 증시 또 블랙먼...",
+      "url": "https://biz.newdaily.co.kr/site/data/html/2027/01/02/2027010250017.html",
+      "published": "2027-01-02T01:38:00+00:00",
+      "credibility": 4,
+      "impact_score": 74,
+      "stance": "중립",
+      "reason": "risk_on:상승, risk_off:하락",
+      "summary": "미국 10년물 국채금리는 장중 5.191%까지 치솟았고 30년물도 5.577%까지 상승했다. 뉴욕증시는 다우존스30산업평균지수가 0.88%, 나스닥지수가 0.96% 하락하는 등 3대 지수 모두 나흘 연속 내림세로 지난해 거래를 마감했다...."
     },
     {
       "source": "Naver News: 미국 증시",
@@ -303,18 +363,6 @@
       "stance": "주의",
       "reason": "risk_off:우려, risk_off:약세, long_term:반도체",
       "summary": "전문가·기관 올해 원화값 전망 상반기 1300~1350원 예상 반도체 피크아웃땐 약세 우려 한미 금리차도 원화값에 부담 엔화는 700원대 진입 가능성지난해 달러당 원화값은 어느 때.."
-    },
-    {
-      "source": "Naver News: 한국 매크로",
-      "category": "macro",
-      "title": "트럼프 이란 공습 결정 안 했다… 국제유가 80달러·뉴욕증시 하락",
-      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089625",
-      "published": "2027-01-01T07:20:00+00:00",
-      "credibility": 4,
-      "impact_score": 74,
-      "stance": "중립",
-      "reason": "risk_on:상승, risk_off:하락",
-      "summary": "원/달러 환율은 직전 거래일보다 7.1원 내린 1325.9원에 마감했습니다. 연말 거래가 한산한 가운데... 한국은행은 지난달 31일 이달 소비자물가 상승률이 3% 내외의 높은 오름세를 이어갈 것으로 전망했습니다...."
     },
     {
       "source": "Naver News: 한국 매크로",
@@ -413,6 +461,18 @@
       "summary": "먼저 뉴욕 증시부터 살펴보겠습니다. 연말 마지막 거래일, 중동의 긴장이 다시 고조되면서 국제 유가와 국채 금리가 급등했습니다. 연준의 추가 금리 인상 가능성이 커진 상황에서 유가마저 큰 폭으로 오르자 미국의..."
     },
     {
+      "source": "Naver 종목추적: 엔비디아",
+      "category": "news",
+      "title": "엔비디아 비중 줄이는 영국 블루웨일…AI 투자 무게중심 이동하나",
+      "url": "https://www.jemin.com/news/articleView.html?idxno=856906",
+      "published": "2027-01-02T06:40:00+00:00",
+      "credibility": 4,
+      "impact_score": 73,
+      "stance": "주의",
+      "reason": "관심종목(NVDA) 맞춤 추적 · risk_off:우려, long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI",
+      "summary": "블루웨일캐피털이 엔비디아에 대한 투자 비중을 줄일 계획인 것으로 알려지면서 글로벌 인공지능(AI) 반도체... 특히 SK하이닉스에 대해서는 메모리 공급 과잉과 실적 악화를 둘러싼 시장의 우려에도 불구하고 기업의 이익..."
+    },
+    {
       "source": "Naver 종목추적: SK하이닉스",
       "category": "news",
       "title": "곽노정 SK하이닉스 사장, 신년사서 \"AI가 세상 바꾸는 속도보다 우리의...",
@@ -423,18 +483,6 @@
       "stance": "우호",
       "reason": "관심종목(000660.KS) 맞춤 추적 · risk_on:완화, long_term:ai, long_term:인공지능, long_term:AI",
       "summary": "SK하이닉스 곽노정 CEO (사진=SK하이닉스 제공) 곽노정 SK하이닉스 대표이사 사장이 2027년 새해를 맞아 인공지능... 따른 실적 부담을 완화하는 데에도 도움이 될 수 있다. 고객 맞춤형 제품 개발은 연구개발 비용 증가와 특정..."
-    },
-    {
-      "source": "Finnhub 기업추적: MSFT",
-      "category": "news",
-      "title": "Amazon Was the Only Hyperscaler Stock to Beat the Nasdaq-100 in 2026",
-      "url": "https://finnhub.io/api/news?id=373019e2a125d8c188b49c53454c08cae26bd7744ff28adc4ce98389e3be9d31",
-      "published": "2027-01-01T14:12:37+00:00",
-      "credibility": 4,
-      "impact_score": 73,
-      "stance": "우호",
-      "reason": "관심종목(MSFT) 기업 전용 뉴스 · risk_on:rally, long_term:ai, long_term:AI",
-      "summary": "Four giants poured billions into AI data centers, and only one kept investors smiling. A late-year reversal, a hidden Anthropic windfall, and the deepest cash burn of the group all shaped the outcome. Is the rally built to last?"
     },
     {
       "source": "Naver 종목추적: 마이크로소프트",
@@ -461,7 +509,67 @@
       "summary": "The consensus is optimistic, but some believe a belligerent White House and uncertainty over AI could mean a painful crash for the global economy The coming year will bring steady global growth, disinflation and a soft landing for the AI boom in the US. As the global economy remains relatively resilient, central banks will raise interest rates further and stock markets will climb as corporate profits rise. This is the consensus view from financial experts. But it may not be that simple. After all, as Charles-Henry Monchau, the chief investment officer of Syz Group, points out: “A year ago, few forecasters had the strait of Hormuz closing in their scenarios.” Continue reading..."
     },
     {
-      "source": "Naver News: 한국 증시",
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[재계핫이슈] 삼전닉스 새 리스크…美 AI 데이터센터 40GW 증설에 경고등",
+      "url": "https://www.pennmike.com/news/articleView.html?idxno=135841",
+      "published": "2027-01-02T06:44:00+00:00",
+      "credibility": 4,
+      "impact_score": 70,
+      "stance": "주의",
+      "reason": "risk_off:경고, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:데이터센터, long_term:HBM",
+      "summary": "글로벌 AI 인프라 투자 확대를 전제로 고대역폭메모리(HBM) 등의 생산능력을 확대하고 있는 삼성전자와 SK하이닉스의 새해 경영전략에도 새로운 위험요인이 부상한 셈이다. AI 반도체의 기술적 진화와 수요 증가뿐만..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "'반도체 착시' 갇힌 새, 韓 제조업 위기 골 더 깊어져 … '차이나 웨이브...",
+      "url": "https://biz.newdaily.co.kr/site/data/html/2026/12/31/2026123150055.html",
+      "published": "2027-01-02T06:16:00+00:00",
+      "credibility": 4,
+      "impact_score": 70,
+      "stance": "주의",
+      "reason": "risk_off:위기, long_term:ai, long_term:반도체, long_term:AI",
+      "summary": "삼성전자 역시 내년 상반기 HBM4E 양산을 추진하는 등 차세대 AI 메모리 시장을 둘러싼 경쟁이 본격화하고 있다. 그러나 삼성전자와 SK하이닉스, 미국 마이크론 등 글로벌 메모리 3사의 생산능력 확대와 중국..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "NHN, 200억 적자 딛고 AI로 반전…GPU 사업이 바꾼 기업가치",
+      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519955",
+      "published": "2027-01-02T06:08:00+00:00",
+      "credibility": 4,
+      "impact_score": 70,
+      "stance": "주의",
+      "reason": "risk_off:적자, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:클라우드, long_term:HBM",
+      "summary": "NHN 클라우드가 운영하는 양평 팩토리X는 20MW 규모 시설로 엔비디아의 B200 GPU 7656장을 기반으로 구축됐다.... 삼성전자는 고대역폭메모리(HBM)를 비롯한 AI 반도체 시장 확대와 연결되며, 한미반도체는 HBM 생산에 필요한..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "HBM 공급 부족 다시 오나…SK하이닉스 목표주가 190만원",
+      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519949",
+      "published": "2027-01-02T05:36:00+00:00",
+      "credibility": 4,
+      "impact_score": 70,
+      "stance": "우호",
+      "reason": "risk_on:상승, long_term:hbm, long_term:설비투자, long_term:HBM",
+      "summary": "SK하이닉스의 공급 부족과 가격 상승이 삼성전자 등 경쟁사의 시장 기회로 연결될 가능성도 있다. 다만 관련 기업들의 수혜 강도는 다르다. HBM 장비업체는 실제 설비투자와 장비 발주가 중요하고 소재업체는 고객사의..."
+    },
+    {
+      "source": "한국경제 증권",
+      "category": "market",
+      "title": "\"올해 투자자의 필승 전략 10가지…AI도 거품 아냐\" [BoA 분석]",
+      "url": "https://www.hankyung.com/article/202612313670i",
+      "published": "2027-01-02T04:30:01+00:00",
+      "credibility": 4,
+      "impact_score": 70,
+      "stance": "주의",
+      "reason": "risk_off:거품, long_term:ai, long_term:AI",
+      "summary": ""
+    },
+    {
+      "source": "Naver News: 반도체 AI",
       "category": "news",
       "title": "G20 상승률 1위의 역설…'구천피' 찍고 '오천피'로 마감",
       "url": "https://www.thepublic.kr/news/articleView.html?idxno=334046",
@@ -469,8 +577,8 @@
       "credibility": 4,
       "impact_score": 70,
       "stance": "우호",
-      "reason": "risk_on:상승, long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI",
-      "summary": "인공지능(AI) 열풍을 타고 코스피가 사상 처음 9000선을 돌파했지만, 불과 반년 만에 상승분 대부분을... 삼성전자와 SK하이닉스의 실적 개선 기대가 커지면서 외국인과 기관의 투자 수요가 집중됐고, 반도체 대형주가..."
+      "reason": "risk_on:상승, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:데이터센터, long_term:HBM",
+      "summary": "글로벌 빅테크 기업들이 AI 데이터센터와 인프라 투자를 확대하면서 고대역폭메모리(HBM) 등 메모리 반도체 수요가 급증했다. 삼성전자와 SK하이닉스의 실적 개선 기대가 커지면서 외국인과 기관의 투자 수요가..."
     },
     {
       "source": "Naver News: 반도체 AI",
@@ -495,30 +603,6 @@
       "stance": "주의",
       "reason": "risk_off:조사, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
       "summary": "공급 부족에 따른 메모리 가격 강세가 이어지면서 고대역폭메모리(HBM) 공급을 주도하는 삼성전자와 SK하이닉스의 생산능력 확충 움직임도 이어질 것으로 보인다. 2일 반도체 업계에 따르면, 시장조사업체..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "반도체 주도력 굳건…전력·로봇 기대주",
-      "url": "https://www.mk.co.kr/article/12242071",
-      "published": "2027-01-02T01:01:00+00:00",
-      "credibility": 4,
-      "impact_score": 70,
-      "stance": "주의",
-      "reason": "risk_off:둔화, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:설비투자, long_term:HBM",
-      "summary": "반도체 업종의 최대 강점은 압도적인 이익 창출력이다. 대신증권에 따르면 삼성전자와 SK하이닉스가 2027년... 고대역폭메모리(HBM) 신제품 공급 확대 등이 긍정적 요인이다. AI 설비투자 증가율이 둔화하더라도 메모리..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "에테나·레드스톤 상승…스테이블코인과 RWA 시장 커지나",
-      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519903",
-      "published": "2027-01-01T23:58:00+00:00",
-      "credibility": 4,
-      "impact_score": 70,
-      "stance": "우호",
-      "reason": "risk_on:상승, long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:데이터센터, long_term:HBM",
-      "summary": "SK하이닉스는 AI 데이터센터에 필수적인 고대역폭메모리(HBM) 공급 확대의 수혜를 기대할 수 있는 대표 종목이다. 삼성전자도 메모리 반도체와 파운드리 사업을 통해 AI 연산 수요 증가와 연결된다. 블록체인과 디지털..."
     },
     {
       "source": "Naver News: 한국 매크로",
@@ -629,18 +713,6 @@
       "summary": "같은 날 미국 노동부가 발표한 고용 지표 역시 연준의 매파적 행보를 제어할 만큼 둔화하지 않았다.... 2027년 뉴욕증시 전략 보고서에서 기술·헬스케어 업종 비중 확대를 권고하며 S&P500 목표치로 8300포인트를..."
     },
     {
-      "source": "Naver News: 한국 매크로",
-      "category": "macro",
-      "title": "2027 코스피 전망 4300~9000… 연준 금리·반도체 수출통제가 변수",
-      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089570",
-      "published": "2026-12-31T22:44:00+00:00",
-      "credibility": 4,
-      "impact_score": 70,
-      "stance": "주의",
-      "reason": "risk_off:긴축, long_term:반도체",
-      "summary": "한국은행은 2027년에도 물가 안정을 목표로 긴축 기조를 이어가겠다고 밝혔습니다. 기준금리는 3.25%입니다. 한은의 첫 금융통화위원회 회의는 14일 열립니다. 30일 서울 외환시장에서 원·달러 환율은 2.7원 오른..."
-    },
-    {
       "source": "Naver News: 미국 증시",
       "category": "global",
       "title": "2027년 S&P 500 전망, 9000 vs 7700 격차\"…서학개미·반도체주 갈림길",
@@ -651,18 +723,6 @@
       "stance": "주의",
       "reason": "risk_off:금리 인상, long_term:capex, long_term:반도체",
       "summary": "역시 미국 빅테크의 자본 지출(CapEx) 규모 변화에 민감하게 반응할 수밖에 없다. 증시 전문가들은 S&P 500 추종 상장지수펀드(ETF) 등 지수 투자 비중을 유지하되, 연준의 1·3월 금리 인상 여부를 확인하며 실적..."
-    },
-    {
-      "source": "Naver News: 한국 매크로",
-      "category": "macro",
-      "title": "[정인호 객원기자칼럼] '반도체' 여전히 의존...신년 경제 정책 방향은",
-      "url": "https://weekly.hankooki.com/news/articleView.html?idxno=7201158",
-      "published": "2026-12-31T22:30:00+00:00",
-      "credibility": 4,
-      "impact_score": 70,
-      "stance": "우호",
-      "reason": "risk_on:상승, long_term:반도체",
-      "summary": "한국은행은 '2027년 통화신용정책 운영방향'에서 물가상승률이 상당 기간 목표 수준(2%)을 상회할 것으로 예상했다. 올해 소비자물가 상승률은 2.4%로 전망하고 있다. 막대한 경상수지 흑자 덕분에 원·달러 환율과..."
     },
     {
       "source": "CNBC Top News",
@@ -689,23 +749,11 @@
       "summary": "금융위원회는 올해 4월 29일 정례회의에서 신한투자증권에 대한 제재안을 의결했다. 이후 5월 13일 금융감독원은 신한투자증권에 기관경고 조치를 내렸다. 한국거래소에 공개된 신한투자증권 공시에 따르면 법인에..."
     },
     {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Sanctions Corruption-Fueled Bahamian Drug Trafficking Network Threatening the United States",
-      "url": "https://home.treasury.gov/news/press-releases/sb0716/",
-      "published": "2027-01-02T03:58:47.352273+00:00",
-      "credibility": 5,
-      "impact_score": 69,
-      "stance": "주의",
-      "reason": "risk_off:sanctions",
-      "summary": ""
-    },
-    {
       "source": "U.S. Energy Information Administration",
       "category": "macro",
       "title": "U.S. natural gas pipeline exports to Mexico hit record high in 3rd quarter 2026",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68664",
-      "published": "2027-01-02T03:58:47.301204+00:00",
+      "published": "2027-01-02T07:10:07.334546+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "우호",
@@ -717,7 +765,7 @@
       "category": "policy",
       "title": "금융 분야 AI 에이전트의 안전한 도입을 위해 단계적으로 실증하겠습니다",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250719&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:58:47.242464+00:00",
+      "published": "2027-01-02T07:10:07.131459+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "중립",
@@ -729,7 +777,7 @@
       "category": "policy",
       "title": "2026년 상반기 대부업 실태조사 결과",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250722&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:58:47.241307+00:00",
+      "published": "2027-01-02T07:10:07.130922+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "주의",
@@ -737,11 +785,23 @@
       "summary": ""
     },
     {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Sanctions Corruption-Fueled Bahamian Drug Trafficking Network Threatening the United States",
+      "url": "https://home.treasury.gov/news/press-releases/sb0716/",
+      "published": "2027-01-02T07:10:07.064884+00:00",
+      "credibility": 5,
+      "impact_score": 69,
+      "stance": "주의",
+      "reason": "risk_off:sanctions",
+      "summary": ""
+    },
+    {
       "source": "Financial Services Commission Korea",
       "category": "policy",
       "title": "금융 분야 AI 에이전트의 안전한 도입을 위해 단계적으로 실증하겠습니다. - 「민관합동 금융권 AX 추진단」 제1차 회의 개최",
       "url": "https://www.fsc.go.kr/no010101/88495?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.026772+00:00",
+      "published": "2027-01-02T07:10:06.880142+00:00",
       "credibility": 5,
       "impact_score": 69,
       "stance": "중립",
@@ -751,7 +811,7 @@
     {
       "source": "Naver 종목추적: 엔비디아",
       "category": "news",
-      "title": "엔비디아 주가 44% 빠졌는데 “그래도 사라”…월가의 배짱? “목표가 ...",
+      "title": "주가 44% 빠졌는데 “그래도 엔비디아”…월가, 10명 중 7명 '그래도 사...",
       "url": "https://www.etnews.com/20270102000028",
       "published": "2027-01-02T02:41:00+00:00",
       "credibility": 4,
@@ -759,6 +819,18 @@
       "stance": "중립",
       "reason": "관심종목(NVDA) 맞춤 추적 · long_term:ai, long_term:AI",
       "summary": "결국 엔비디아의 올해 주가를 결정할 핵심은 AI 투자 확대가 실제 매출과 이익 성장으로 이어질 수 있는지에 달려 있다. 여기에 자체 칩 경쟁이 본격화되는 상황에서도 엔비디아가 기술적 우위를 유지할 수 있을지가..."
+    },
+    {
+      "source": "Finnhub 기업추적: MSFT",
+      "category": "news",
+      "title": "Microsoft: Damned If It Spends, Damned If It Doesn't",
+      "url": "https://finnhub.io/api/news?id=588d981164840b1bc50cdf6b760f1a8df37902c937aed3fbb148e5cb9140cc3c",
+      "published": "2027-01-02T01:23:00+00:00",
+      "credibility": 4,
+      "impact_score": 69,
+      "stance": "중립",
+      "reason": "관심종목(MSFT) 기업 전용 뉴스 · long_term:ai, long_term:free cash flow, long_term:AI",
+      "summary": "The bull case for Microsoft: Azure grew 48% in fiscal Q1 2027; Copilot paid seats topped 30 million, while AI spending pressures free cash flow."
     },
     {
       "source": "Naver 종목추적: 네이버",
@@ -857,6 +929,66 @@
       "summary": "작년 XLE 총수익률 40% S&P500은 6% 그쳐 대조 빅테크 부진 속 에너지 주도 배당주로 변동성 낮출 필요2026년 미국 증시에서 가장 돋보인 업종은 에너지였다. 인공지능(.."
     },
     {
+      "source": "Yahoo 관심종목 통합 피드",
+      "category": "news",
+      "title": "Dan Ives Says Microsoft Is The ‘Most Underrated’ Big Tech Stock, Sees Shares Soaring Over 53% To $700",
+      "url": "https://stocktwits.com/news-articles/markets/equity/dan-ives-microsoft-stock-most-underrated-msft-stock-price-target-700/cAuXqXKRaWQ?.tsrc=rss",
+      "published": "2027-01-02T06:33:33+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:cloud, long_term:AI",
+      "summary": "During an interview with CNBC, Ives said that Microsoft’s Azure cloud business is positioned to benefit as enterprises accelerate their AI adoption."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "\"4년 새 35배\"…HBM 왕좌 가를 뜻밖의 변수?",
+      "url": "https://news.bizwatch.co.kr/article/industry/2026/12/31/0026",
+      "published": "2027-01-02T05:30:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:hbm, long_term:인공지능, long_term:AI, long_term:HBM",
+      "summary": "'속도전' 넘어 '용량전'…삼성·SK HBM 2R 삼성전자와 SK하이닉스가 치열하게 맞붙고 있는 고대역폭메모리(HBM) 시장에서 전송 속도에 이어 저장 용량이 새로운 승부처로 부상할 전망. 인공지능(AI) 산업의 무게중심이..."
+    },
+    {
+      "source": "Naver News: 미국 증시",
+      "category": "global",
+      "title": "비트코인 6382만원 약보합… 이란 공습에 달러 시세 4%대 급락",
+      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089752",
+      "published": "2027-01-02T05:26:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "주의",
+      "reason": "risk_off:급락",
+      "summary": "원유 선물은 한국시간 오는 4일 오전 8시 거래를 다시 시작합니다. 뉴욕 증시와 미국 현물 비트코인 ETF도 오는 4일 밤 재개장합니다. 연준의 다음 연방공개시장위원회(FOMC) 회의는 오는 26일부터 27일까지 열립니다."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "병오년 개미가 쓸어담은 美 지수·단종레 성적표…'희비교차' [이수의 E...",
+      "url": "https://www.hankyung.com/article/2026123131516",
+      "published": "2027-01-02T05:01:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:반도체, long_term:AI",
+      "summary": "반면 삼성전자·SK하이닉스 단일종목 레버리지 3개의 수익률은 마이너스로 집계됐다. 2일 코스콤... 신한자산운용의 'SOL AI반도체TOP2플러스'는 순매수액 3조2286억원으로 9위에 올랐다. 이 ETF의 상장일(지난해..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "삼성·SK 중국 공장, 미국 반도체 규제 직접 적용 피했다…장비 반입은...",
+      "url": "https://www.jnilbo.com/news/articleView.html?idxno=90000102518",
+      "published": "2027-01-02T04:07:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
+      "summary": "삼성전자와 SK하이닉스의 중국 공장이 발효 예정인 미국의 '2026년 수출통제 현대화법(칩 통제법)' 가운데... 중국의 HBM 핵심 장비 국산화율은 5% 미만이다. AI 감시법은 중국의 엔비디아 블랙웰급 AI 칩 도입을 최소..."
+    },
+    {
       "source": "Naver News: 한국 증시",
       "category": "news",
       "title": "\"1월 코스피 4800~5600 전망\"…유안타證 \"외인 투매 진정·기관 매수세 ...",
@@ -867,6 +999,18 @@
       "stance": "우호",
       "reason": "risk_on:상승",
       "summary": "다만 2001년 이후 코스피의 1월 평균 상승률 1.9%에서 급등했던 2001년과 2026년을 제외하면 평균 수익률은 0.2%에 그친다. 단순한 계절적 상승 기대보다는 외국인 매도세 진정과 기관 매수세 유입, 기업 실적 개선..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "박수현 충남지사 취임 6개월 성과와 과제는… 성장의 판 키웠지만 정치...",
+      "url": "https://www.segye.com/newsView/20270102503217?OutUrl=naver",
+      "published": "2027-01-02T01:51:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:인공지능, long_term:AI, long_term:HBM",
+      "summary": "아산 삼성전자 온양캠퍼스에서 6조원 규모의 고대역폭메모리(HBM) 첨단 패키징 공장 착공식이 열렸다.... 이 회장은 온양캠퍼스가 범용 반도체 조립·검사 공장에서 AI(인공지능) 반도체의 핵심인 최첨단 HBM 거점으로..."
     },
     {
       "source": "Naver News: 한국 증시",
@@ -883,18 +1027,6 @@
     {
       "source": "Naver News: 반도체 AI",
       "category": "news",
-      "title": "박수현 충남지사 취임 6개월 성과와 과제는… 성장의 판 키웠지만 정치...",
-      "url": "https://www.segye.com/newsView/20270102503217?OutUrl=naver",
-      "published": "2027-01-02T01:51:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:인공지능, long_term:AI, long_term:HBM",
-      "summary": "아산 삼성전자 온양캠퍼스에서 6조원 규모의 고대역폭메모리(HBM) 첨단 패키징 공장 착공식이 열렸다.... 이 회장은 온양캠퍼스가 범용 반도체 조립·검사 공장에서 AI(인공지능) 반도체의 핵심인 최첨단 HBM 거점으로..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
       "title": "곽노정 \"AI보다 빠른 변화\"…SK하이닉스 체질 전환",
       "url": "http://www.4th.kr/news/articleView.html?idxno=2125370",
       "published": "2027-01-02T01:48:00+00:00",
@@ -903,18 +1035,6 @@
       "stance": "중립",
       "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
       "summary": "이번 사옥 재배치는 SK그룹의 성장축이 에너지·화학에서 AI·반도체로 이동하고 있다는 점에서도 상징성이... 글로벌 HBM 시장 매출액 기준 점유율은 SK하이닉스 44%, 삼성전자 35%, 미국 마이크론 21%였다. SK하이닉스와..."
-    },
-    {
-      "source": "Naver News: 한국 증시",
-      "category": "news",
-      "title": "이란전 재점화 세계 경제 초긴장 … 증시 또 블랙먼데이 오나 [정미년 벽...",
-      "url": "https://biz.newdaily.co.kr/site/data/html/2027/01/02/2027010250017.html",
-      "published": "2027-01-02T01:38:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "주의",
-      "reason": "risk_off:하락",
-      "summary": "◆ 美보다 먼저 열리는 코스피 … 환율·외국인 수급 이중고 오는 4일 개장하는 국내 증시는 미국에 앞서... 코스피는 지난해 마지막 거래일인 12월 30일 1.16% 하락한 5177.80에 마감했다. 외국인과 기관이 각각 2444억원..."
     },
     {
       "source": "Naver News: 한국 증시",
@@ -941,18 +1061,6 @@
       "summary": "2027년 1월 코스피·코스닥 전체 상장사로 정보보호 공시 의무가 확대되면서 기업 보안 전담 인력 수요가... 2025년 산업기술인력 수급실태조사(2024년 말 기준)에서 정보보안 전문가 부족률은 4.0%(학사 5.0%)로 전 산업..."
     },
     {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "2027 AI 전망… 글로벌 기업 승부는 수익화·전력·AI 반도체",
-      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089705",
-      "published": "2027-01-02T00:22:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
-      "summary": "반도체가 승부처입니다. 로이터는 구글이 2027년 TSMC 등에서 엔비디아와 비슷한 물량의 AI 칩을 생산할... KB증권이 카운터포인트 자료를 인용한 2027년 HBM 점유율 전망은 삼성전자 40%, SK하이닉스 37%, 마이크론..."
-    },
-    {
       "source": "Naver News: 한국 증시",
       "category": "news",
       "title": "[위클리 PICK 3] 삼성SDI 美 배터리합작사 인수부터 2026년 코스피 '43%' ...",
@@ -963,30 +1071,6 @@
       "stance": "주의",
       "reason": "risk_off:하락",
       "summary": "외국인 '266조 원' 팔아치운 2026년 한국 증시...코스피 43%·코스닥 36% 하락 2026년 국내 증시는 외국인의 전례... 외국인이 쏟아낸 대규모 물량은 개인(126조3000억원 순매수)과 기관(46조4000억원), 기업 자사주 매입이 중심이..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "베니스토큰 5%대 급등…AI 프라이버시 코인 다시 뜰까",
-      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519902",
-      "published": "2027-01-01T23:54:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:데이터센터, long_term:HBM",
-      "summary": "국내에서는 SK하이닉스가 고대역폭메모리(HBM) 공급을 통해 AI 반도체 시장 확대의 수혜를 기대할 수 있는 대표 기업이다. 삼성전자 역시 메모리와 반도체 파운드리 사업을 통해 AI 데이터센터 투자 확대와 연결된다...."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "머니마켓 ETF에 4조6000억원…개미들, 증시 대신 현금 쌓는다",
-      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519889",
-      "published": "2027-01-01T23:06:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:반도체, long_term:AI",
-      "summary": "12월 미국 주식 순매수 상위권에서는 엔비디아와 앤트로픽 관련 투자 흐름이 엇갈렸다. 지난해 12월... 삼성전자와 SK하이닉스는 미국 AI 기업들의 투자 확대와 글로벌 반도체 수요 변화에 영향을 받는 대표적인..."
     },
     {
       "source": "Naver News: 한국 증시",
@@ -1063,6 +1147,18 @@
     {
       "source": "Naver News: 미국 증시",
       "category": "global",
+      "title": "트럼프 이란 공습 결정 안 했다… 국제유가 80달러·뉴욕증시 하락",
+      "url": "https://www.newsclaim.co.kr/news/articleView.html?idxno=3089625",
+      "published": "2027-01-01T07:20:00+00:00",
+      "credibility": 4,
+      "impact_score": 66,
+      "stance": "주의",
+      "reason": "risk_off:하락",
+      "summary": "강세 뉴욕증시 하락은 나흘째 이어졌습니다. 다우존스30산업평균지수는 전날보다 441.73포인트(0.88%) 내린 4만9520.78, S&P500지수는 65.83포인트(0.90%) 하락한 7265.61에 마감했습니다. 기술주 중심의 나스닥 종합지수는 236...."
+    },
+    {
+      "source": "Naver News: 미국 증시",
+      "category": "global",
       "title": "“막판에 트럼프가 망쳤네”…美 증시, 85년 만에 이런 일이 [머니+]",
       "url": "https://www.ekn.kr/web/view.php?key=20270101023070418",
       "published": "2027-01-01T03:12:00+00:00",
@@ -1095,18 +1191,6 @@
       "stance": "우호",
       "reason": "risk_on:상승",
       "summary": "한국 원화 가치도 상승 흐름을 보였다. 2025년 말 1,439.0원까지 치솟았던 원·달러 환율은 2026년 상반기 중동... 여기에 한국은행이 지난 7월과 8월, 11월 세 차례에 걸쳐 기준금리를 총 0.75%포인트 인상하며 한·미 금리..."
-    },
-    {
-      "source": "Naver News: 한국 매크로",
-      "category": "macro",
-      "title": "붉은 양의 해, 87세대와 26세대의 충돌: 슬로우레터 1월1일.",
-      "url": "https://slownews.kr/172124",
-      "published": "2026-12-31T23:30:00+00:00",
-      "credibility": 4,
-      "impact_score": 66,
-      "stance": "우호",
-      "reason": "risk_on:상승",
-      "summary": "재정경제부는 석유 최고가격제가 연간 소비자물가 상승률을 0.5%포인트가량 낮춘 것으로 추정했다. 제도가... 한국은행은 2026년 7월과 8월, 11월 세 차례 기준금리를 올려 연 2.5%에서 3.25%로 높였다. 추가 인상 가능성이..."
     },
     {
       "source": "CNBC Top News",
@@ -1365,12 +1449,60 @@
       "category": "macro",
       "title": "Almost 60% of primary energy used for electricity is lost to conversion and transmission",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68524",
-      "published": "2027-01-02T03:58:47.304665+00:00",
+      "published": "2027-01-02T07:10:07.337650+00:00",
       "credibility": 5,
       "impact_score": 65,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": ""
+    },
+    {
+      "source": "Naver 종목추적: 마이크로소프트",
+      "category": "news",
+      "title": "마이크로소프트, 24년째 멈춘 액면분할…AI 시대 열 번째 결정 나올까",
+      "url": "https://www.jemin.com/news/articleView.html?idxno=856911",
+      "published": "2027-01-02T07:06:00+00:00",
+      "credibility": 4,
+      "impact_score": 65,
+      "stance": "중립",
+      "reason": "관심종목(MSFT) 맞춤 추적 · long_term:ai, long_term:인공지능, long_term:AI, long_term:클라우드",
+      "summary": "사진=마이크로소프트 CI 미국 빅테크 기업 마이크로소프트가 마지막 주식분할을 실시한 지 24년을 앞두면서 추가 분할 가능성이 해외 금융시장에서 다시 주목받고 있다. 인공지능(AI)과 클라우드 중심으로 사업 구조가..."
+    },
+    {
+      "source": "Naver 종목추적: 네이버",
+      "category": "news",
+      "title": "AI 에이전트 배타주의 접는 아마존…쿠팡·네이버 행보 촉각’",
+      "url": "https://www.sedaily.com/article/20133423?ref=naver",
+      "published": "2027-01-02T04:59:00+00:00",
+      "credibility": 4,
+      "impact_score": 65,
+      "stance": "중립",
+      "reason": "관심종목(035420.KS) 맞춤 추적 · long_term:ai, long_term:AI",
+      "summary": "네이버도 지난해 11월 2일부터 AI 비서 ‘피클’을 통한 신규 로그인을 막았고 이미 연동한 고객의 접근도... 아이지에이웍스 모바일인덱스에 따르면 피클의 주간 활성 이용자 수(WAU)는 지난해 10월 마지막 주 2만..."
+    },
+    {
+      "source": "Naver 종목추적: SK하이닉스",
+      "category": "news",
+      "title": "SK이노베이션 비운 서린빌딩…하이닉스 전략·영업 조직 모인다",
+      "url": "https://economist.co.kr/article/view/ecn202701020006",
+      "published": "2027-01-02T04:48:00+00:00",
+      "credibility": 4,
+      "impact_score": 65,
+      "stance": "중립",
+      "reason": "관심종목(000660.KS) 맞춤 추적 · long_term:ai, long_term:hbm, long_term:AI, long_term:HBM",
+      "summary": "그 자리를 이어받는 SK하이닉스는 다음 달 SK그룹 편입 15년을 맞는다. AI 인프라 확대에 따른 고대역폭메모리(HBM)와 서버용 메모리 수요 증가에 힘입어 그룹의 핵심 수익원으로 자리 잡았다. SK하이닉스의 지난해 1..."
+    },
+    {
+      "source": "Naver 종목추적: 네이버",
+      "category": "news",
+      "title": "“결국 미국서 창업하란 신호”…네이버·두나무 결합 불발에 ‘혁신 생...",
+      "url": "https://biz.heraldcorp.com/article/10986216?ref=naver",
+      "published": "2027-01-02T04:01:00+00:00",
+      "credibility": 4,
+      "impact_score": 65,
+      "stance": "중립",
+      "reason": "관심종목(035420.KS) 맞춤 추적 · long_term:ai, long_term:인공지능, long_term:AI",
+      "summary": "피클만 봐도 그렇지 않습니까?” (학계 관계자) 공정거래위원회의 네이버파이낸셜-두나무의 기업결합... 임정욱 스타트업얼라이언스 공동대표는 “기업결합 승인을 신청했던 당시와 지금은 인공지능(AI)의 영향력이..."
     },
     {
       "source": "Naver 종목추적: 네이버",
@@ -1445,42 +1577,6 @@
       "summary": "기업은 네이버가 유일하고, 쿠팡은 10위권에 든 유일한 쇼핑·커머스 앱입니다. 카카오톡은 4762만명으로 1위를 지켰고 구글이 33만명 차까지 추격했으며, 챗GPT는 생성형 AI 앱으로 처음 10위에 들었습니다...."
     },
     {
-      "source": "Naver 종목추적: SK하이닉스",
-      "category": "news",
-      "title": "[신년사]곽노정 SK하이닉스 사장 \"AI가 세상 바꾸는 속도보다 빠르게 변...",
-      "url": "https://www.newsis.com/view/NISX20270102_0003932590",
-      "published": "2027-01-02T01:19:00+00:00",
-      "credibility": 4,
-      "impact_score": 65,
-      "stance": "중립",
-      "reason": "관심종목(000660.KS) 맞춤 추적 · long_term:ai, long_term:hbm, long_term:AI, long_term:HBM",
-      "summary": "한편, SK하이닉스는 최근 업계 최초로 차세대 AI용 고성능 D램 신제품인 'HBM4E' 8단 제품의 조기 양산을 시작하는 등 'HBM 왕좌' 자리 굳히기에 나섰다. 또 AI발 메모리 수요에 대응하기 위한 생산능력(캐파) 확대에도 속도를..."
-    },
-    {
-      "source": "Naver 종목추적: 삼성전자",
-      "category": "news",
-      "title": "'분기 영업익 100조' 삼성전자 주주환원은",
-      "url": "http://www.smedaily.co.kr/news/articleView.html?idxno=368328",
-      "published": "2027-01-02T01:00:00+00:00",
-      "credibility": 4,
-      "impact_score": 65,
-      "stance": "중립",
-      "reason": "관심종목(005930.KS) 맞춤 추적 · long_term:hbm, long_term:반도체, long_term:주주환원, long_term:HBM",
-      "summary": "연구원은 삼성전자에 대해 \"글로벌 반도체 업체 중에서도 최상위권에 속하는 주주환원 규모가 주가 저점을 지지하는 역할을 할 것으로 판단된다\"며 \"고대역폭메모리(HBM) 및 장기 공급 계약(LTA)으로 인해 실적..."
-    },
-    {
-      "source": "Naver 종목추적: SK하이닉스",
-      "category": "news",
-      "title": "[신년사] 곽노정 SK하이닉스 사장 \"AI가 세상 바꾸는 속도보다 더 빨리 ...",
-      "url": "https://www.financialpost.co.kr/news/articleView.html?idxno=309983",
-      "published": "2027-01-02T00:38:00+00:00",
-      "credibility": 4,
-      "impact_score": 65,
-      "stance": "중립",
-      "reason": "관심종목(000660.KS) 맞춤 추적 · long_term:ai, long_term:hbm, long_term:인공지능, long_term:AI, long_term:HBM",
-      "summary": "곽노정 SK하이닉스 대표이사가 사상 최대 실적 속에서도 긴장의 끈을 조이며 인공지능(AI) 시대 변화 속도를... 이 같은 경각심의 배경에는 가열되는 HBM(고대역폭메모리) 경쟁 구도와 대규모 실행 과제가 자리 잡고..."
-    },
-    {
       "source": "Naver 종목추적: 엔비디아",
       "category": "news",
       "title": "맞춤형 AI 반도체, 올해 GPU 출하량 첫 추월 전망…엔비디아 독주 흔들리...",
@@ -1505,7 +1601,7 @@
       "summary": "이투데이=신수용 기자 | 네이버 플레이스 사업주가 AI 에이전트 ‘버드’와 대화만으로 쿠폰을 발급하고 고객 리뷰를 관리할 수 있게 됐다. 네이버는 AI 에이전트 ‘버드(bird)’와 스마트플레이스의 응용프로그램..."
     },
     {
-      "source": "Naver 종목추적: 마이크로소프트",
+      "source": "Naver 종목추적: 엔비디아",
       "category": "news",
       "title": "마이크로소프트, 자체 AI 반도체 마이아300 올해 대규모 배치…엔비디아...",
       "url": "https://www.jemin.com/news/articleView.html?idxno=856857",
@@ -1513,8 +1609,8 @@
       "credibility": 4,
       "impact_score": 65,
       "stance": "중립",
-      "reason": "관심종목(MSFT) 맞춤 추적 · long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI, long_term:클라우드",
-      "summary": "기업 마이크로소프트가 올해 자체 개발한 3세대 인공지능(AI) 가속기 마이아300의 대규모 배치를 추진하면서 글로벌 인공지능 반도체 시장의 경쟁 구도에 변화가 예상된다. 클라우드 서비스 운영에 필요한 연산장치를..."
+      "reason": "관심종목(NVDA) 맞춤 추적 · long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI",
+      "summary": "사진=마이크로소프트 미국 정보기술 기업 마이크로소프트가 올해 자체 개발한 3세대 인공지능(AI) 가속기... 동시에 엔비디아에 집중된 반도체 공급망을 다변화한다는 전략이다. 지난해 12월 30일 해외 정보기술 전문매체..."
     },
     {
       "source": "Naver 종목추적: 엔비디아",
@@ -1577,30 +1673,6 @@
       "summary": "Anthropic, Google, Meta, Microsoft, OpenAI and SpaceX are on New York’s new AI registry. Their individual incident reports won’t be made public."
     },
     {
-      "source": "Naver 종목추적: 네이버",
-      "category": "news",
-      "title": "네이버 '버드', 사업주 매장 관리까지...대화로 쿠폰 발급·메뉴 수정",
-      "url": "https://www.thepowernews.co.kr/view.php?ud=2027010207344767906cf2d78c68_7",
-      "published": "2027-01-01T22:36:00+00:00",
-      "credibility": 4,
-      "impact_score": 65,
-      "stance": "중립",
-      "reason": "관심종목(035420.KS) 맞춤 추적 · long_term:ai, long_term:AI",
-      "summary": "사업주가 이용할 수 있다. 가장 많이 팔린 메뉴나 요일별 매출을 물어보면 버드가 판매 데이터를 정리해 제시한다. 버드는 지난 16일 나온 개인용 AI 에이전트다. 네이버 캘린더와 지도, 예약, 쇼핑 등과 연동돼 이용자가..."
-    },
-    {
-      "source": "Naver 종목추적: 네이버",
-      "category": "news",
-      "title": "네이버·엔비디아가 주목한 '촉각장갑'···오픈그래프랩스, 설립 1년 ...",
-      "url": "https://www.sisajournal-e.com/news/articleView.html?idxno=426130",
-      "published": "2027-01-01T22:00:00+00:00",
-      "credibility": 4,
-      "impact_score": 65,
-      "stance": "중립",
-      "reason": "관심종목(035420.KS) 맞춤 추적 · long_term:ai, long_term:AI",
-      "summary": "오픈그래프랩스는 이달터 한국팀 최초로 페어VC의 창업팀 육성 프로그램 '페어X(PearX)'에 12주간 참여할... 네이버 D2SF는 단순한 데이터 확보 목적이 아닌 피지컬 AI 생태계 활성화와 중장기적 기술 상생을 위해 이번..."
-    },
-    {
       "source": "Finnhub 기업추적: MSFT",
       "category": "news",
       "title": "How Much Risk is AI Market Concentration Posing?",
@@ -1637,16 +1709,16 @@
       "summary": "Hachman은 PC를 마이크로소프트, AI, 사용자 중 누가 운영해야 하느냐고 물으며 마이크로소프트가 선발... PC월드는 이를 로컬 에이전트에 비유했지만 마이크로소프트 발표는 조직 테넌트 안에 사는 클라우드 기반 업무..."
     },
     {
-      "source": "Naver 종목추적: 마이크로소프트",
-      "category": "news",
-      "title": "부산외대, 전국 AI 경진대회서 마이크로소프트 부문 참여기업 대표상",
-      "url": "https://www.busan.com/view/busan/view.php?code=2026123114081283626",
-      "published": "2026-12-31T05:09:00+00:00",
-      "credibility": 4,
-      "impact_score": 65,
-      "stance": "중립",
-      "reason": "관심종목(MSFT) 맞춤 추적 · long_term:ai, long_term:인공지능, long_term:AI, long_term:클라우드",
-      "summary": "한국마이크로소프트, 네이버클라우드, 업스테이지, 엘리스그룹 등 국내·외 굴지의 AI관련 기업들이 출제한 산업 현안 기반의 문제해결형 인공지능 협업과제 프로젝트를 수행하며 실전 역량을 겨뤘다. 부산외대 Re..."
+      "source": "Yahoo Finance US Market",
+      "category": "market",
+      "title": "Will the Fed Burst the AI Bubble? Tom Lee Bets on a Different Ending",
+      "url": "https://beincrypto.com/tom-lee-fed-ai-boom-bitcoin/?utm_source=yahoo&utm_medium=syndication&.tsrc=rss",
+      "published": "2027-01-02T04:32:42+00:00",
+      "credibility": 3,
+      "impact_score": 63,
+      "stance": "주의",
+      "reason": "risk_off:bubble, long_term:ai, long_term:AI",
+      "summary": "Bitmine's Tom Lee expects the Fed to spare the AI boom. See what 6 dot-com hikes did, and if Bitcoin could gain."
     },
     {
       "source": "Naver News: 코인 유동성",
@@ -1697,6 +1769,18 @@
       "summary": "Adoption of AI hasn't led to a lot of job losses yet, only a slowdown in hiring for younger workers. Still, uncertainty about the future is driving a lot of anxiety."
     },
     {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "AI Could Trigger a Debt Crisis—and the Most Extreme Money Printing of Our Lifetimes",
+      "url": "https://www.lewrockwell.com/2027/01/no_author/ai-could-trigger-a-debt-crisis-and-the-most-extreme-money-printing-of-our-lifetimes/",
+      "published": "2027-01-01T04:01:00+00:00",
+      "credibility": 3,
+      "impact_score": 63,
+      "stance": "주의",
+      "reason": "risk_off:crisis, long_term:ai, long_term:AI",
+      "summary": "PLEASE DONATE What happens when the most deflationary technology in human history collides with the world’s most indebted country? We will find out soon, and I think most people will be blindsided. Consider this. Earlier this year, financial services company …"
+    },
+    {
       "source": "Naver News: 코인 유동성",
       "category": "crypto",
       "title": "올해 비트코인 6만~10만달러 전망…금리와 AI가 가른다",
@@ -1707,6 +1791,30 @@
       "stance": "우호",
       "reason": "risk_on:유동성, long_term:ai, long_term:AI",
       "summary": "규제 스테이블코인 발행도 늘어날 수 있다는 관측이다. 비트코인 가격의 회복과 가상자산 산업의 성장은 반드시 같은 속도로 움직이지 않을 수 있다. 가격은 금리와 유동성, 투자심리에 따라 단기적으로 크게 흔들릴 수..."
+    },
+    {
+      "source": "매일경제 경제",
+      "category": "macro",
+      "title": "“온라인 돈 다 털린다”…AI 해킹 공포에 지폐 유통 폭증",
+      "url": "https://www.mk.co.kr/news/economy/12248007",
+      "published": "2027-01-02T15:22:19+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:AI",
+      "summary": "캐나다 지폐 주간 최대 증가 정부 권고에 ATM 현금 동나 당국 “예금 안전” 진화 총력“온라인상 내 돈 다 사라질 수 있어 실제 현금 좀 갖고 있어야 겠어요”. 캐나다 정부가 인.."
+    },
+    {
+      "source": "매일경제 경제",
+      "category": "macro",
+      "title": "[단독] “3년만 버티면 보험금 나온다더니”…병력 숨긴 부부의 4천만원 소송 [어쩌다 세상이]",
+      "url": "https://www.mk.co.kr/news/economy/12247986",
+      "published": "2027-01-02T13:32:53+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "주의",
+      "reason": "risk_off:소송",
+      "summary": "고혈압·당뇨병 숨기고 가입 협심증 시술후 8개월뒤 청구 法 “신의성실 원칙에 어긋나” 3년 경과해도 계약 해지 인정“보험에 가입할 때 병력을 숨겼더라도 3년만 지나면 보험금을 받을.."
     },
     {
       "source": "매일경제 경제",
@@ -1745,6 +1853,18 @@
       "summary": "모바일 버리고 B2B 기업 변신 블랙베리, OS 기술 車에 적용 차량용 SW로 사상 최대 매출 모토롤라, 기관 통신장비 집중 공공 부문 최대 수주잔액 기록한때 전 세계 통신 시장을.."
     },
     {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[신년사] 이상일 용인특례시장, 반도체 가동·철도망 확충 앞세워 ‘150...",
+      "url": "https://www.nspna.com/news/?mode=view&newsid=842994",
+      "published": "2027-01-02T05:46:00+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "중립",
+      "reason": "long_term:hbm, long_term:반도체, long_term:HBM",
+      "summary": "지난해 10월 삼성전자 첨단시스템반도체 국가산단 1공구 부지 조성 공사가 시작됐고, 원삼면 SK하이닉스 일반산단에서는 오는 2월 첫 클린룸 장비 반입이 이뤄진다. 시는 10월경 ‘용인산 HBM’이 해외로 수출될 것으로..."
+    },
+    {
       "source": "매일경제 증권",
       "category": "market",
       "title": "‘투자의 전설’ 버핏부터 ‘AI 최강자’ 앤트로픽까지 … PDF 2종 무료로 받아요",
@@ -1755,6 +1875,66 @@
       "stance": "중립",
       "reason": "long_term:ai, long_term:AI",
       "summary": "신년을 맞아 매경플러스는 ‘워런 버핏에 대한 100가지 사실’과 ‘앤트로픽에 대한 100가지 사실’ 시리즈를 각각 한 권의 PDF북으로 묶어 회원들에게 특별히 제공합니다. 80년 .."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[신년사] 곽노정 SK하이닉스 대표 \"맞춤형 통합 AI 메모리 선점\"",
+      "url": "https://www.techm.kr/news/articleView.html?idxno=158845",
+      "published": "2027-01-02T05:10:00+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:인공지능, long_term:AI, long_term:HBM",
+      "summary": "SK하이닉스가 맞춤형 통합 인공지능(AI) 메모리반도체 선점을 선언했다. SK하이닉스는 고대역폭메모리(HBM) 선제 투자로 작년까지 AI 메모리 시장을 주도했다. 올해는 상황이 다르다. 삼성전자와 마이크론테크놀로지가..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[미리 보는 2027]'폰 빙하기' 덮친 K-디스플레이, 노트북·모니터가 살릴...",
+      "url": "https://news.bizwatch.co.kr/article/industry/2026/12/30/0030",
+      "published": "2027-01-02T05:00:00+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:반도체, long_term:인공지능, long_term:AI",
+      "summary": "인공지능(AI)발 메모리 반도체 가격 급등으로 스마트폰 수요가 급랭하면서 주력 매출원인 모바일 패널의 물량 감소와 단가 인하 압박이 동시에 덮칠 조짐이어서다. 삼성디스플레이와 LG디스플레이는 노트북과..."
+    },
+    {
+      "source": "Naver News: 한국 매크로",
+      "category": "macro",
+      "title": "\"이란발 고유가 장기화하면 기업 이익까지 훼손\" - 하나증권",
+      "url": "https://www.newspim.com/news/view/20270102000097",
+      "published": "2027-01-02T04:49:00+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "우호",
+      "reason": "risk_on:상승",
+      "summary": "하나증권은 국제유가가 오르면 우리나라의 교역조건이 악화하고 달러/원 환율이 상승하면서 국내 증시에서 외국인의 매도세가 거세질 수 있다고 전망했다. 물가 상승에 따른 부담으로 한국은행이 기준금리를 인하할..."
+    },
+    {
+      "source": "Naver News: 반도체 AI",
+      "category": "news",
+      "title": "[CES 2027 프리뷰①] \"기술 과시 넘어 실전으로\"…막오른 휴머노이드 상...",
+      "url": "https://www.newsian.co.kr/news/articleView.html?idxno=104304",
+      "published": "2027-01-02T04:18:00+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:반도체, long_term:AI",
+      "summary": "투입되는 '피지컬 AI'와 수익화·양산 경쟁이 최대 화두로 떠오른 가운데 로봇과 가전, 반도체, 모빌리티... 먼저 삼성전자는 라스베이거스 윈 호텔에 단독 전시관을 꾸리고, 4일 미디어 행사 '더 퍼스트 룩'을 통해 자체..."
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "[속보] 백악관, 이란 기밀 문건 공개…\"수주 내 화학무기 미사일 1기 무장 가능\"",
+      "url": "https://www.hankyung.com/article/2027010258957",
+      "published": "2027-01-02T04:00:00+00:00",
+      "credibility": 4,
+      "impact_score": 62,
+      "stance": "우호",
+      "reason": "risk_on:수주",
+      "summary": ""
     },
     {
       "source": "Naver News: 반도체 AI",
@@ -1781,18 +1961,6 @@
       "summary": "이곳에서 만난 일본의 주요 소부장 기업 관계자들은 삼성전자와 SK하이닉스를 비롯한 한국 반도체... 인공지능(AI) 반도체 수요 급증이 한일 반도체 기업 간 협력을 한층 강화하는 계기가 되고 있다는 분석이 나온다. HBM의..."
     },
     {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "겨우 살아나던 중동산 LNG 수출…美 재공습에 또 위기",
-      "url": "https://www.hankyung.com/article/202701025779i",
-      "published": "2027-01-02T01:37:03+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "주의",
-      "reason": "risk_off:위기",
-      "summary": ""
-    },
-    {
       "source": "Naver News: 반도체 AI",
       "category": "news",
       "title": "반도체 수퍼사이클에도 ‘거안사위’ 꺼낸 곽노정 “AI보다 빠르게 변해...",
@@ -1805,66 +1973,6 @@
       "summary": "통합 AI 메모리 역량으로 업그레이드하고 미래 성장을 이끌 차세대 먹거리를 선제적으로 확보하는 데 전사 역량의 집중이 필요하다”고 말했다. SK하이닉스가 주도해 온 고대역폭메모리(HBM) 시장은 올해 삼성전자의..."
     },
     {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "블록체인 구조 바뀐다… 모듈형 기술이 미래 인프라 될까",
-      "url": "https://www.pinpointnews.co.kr/news/articleView.html?idxno=519905",
-      "published": "2027-01-02T00:04:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:데이터센터, long_term:클라우드, long_term:HBM",
-      "summary": "SK하이닉스는 AI 데이터센터용 고대역폭메모리(HBM) 공급 확대와 연결되는 대표적인 수혜 후보로 꼽힌다. 삼성전자 역시 메모리 반도체와 파운드리 사업을 통해 AI 인프라 투자 확대의 영향을 받을 수 있다. 클라우드와..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "‘왕의 귀환’ 젠슨 황, CES 무대 오른다…AI 반도체 패권 경쟁 더 뜨거...",
-      "url": "https://biz.heraldcorp.com/article/10985808?ref=naver",
-      "published": "2027-01-02T00:01:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:반도체, long_term:AI",
-      "summary": "SK하이닉스는 베네시안 호텔에 고객 대상 전시관을 마련하고 차세대 AI 메모리 제품을 소개할 예정이다. 미국 마이크론도 베네시안 호텔에서 고성능 메모리 반도체를 전시한다. 이밖에 국내 팹리스 기업도 CES에..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "[2027 세계 경제안보 질서 대전환⑦·끝] 미·중이 필요로 하는 한국의 ...",
-      "url": "https://www.g-enews.com/view.php?ud=202701011749422350fbbec65dfb_1",
-      "published": "2027-01-01T22:30:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
-      "summary": "AI 반도체가 방대한 데이터를 빠르게 처리하려면 연산장치에 필요한 정보를 제때 공급해야 한다. 삼성전자와 SK하이닉스가 생산하는 고대역폭메모리(HBM)가 맡는 역할이다. 반도체를 제외한 나머지 품목의 수출도 23..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "‘삼전닉스’ 4분기 또 신기록…영업익 230조·주주환원 200조 [갭 월드]",
-      "url": "https://www.sedaily.com/article/20133263?ref=naver",
-      "published": "2027-01-01T22:01:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:hbm, long_term:주주환원, long_term:HBM",
-      "summary": "고대역폭메모리(HBM)에 이어 범용 D램과 낸드플래시 가격까지 치솟은 덕분이다. 2일 금융정보업체 에프앤가이드의 실적 컨센서스(최근 3개월간 증권사 전망치 평균)에 따르면 삼성전자와 SK하이닉스의 지난해..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "[2027 주목할 인물] SK 반도체 전략의 새 중심⋯차선용 SK하이닉스 사장",
-      "url": "http://www.inews24.com/view/9993189",
-      "published": "2027-01-01T22:01:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:hbm, long_term:반도체, long_term:AI, long_term:HBM",
-      "summary": "기술력만큼 중요해진 소통⋯맞춤형 HBM 시대 대응 AI 반도체 시장의 변화로 개발총괄에게 요구되는 역량도... 삼성전자가 지난해 2월 HBM4 양산 출하에 먼저 나선 데 이어 SK하이닉스는 지난해 12월 7세대 HBM4E 8단 제품의..."
-    },
-    {
       "source": "한국경제 증권",
       "category": "market",
       "title": "美성장·AI투자·신흥국…세계 증시를 움직일 10대 변수는",
@@ -1875,42 +1983,6 @@
       "stance": "중립",
       "reason": "long_term:ai, long_term:AI",
       "summary": ""
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "[2027 산업대전망] 삼성·SK 반도체 증설 본격화⋯소부장에도 '훈풍' 기...",
-      "url": "http://www.inews24.com/view/9993535",
-      "published": "2027-01-01T22:00:00+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:hbm, long_term:반도체, long_term:HBM",
-      "summary": "7세대 고대역폭메모리(HBM4E)와 고객별 맞춤형 HBM 등 차세대 제품 개발 경쟁도 첨단 장비 수요를 끌어올리는... 이번 반도체 슈퍼사이클이 삼성전자와 SK하이닉스의 기록적인 실적을 넘어 국내 소부장 기업의 기술..."
-    },
-    {
-      "source": "Yahoo 관심종목 통합 피드",
-      "category": "news",
-      "title": "EXCLUSIVE: ‘It’s Been All Nvidia’ — but AI Customers Are Starting to Ask for Alternatives, Cloud CEO Says",
-      "url": "https://finance.yahoo.com/technology/ai/articles/exclusive-nvidia-ai-customers-starting-190008788.html?.tsrc=rss",
-      "published": "2027-01-01T19:00:08+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:cloud, long_term:AI",
-      "summary": "Quick Read Some AI cloud customers are beginning to explore alternatives to Nvidia GPUs, according to Axe Compute CEO Chris Miglino, who said the company started hearing requests for other chips in the second half of 2026. AMD is gaining..."
-    },
-    {
-      "source": "Yahoo 관심종목 통합 피드",
-      "category": "news",
-      "title": "The Best Growth Stocks to Buy in 2027 With $1,000",
-      "url": "https://www.fool.com/investing/2027/01/01/the-best-growth-stocks-to-buy-in-2027-with-usd1-000/?.tsrc=rss",
-      "published": "2027-01-01T18:50:02+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "AI will be a top growth sector to invest in during 2027."
     },
     {
       "source": "매일경제 경제",
@@ -2105,167 +2177,11 @@
       "summary": "The breach adds to a wave of cyber-attacks that have been linked to the rise of advanced new AI systems."
     },
     {
-      "source": "CNBC Top News",
-      "category": "global",
-      "title": "China's stock market is headed for its worst year since 2022. Here’s what to expect in 2027",
-      "url": "https://www.cnbc.com/2026/12/30/china-stock-slump-ai-2027.html",
-      "published": "2026-12-30T04:51:27+00:00",
-      "credibility": 4,
-      "impact_score": 62,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "Chinese stocks are headed for their worst year since 2022 despite the country's emergence as a powerhouse in AI which has lifted tech-heavy Asian indexes."
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "New Foreign Direct Investment in the United States, 2025",
-      "url": "https://www.bea.gov/news/2026/new-foreign-direct-investment-united-states-2025",
-      "published": "2027-01-02T03:58:47.719921+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "Real Personal Consumption Expenditures by State and Real Personal Income by State, 2025",
-      "url": "https://www.bea.gov/news/2026/real-personal-consumption-expenditures-state-and-real-personal-income-state-2025",
-      "published": "2027-01-02T03:58:47.718812+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "U.S. International Trade in Goods and Services, October 2026",
-      "url": "https://www.bea.gov/news/2026/us-international-trade-goods-and-services-october-2026",
-      "published": "2027-01-02T03:58:47.718812+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "Direct Investment by Country and Industry, 2025",
-      "url": "https://www.bea.gov/news/2026/direct-investment-country-and-industry-2025",
-      "published": "2027-01-02T03:58:47.718812+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "Personal Income and Outlays, November 2026",
-      "url": "https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026",
-      "published": "2027-01-02T03:58:47.717694+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 3rd Quarter 2026",
-      "url": "https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-state-gdp-and-state-personal-income-3rd",
-      "published": "2027-01-02T03:58:47.717694+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "Bureau of Economic Analysis",
-      "category": "macro",
-      "title": "U.S. International Transactions and Investment Position, 3rd Quarter 2026",
-      "url": "https://www.bea.gov/news/2026/us-international-transactions-and-investment-position-3rd-quarter-2026",
-      "published": "2027-01-02T03:58:47.717694+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Announces Draft IRA Provider Criteria For TrumpIRA.gov",
-      "url": "https://home.treasury.gov/news/press-releases/sb0717/",
-      "published": "2027-01-02T03:58:47.351250+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Issues GENIUS Act Final Rule Providing Clarity for State-level Regulatory Regimes and Establishing a Transitional Safe Harbor",
-      "url": "https://home.treasury.gov/news/press-releases/sb0721/",
-      "published": "2027-01-02T03:58:47.349763+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury, IRS Issue Final Rules to Protect Refundable Tax Credits from Abuse by Illegal Aliens",
-      "url": "https://home.treasury.gov/news/press-releases/sb0720/",
-      "published": "2027-01-02T03:58:47.349763+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury, IRS Issue Proposed Regulations on New Reporting for Fiscal Sponsorship Arrangements",
-      "url": "https://home.treasury.gov/news/press-releases/sb0722/",
-      "published": "2027-01-02T03:58:47.319802+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Treasury Press",
-      "category": "macro",
-      "title": "Treasury Delivers Under President Trump",
-      "url": "https://home.treasury.gov/news/press-releases/sb0723/",
-      "published": "2027-01-02T03:58:47.318797+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
       "source": "U.S. Energy Information Administration",
       "category": "macro",
       "title": "Hawaii imports fuel to supplement its lone oil refinery",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68545",
-      "published": "2027-01-02T03:58:47.304665+00:00",
+      "published": "2027-01-02T07:10:07.337650+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2277,7 +2193,7 @@
       "category": "macro",
       "title": "How does EIA compare different types of energy?",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68504",
-      "published": "2027-01-02T03:58:47.304665+00:00",
+      "published": "2027-01-02T07:10:07.337650+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2289,7 +2205,7 @@
       "category": "macro",
       "title": "Natural gas generation set summer record as renewables gained market share",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68564",
-      "published": "2027-01-02T03:58:47.303660+00:00",
+      "published": "2027-01-02T07:10:07.336614+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2301,7 +2217,7 @@
       "category": "macro",
       "title": "Operators plan to increase nuclear capacity by 1 gigawatt by 2034 from planned uprates",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68644",
-      "published": "2027-01-02T03:58:47.302202+00:00",
+      "published": "2027-01-02T07:10:07.335580+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2313,19 +2229,7 @@
       "category": "macro",
       "title": "Global seaborne diesel exports recovered in October",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68624",
-      "published": "2027-01-02T03:58:47.302202+00:00",
-      "credibility": 5,
-      "impact_score": 61,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "U.S. Energy Information Administration",
-      "category": "macro",
-      "title": "EU natural gas storage levels are the lowest since 2012",
-      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68645",
-      "published": "2027-01-02T03:58:47.301204+00:00",
+      "published": "2027-01-02T07:10:07.335580+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2337,7 +2241,7 @@
       "category": "macro",
       "title": "Pipelines bypassing Strait of Hormuz provide critical outlets for Middle East crude oil",
       "url": "https://www.eia.gov/todayinenergy/detail.php?id=68684",
-      "published": "2027-01-02T03:58:47.300134+00:00",
+      "published": "2027-01-02T07:10:07.334546+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2345,11 +2249,11 @@
       "summary": ""
     },
     {
-      "source": "Financial Supervisory Service Korea",
-      "category": "policy",
-      "title": "금융보안 통합관제시스템(FIRST) 고도화를 통해 금융권 침해위협 공동 대응을 강화하겠습니다",
-      "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250693&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:58:47.243504+00:00",
+      "source": "U.S. Energy Information Administration",
+      "category": "macro",
+      "title": "EU natural gas storage levels are the lowest since 2012",
+      "url": "https://www.eia.gov/todayinenergy/detail.php?id=68645",
+      "published": "2027-01-02T07:10:07.334546+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2361,7 +2265,19 @@
       "category": "policy",
       "title": "일, 가정 양립 및 임원 보수-성과 공시 관련 비교가능성 제고와 주주총회 정보 접근성 개선을 위해 기업공시서식을 개정합니다",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250694&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:58:47.242464+00:00",
+      "published": "2027-01-02T07:10:07.132499+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Financial Supervisory Service Korea",
+      "category": "policy",
+      "title": "금융보안 통합관제시스템(FIRST) 고도화를 통해 금융권 침해위협 공동 대응을 강화하겠습니다",
+      "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250693&menuNo=200218&pageIndex=1",
+      "published": "2027-01-02T07:10:07.132499+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2373,7 +2289,7 @@
       "category": "policy",
       "title": "금융권과 함께 아름다운 나눔 성금 전달식 개최",
       "url": "https://www.fss.or.kr/fss/bbs/B0000188/view.do?nttId=250720&menuNo=200218&pageIndex=1",
-      "published": "2027-01-02T03:58:47.241307+00:00",
+      "published": "2027-01-02T07:10:07.131459+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2381,11 +2297,59 @@
       "summary": ""
     },
     {
-      "source": "Financial Services Commission Korea",
-      "category": "policy",
-      "title": "금융권에서 다양한 혁신금융서비스 개발에 블록체인 활용이 가능해집니다.",
-      "url": "https://www.fsc.go.kr/no010101/88484?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.029558+00:00",
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Announces Draft IRA Provider Criteria For TrumpIRA.gov",
+      "url": "https://home.treasury.gov/news/press-releases/sb0717/",
+      "published": "2027-01-02T07:10:07.064884+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Delivers Under President Trump",
+      "url": "https://home.treasury.gov/news/press-releases/sb0723/",
+      "published": "2027-01-02T07:10:07.062250+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury, IRS Issue Proposed Regulations on New Reporting for Fiscal Sponsorship Arrangements",
+      "url": "https://home.treasury.gov/news/press-releases/sb0722/",
+      "published": "2027-01-02T07:10:07.062250+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury Issues GENIUS Act Final Rule Providing Clarity for State-level Regulatory Regimes and Establishing a Transitional Safe Harbor",
+      "url": "https://home.treasury.gov/news/press-releases/sb0721/",
+      "published": "2027-01-02T07:10:07.062250+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "U.S. Treasury Press",
+      "category": "macro",
+      "title": "Treasury, IRS Issue Final Rules to Protect Refundable Tax Credits from Abuse by Illegal Aliens",
+      "url": "https://home.treasury.gov/news/press-releases/sb0720/",
+      "published": "2027-01-02T07:10:07.062250+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2397,7 +2361,7 @@
       "category": "policy",
       "title": "부동산 프로젝트 금융(PF) 상황 점검회의 개최",
       "url": "https://www.fsc.go.kr/no010101/88482?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.029558+00:00",
+      "published": "2027-01-02T07:10:06.882136+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2409,7 +2373,7 @@
       "category": "policy",
       "title": "상호저축은행 구조조정 특별계정 1년 연장으로 예금보험기금의 건전성을 높이겠습니다. ｢예금자보호법｣ 개정안 국회 본회의 통과",
       "url": "https://www.fsc.go.kr/no010101/88488?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.028519+00:00",
+      "published": "2027-01-02T07:10:06.881140+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2421,7 +2385,19 @@
       "category": "policy",
       "title": "국민성장펀드가 우주항공산업과 양자산업까지 지원을 확대합니다. - 「한국산업은행법 시행령」개정안 국무회의 의결",
       "url": "https://www.fsc.go.kr/no010101/88485?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.028519+00:00",
+      "published": "2027-01-02T07:10:06.881140+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Financial Services Commission Korea",
+      "category": "policy",
+      "title": "금융권에서 다양한 혁신금융서비스 개발에 블록체인 활용이 가능해집니다.",
+      "url": "https://www.fsc.go.kr/no010101/88484?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
+      "published": "2027-01-02T07:10:06.881140+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2433,7 +2409,7 @@
       "category": "policy",
       "title": "이억원 금융위원장, ‘서민금융’ 민생대책을 알리고, 현장에서 듣는다.",
       "url": "https://www.fsc.go.kr/no010101/88489?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.027865+00:00",
+      "published": "2027-01-02T07:10:06.880142+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
@@ -2445,12 +2421,108 @@
       "category": "policy",
       "title": "보험계약을 장기간 유지할 유인이 강화되도록 ’27.1.1일부터 판매수수료 분급제가 시행됩니다.",
       "url": "https://www.fsc.go.kr/no010101/88497?srchCtgry=&curPage=&srchKey=&srchText=&srchBeginDt=&srchEndDt=",
-      "published": "2027-01-02T03:58:47.026772+00:00",
+      "published": "2027-01-02T07:10:06.879145+00:00",
       "credibility": 5,
       "impact_score": 61,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "Direct Investment by Country and Industry, 2025",
+      "url": "https://www.bea.gov/news/2026/direct-investment-country-and-industry-2025",
+      "published": "2027-01-02T07:10:06.784282+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "New Foreign Direct Investment in the United States, 2025",
+      "url": "https://www.bea.gov/news/2026/new-foreign-direct-investment-united-states-2025",
+      "published": "2027-01-02T07:10:06.784282+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "U.S. International Transactions and Investment Position, 3rd Quarter 2026",
+      "url": "https://www.bea.gov/news/2026/us-international-transactions-and-investment-position-3rd-quarter-2026",
+      "published": "2027-01-02T07:10:06.783246+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "Real Personal Consumption Expenditures by State and Real Personal Income by State, 2025",
+      "url": "https://www.bea.gov/news/2026/real-personal-consumption-expenditures-state-and-real-personal-income-state-2025",
+      "published": "2027-01-02T07:10:06.783246+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "U.S. International Trade in Goods and Services, October 2026",
+      "url": "https://www.bea.gov/news/2026/us-international-trade-goods-and-services-october-2026",
+      "published": "2027-01-02T07:10:06.783246+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "GDP (Third Estimate), Industries, Corporate Profits, State GDP, and State Personal Income, 3rd Quarter 2026",
+      "url": "https://www.bea.gov/news/2026/gdp-third-estimate-industries-corporate-profits-state-gdp-and-state-personal-income-3rd",
+      "published": "2027-01-02T07:10:06.782208+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Bureau of Economic Analysis",
+      "category": "macro",
+      "title": "Personal Income and Outlays, November 2026",
+      "url": "https://www.bea.gov/news/2026/personal-income-and-outlays-november-2026",
+      "published": "2027-01-02T07:10:06.781162+00:00",
+      "credibility": 5,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "Finnhub 기업추적: NVDA",
+      "category": "news",
+      "title": "Nvidia Is Down 28% for 2026. Here's What History Says About the Year After a Down Year. (Hint: It's a Smart Time to Buy)",
+      "url": "https://finnhub.io/api/news?id=721528cb828ad121568c3f70feb34719e4b8ab02b8efefdbbdf8ae5492198288",
+      "published": "2027-01-02T03:20:02+00:00",
+      "credibility": 4,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "summary": "History is clear: Nvidia's stock skyrockets following a down year."
     },
     {
       "source": "Naver 종목추적: 삼성전자",
@@ -2475,6 +2547,18 @@
       "stance": "중립",
       "reason": "관심종목(000660.KS) 맞춤 추적 · 출처 신뢰도와 제목 맥락 기준",
       "summary": "SK하이닉스는 지난해 3분기 매출 104조6155억원을 기록했다. 같은 기간 영업이익은 83조3338억원으로 집계됐다. 분기 매출 100조원을 처음 넘기며 6분기 연속 최대 실적을 썼다. HBM4가 본격 반영되며 영업이익률도 79.7..."
+    },
+    {
+      "source": "Finnhub 기업추적: NVDA",
+      "category": "news",
+      "title": "Cathie Wood dumped Nvidia stock for $1 billion tech bet in 2026",
+      "url": "https://finnhub.io/api/news?id=169993dd14dbc57833e97d4499f23cbee7dfb05b5325cc544af72b4edfc38758",
+      "published": "2027-01-02T02:17:00+00:00",
+      "credibility": 4,
+      "impact_score": 61,
+      "stance": "중립",
+      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "summary": "She walked away from Wall Street’s biggest winner."
     },
     {
       "source": "Finnhub 기업추적: MSFT",
@@ -2503,7 +2587,7 @@
     {
       "source": "Naver News: 코인 유동성",
       "category": "crypto",
-      "title": "전쟁 터지자 또 무너진 '디지털 금' … 비트코인 4만7000달러 붕괴 [정미...",
+      "title": "전쟁 터지자 또 무너진 '디지털 금' … 비트코인 4만7000달러 붕괴 [이란...",
       "url": "https://biz.newdaily.co.kr/site/data/html/2027/01/02/2027010250020.html",
       "published": "2027-01-02T02:30:00+00:00",
       "credibility": 3,
@@ -2549,6 +2633,18 @@
       "summary": "Even before the 26% Ofgem price cap rise some people were finding normal activities such as cooking and putting on the heating out of reach Record numbers sought help with energy debt in 2026 Energy bills shock and savings tax changes: the key dates for British households Energy bills for millions of British households are due to leap from Friday, as the Ofgem price cap rises by 26% to the equivalent of £2,166 for a typical household’s annual use of gas and electricity. Many have been left worrying about how they are going to afford to heat and light their homes, while others have fixed their tariff to try to reduce the hit. Here are responses from some of those who got in touch via an online callout asking about preparations for the impending rise. Continue reading..."
     },
     {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Beyond Rate Cuts: What will shape India's fixed income markets in 2027?",
+      "url": "https://m.economictimes.com/markets/stocks/news/beyond-rate-cuts-what-will-shape-indias-fixed-income-markets-in-2027/articleshow/137217277.cms",
+      "published": "2027-01-01T06:13:51+00:00",
+      "credibility": 3,
+      "impact_score": 59,
+      "stance": "주의",
+      "reason": "risk_off:tightening",
+      "summary": "IndiaBonds co-founder Vishal Goenka expects at least 50 bps more RBI tightening, taking the repo rate to 6.5% or higher before a prolonged pause. He prefers 5-7 year government securities and select two-to-three-year corporate bonds yielding 10-11%."
+    },
+    {
       "source": "The Guardian Business",
       "category": "global",
       "title": "EVs cause electricity use in Great Britain to climb for third year in a row",
@@ -2561,16 +2657,52 @@
       "summary": "Growing appetite for AI and air conditioning also behind rising power consumption, says Carbon Brief Decades of falling electricity use have come to an end in Great Britain after the growing popularity of electric vehicles caused power consumption to climb in 2026 for the third year in a row. Consumption climbed by 1.5% in England, Scotland and Wales last year, according to industry figures, the clearest sign yet that the country’s decades-long decline in electricity use has begun to reverse. Continue reading..."
     },
     {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Oil, US yield surge to weigh on India bonds at 2027 start",
-      "url": "https://m.economictimes.com/markets/bonds/oil-us-yield-surge-to-weigh-on-india-bonds-at-2027-start/articleshow/137214913.cms",
-      "published": "2027-01-01T03:31:59+00:00",
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Why are Anthropic shares falling? 10 things investors need to know",
+      "url": "https://m.economictimes.com/markets/us-stocks/wall-street-guide/why-are-anthropic-shares-falling-10-things-investors-need-to-know/why-are-anthropic-shares-sliding/slideshow/137217659.cms",
+      "published": "2027-01-01T05:56:56+00:00",
       "credibility": 3,
       "impact_score": 59,
-      "stance": "우호",
-      "reason": "risk_on:surge",
-      "summary": "Indian government bonds may begin Friday on a weaker footing as rising oil prices and US Treasury yields weigh on sentiment. The benchmark 2036 yield ended Thursday at 7.304%, up roughly 71 basis points in 2026. Inflation, costly energy and Reserve Bank rate …"
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:AI",
+      "summary": "Anthropic shares came under pressure on December 31, falling as much as 5.65% amid concerns over cybersecurity, competition and a controversy involving Elon Musk's SpaceX. Investors are also reassessing the valuation of the AI company amid growing uncertainty…"
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "2027 US Markets Outlook: 10 factors Indian investors cannot afford to ignore",
+      "url": "https://m.economictimes.com/markets/stocks/news/2027-us-markets-outlook-10-factors-indian-investors-cannot-afford-to-ignore/articleshow/137216468.cms",
+      "published": "2027-01-01T05:35:39+00:00",
+      "credibility": 3,
+      "impact_score": 59,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:AI",
+      "summary": "US earnings rose an estimated 34% in 2026, yet the S&P 500 gained only 8.4%, or about 12.6% for Indian investors after the rupee's 4% fall. For 2027, analysts expect profit growth of 16.4%, while AI spending, Fed rate rises, a 5.04% 10-year yield, tariffs and…"
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Equity Indices Start New Year On Weaker Note: Sensex Falls Over 300 Points, Nifty Near 25,200 As Brent Crude Surges 7%",
+      "url": "https://www.freepressjournal.in/business/equity-indices-start-new-year-on-weaker-note-sensex-falls-over-300-points-nifty-near-25200-as-brent-crude-surges-7",
+      "published": "2027-01-01T05:04:59+00:00",
+      "credibility": 3,
+      "impact_score": 59,
+      "stance": "주의",
+      "reason": "risk_off:geopolitical",
+      "summary": "Indian equity markets began 2027 on a weak note, with the Sensex falling over 300 points and Nifty hovering near 25,200 amid broad-based selling and surging crude oil prices. Weak global cues, a depreciating rupee, rising US Treasury yields and geopolitical u…"
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Rekha Jhunjhunwala-backed Baazar Style shares hit 5% lower circuit ahead of board meet on fundraising, 1:5 stock split",
+      "url": "https://m.economictimes.com/markets/stocks/news/rekha-jhunjhunwala-backed-baazar-style-shares-hit-5-lower-circuit-ahead-of-board-meet-on-fundraising-15-stock-split/articleshow/137215474.cms",
+      "published": "2027-01-01T04:20:04+00:00",
+      "credibility": 3,
+      "impact_score": 59,
+      "stance": "주의",
+      "reason": "risk_off:selloff",
+      "summary": "Rekha Jhunjhunwala-backed Baazar Style Retail shares hit a 5% lower circuit on Friday, falling to Rs 436, ahead of a board meeting to consider a fundraising proposal and a 1:5 stock split. The stock has plunged over 28% in four sessions, with the selloff inte…"
     },
     {
       "source": "NewsAPI: Technology AI",
@@ -2595,42 +2727,6 @@
       "stance": "우호",
       "reason": "risk_on:유동성",
       "summary": "보관 사업자는 고객 가상자산 시가의 10% 이상을 같은 자산이나 승인된 스테이블코인으로 유동성... 이날 오전 11시 6분 현재 업비트의 비트코인(BTC) 원화 시세는 66,689,000원이다. 전일 종가와 비교해 0.09% 내렸다...."
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "Gold loans surge 60% to nearly Rs 9.8 lakh crore in November",
-      "url": "https://m.economictimes.com/markets/stocks/news/gold-loans-surge-60-to-nearly-rs-9-8-lakh-crore/articleshow/137213574.cms",
-      "published": "2027-01-01T01:25:34+00:00",
-      "credibility": 3,
-      "impact_score": 59,
-      "stance": "우호",
-      "reason": "risk_on:surge",
-      "summary": "Gold loans across lenders climbed nearly 60% year on year to ₹9.77 lakh crore by November 2026, with banks accounting for ₹5.85 lakh crore and NBFCs ₹3.91 lakh crore. Overall bank credit expanded more than 20%, while NBFC lending rose nearly 16%. MSME lending…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "The government squeezes in one more startup stake before 2027 | TechCrunch",
-      "url": "https://techcrunch.com/2026/12/31/the-government-squeezes-in-one-more-startup-stake-before-2027/",
-      "published": "2027-01-01T00:29:25+00:00",
-      "credibility": 3,
-      "impact_score": 59,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "The FAA is already paying this AI startup to help untangle air traffic, and now it has a shot at owning up to 10% of it, too."
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "D-Street ends decade-long winning streak in 2026",
-      "url": "https://m.economictimes.com/markets/stocks/news/d-street-ends-decade-long-winning-streak-in-2026/articleshow/137213027.cms",
-      "published": "2027-01-01T00:27:55+00:00",
-      "credibility": 3,
-      "impact_score": 59,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "Indian equities ended 2026 down, their first loss since 2015 after a decade of gains. The Sensex fell 3.5%, Nifty 3.1%, and foreign investors sold for a third year. West Asian conflict and crude weighed on sentiment, while Taiwan and South Korea rose on AI de…"
     },
     {
       "source": "Naver News: 코인 유동성",
@@ -2741,16 +2837,16 @@
       "summary": "비트코인과 폴카닷, 에이브 등 주요 가상자산까지 상승하면서 블록체인 생태계 전반으로 투자심리가 확산하는 모습이다. 31일 업비트 시세에 따르면 블록체인 캐피탈 포트폴리오 섹터는 2.33% 상승했다. 집계 대상 12개..."
     },
     {
-      "source": "Yahoo 관심종목 통합 피드",
-      "category": "news",
-      "title": "Nvidia Is Down 28% for 2026. Here's What History Says About the Year After a Down Year. (Hint: It's a Smart Time to Buy)",
-      "url": "https://www.fool.com/investing/2027/01/01/nvidia-is-down-28-for-2026-heres-what-history-says-about-the-year-after-a-down-year/?.tsrc=rss",
-      "published": "2027-01-02T03:20:02+00:00",
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "이란 공격에 비트코인까지 '휘청'…4072억원 강제 청산",
+      "url": "https://www.hankyung.com/article/2027010258977",
+      "published": "2027-01-02T04:09:55+00:00",
       "credibility": 4,
       "impact_score": 58,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "History is clear: Nvidia's stock skyrockets following a down year."
+      "summary": ""
     },
     {
       "source": "한국경제 국제·글로벌",
@@ -2779,7 +2875,7 @@
     {
       "source": "한국경제 국제·글로벌",
       "category": "global",
-      "title": "[속보] 트럼프 \"모즈타바·총사령관 사망 가능성 50~70%\"",
+      "title": "[속보] 트럼프 \"이란 최고지도자·총사령관 사망 가능성 50~70%\"",
       "url": "https://www.hankyung.com/article/2027010258467",
       "published": "2027-01-02T02:32:07+00:00",
       "credibility": 4,
@@ -2873,18 +2969,6 @@
       "summary": "시장별로는 코스피 상장사의 보고서 발간율이 90%를 웃돈 반면 코스닥 상장사는 50% 수준에 머물렀다.... 외부 전문기관의 보고서 제3자 검증이 확인된 기업은 206곳으로 전체 발간 기업의 99.5%를 차지했다. 온실가스..."
     },
     {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "[K반도체 딜레마] 美 D램 생산은 마이크론뿐…삼성 우위 흔들리나",
-      "url": "https://news.dealsitetv.com/articles/180757",
-      "published": "2027-01-01T23:02:00+00:00",
-      "credibility": 4,
-      "impact_score": 58,
-      "stance": "중립",
-      "reason": "long_term:반도체",
-      "summary": "현재 고사양 메모리 반도체 시장에서 삼성전자와 SK하이닉스가 기술력과 생산능력을 앞세워 경쟁하고 있지만 마이크론 역시 HBM4E 등 차세대 제품 개발에 속도를 내고 있다. 쇼티지(공급부족) 상황에서 빅테크 기업들은..."
-    },
-    {
       "source": "Naver News: 한국 증시",
       "category": "news",
       "title": "2027 금융시장 전망… 코스피 전망 4300~9200·환율 전망·금리 전망",
@@ -2895,18 +2979,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "◇ 2026년 증시 결산… 코스피 22.9%↑·코스닥 15.8%↓ 한국거래소 결산에서 코스피는 지난달 30일 5177.... 외국인은 262조6000억원어치를 순매도하고 개인 126조3000억원, 기타법인 90조원, 기관..."
-    },
-    {
-      "source": "Naver News: 반도체 AI",
-      "category": "news",
-      "title": "\"인류가 지능을 남길 리 없다\"…반도체 고점론에 반기 든 사장님 [이광...",
-      "url": "https://www.hankyung.com/article/202701015354i",
-      "published": "2027-01-01T22:01:00+00:00",
-      "credibility": 4,
-      "impact_score": 58,
-      "stance": "중립",
-      "reason": "long_term:반도체",
-      "summary": "조 대표의 전망은 반도체산업 전반에 관한 것이지만 삼성전자와 SK하이닉스의 주력 사업인 메모리 반도체와... 특정 기업이나 기기의 요구에 맞춰 설계하는 ASIC이 인텔의 중앙처리장치(CPU), 엔비디아의 그래픽처리장치..."
     },
     {
       "source": "New York Times Business",
@@ -3041,18 +3113,6 @@
       "summary": "Gas and electricity costs rise as the weather turns colder but 20 million homes will get a £100 payment."
     },
     {
-      "source": "매일경제 경제",
-      "category": "macro",
-      "title": "[속보] 작년 수출 1조1931억달러로 68％ 증가…사상 최대",
-      "url": "https://www.mk.co.kr/news/economy/12247628",
-      "published": "2027-01-01T09:03:39+00:00",
-      "credibility": 4,
-      "impact_score": 58,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "지난해 한국 수출액이 사상 처음으로 1조1900억달러를 넘어서며 역대 최대 실적을 기록했다. 전년보다 수출액이 68% 이상 급증한 가운데 12월 수출도 월간 기준 역대 최대치를 경.."
-    },
-    {
       "source": "BBC Business",
       "category": "global",
       "title": "Could you be entitled to a £100 energy payment?",
@@ -3099,18 +3159,6 @@
       "stance": "중립",
       "reason": "long_term:반도체",
       "summary": "올해 원·달러 환율은 미국과 한국의 금리 차이, 반도체 수출, 외국인 투자자금의 이동, 국제 정세 등에 따라... 경제성장률과 함께 실질임금, 고용시장, 소비자물가 등을 살펴야 하는 이유다. 새해 개인의 경제적 대응에서..."
-    },
-    {
-      "source": "한국경제 증권",
-      "category": "market",
-      "title": "'한 달만에 50%' 지금이라도 보안주 올라탈까?… 전문가들의 답변은",
-      "url": "https://www.hankyung.com/article/202612313048i",
-      "published": "2027-01-01T00:10:02+00:00",
-      "credibility": 4,
-      "impact_score": 58,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
     },
     {
       "source": "매일경제 증권",
@@ -3209,6 +3257,30 @@
       "summary": "The company said it would introduce limits on how much time teens could spend on Snapchat as it seeks to fend off more lawsuits."
     },
     {
+      "source": "Finnhub 기업추적: NVDA",
+      "category": "news",
+      "title": "Prediction: Jensen Huang Will Be Out as Nvidia's CEO Again By the End of 2027",
+      "url": "https://finnhub.io/api/news?id=c92efea2daef8f68be83a51cc6860e18c12a6108cb52a3b3525879626c6ce09a",
+      "published": "2027-01-02T05:20:02+00:00",
+      "credibility": 4,
+      "impact_score": 57,
+      "stance": "중립",
+      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "summary": "Nvidia's Jensen Huang will face an enormous amount of pressure in 2027, and he may not survive as CEO."
+    },
+    {
+      "source": "Finnhub 기업추적: NVDA",
+      "category": "news",
+      "title": "Vanguard's Growth ETF Finished 2026 Within a Penny of Where It Started. Here's Why I Think That's Good News for Buyers.",
+      "url": "https://finnhub.io/api/news?id=255f8b69a604aa7ba8b2f7c4425f0fccfdd2f5d42937181dd1e3db33e6a37d5e",
+      "published": "2027-01-02T04:32:02+00:00",
+      "credibility": 4,
+      "impact_score": 57,
+      "stance": "중립",
+      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "summary": "Investors are getting considerably more earnings for their money when it comes to some of the fund's biggest holdings."
+    },
+    {
       "source": "Naver 종목추적: 엔비디아",
       "category": "news",
       "title": "엔비디아·테슬라·마이크론 3억5천만달러 순매도",
@@ -3281,43 +3353,7 @@
       "summary": "Despite the Jensen Huang debacle and concerns over whether Nvidia violated export controls, Nvidia actually raised its forward guidance in November."
     },
     {
-      "source": "Finnhub 기업추적: NVDA",
-      "category": "news",
-      "title": "Prediction: A $1,000 Investment in IonQ Today Will Be Worth This Much by the End of 2027 (In a Best-Case Scenario)",
-      "url": "https://finnhub.io/api/news?id=4746a5c7c7a5d9ebdf29eb51f517d8fab193cbdce34604938012af501c39fafd",
-      "published": "2027-01-01T21:35:01+00:00",
-      "credibility": 4,
-      "impact_score": 57,
-      "stance": "중립",
-      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
-      "summary": "The top quantum computing stock still has room to run."
-    },
-    {
-      "source": "Finnhub 기업추적: NVDA",
-      "category": "news",
-      "title": "What Warren Buffett's Investing Philosophy Can Teach Stock Buyers in 2027",
-      "url": "https://finnhub.io/api/news?id=85d7c23491f333b8046e337b1e6b4b0113c2aab2a7accc2ef7b6a914809d5941",
-      "published": "2027-01-01T21:35:01+00:00",
-      "credibility": 4,
-      "impact_score": 57,
-      "stance": "중립",
-      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
-      "summary": "Understanding moats and using a circle of competency can go a long way."
-    },
-    {
-      "source": "Finnhub 기업추적: NVDA",
-      "category": "news",
-      "title": "2 Quantum Computing Stocks That Could Help Make You a Fortune",
-      "url": "https://finnhub.io/api/news?id=20a401fc13737268e2e133ffa2efa3248c81deae16025f3e8cf94ad57232581d",
-      "published": "2027-01-01T19:50:02+00:00",
-      "credibility": 4,
-      "impact_score": 57,
-      "stance": "중립",
-      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
-      "summary": "IonQ and Quantinuum are chasing the same quantum prize from two different directions, and owning both could be a smart way to spread the risk."
-    },
-    {
-      "source": "Finnhub 기업추적: NVDA",
+      "source": "Finnhub 기업추적: MSFT",
       "category": "news",
       "title": "The Worst-Performing \"Magnificent Seven\" Stock of 2026 Could Be the List's Best in 2027",
       "url": "https://finnhub.io/api/news?id=6e97db5bccdaca91be6dadad9e714448572ad36406df693e873a17709c540333",
@@ -3325,7 +3361,7 @@
       "credibility": 4,
       "impact_score": 57,
       "stance": "중립",
-      "reason": "관심종목(NVDA) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
+      "reason": "관심종목(MSFT) 기업 전용 뉴스 · 출처 신뢰도와 제목 맥락 기준",
       "summary": "Nvidia struggled in the final quarter of 2026, but a comeback could be on the horizon."
     },
     {
@@ -3401,18 +3437,6 @@
       "summary": "Lower mining difficulty offers relief to remaining Bitcoin miners, but long-term AI contracts could make a recovery in hashrate more challenging."
     },
     {
-      "source": "Finnhub: general",
-      "category": "market",
-      "title": "PODCAST: British tobacco ban, Canada tariffs and AI hacking - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMilAFBVV95cUxNeWp0T2JfUnlFRnpKQkRKeGtVcHNEaTZ5NjF2bzB4UExOYkVSM1ZkTVVtZnNoTUtFVlpjTURZZDBfdnZnRWV2cWpyUFRzMXVuaWEzbmFLd1hrbjIyenlGV19ya2VfcXVLRVNSaVRLMHZISVdqSTY4RURWRmpCV2RGU3dPMVY4LXI0cXN6NWJTLXp4YVlN?oc=5",
-      "published": "2027-01-01T15:39:31+00:00",
-      "credibility": 3,
-      "impact_score": 55,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "PODCAST: British tobacco ban, Canada tariffs and AI hacking Reuters"
-    },
-    {
       "source": "The Guardian Business",
       "category": "global",
       "title": "Risks for economy and environment if datacentre rollout bungled, MP warns",
@@ -3437,6 +3461,18 @@
       "summary": "Key TakeawaysFiduciary Trust International’s Carin Pai said a lot of AI capex is now “more dependent on external financing,” and the Fed has raised rates twice this year. Amazon raised $115."
     },
     {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Seven things that will affect your finances in 2027",
+      "url": "https://www.irishtimes.com/your-money/2027/01/01/seven-things-that-will-affect-your-finances-in-2027/",
+      "published": "2027-01-01T06:00:00+00:00",
+      "credibility": 3,
+      "impact_score": 55,
+      "stance": "중립",
+      "reason": "long_term:ai, long_term:AI",
+      "summary": "Cost of living and the impact of AI on jobs and on markets will be key factors in personal financial wellbeing"
+    },
+    {
       "source": "Naver News: 코인 유동성",
       "category": "crypto",
       "title": "빗썸, 테더마켓 출격…수수료 무료·주문 보상으로 고객 공략",
@@ -3447,6 +3483,18 @@
       "stance": "우호",
       "reason": "risk_on:유동성",
       "summary": "거래 유동성 확보에 나선다. 빗썸은 오는 6일 오후 3시 테더로 주요 가상자산을 거래할 수 있는 '테더마켓'을 개설한다고 1일 밝혔다. 초기 거래지원 대상은 비트코인(BTC), 이더리움(ETH), 엑스알피(XRP), 솔라나(SOL) 등..."
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Will the Iran war end in 2027? Why experts see a prolonged standoff",
+      "url": "https://www.cnbc.com/2027/01/01/will-the-iran-war-end-in-2027.html",
+      "published": "2027-01-01T05:01:01+00:00",
+      "credibility": 3,
+      "impact_score": 55,
+      "stance": "주의",
+      "reason": "risk_off:sanctions",
+      "summary": "A June deal unraveled. The U.S. and Iran are at odds over sanctions and a naval blockade, and analysts differ on the prospects for a ceasefire in 2027"
     },
     {
       "source": "NewsAPI: Technology AI",
@@ -3471,18 +3519,6 @@
       "stance": "중립",
       "reason": "long_term:ai, long_term:AI",
       "summary": "Indian shares likely to open lower as oil surges above $90 amid Middle East tensions; 2026 index losses, FIIs, AI trades, and earnings in focus."
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "Nifty at 30,000, Sensex at 1 lakh: D-Street sets sights on new highs in 2027",
-      "url": "https://m.economictimes.com/markets/stocks/news/d-street-eyes-new-highs-in-2027-but-brace-for-twists/articleshow/137213481.cms",
-      "published": "2027-01-01T01:11:44+00:00",
-      "credibility": 3,
-      "impact_score": 55,
-      "stance": "주의",
-      "reason": "risk_off:geopolitical",
-      "summary": "Indian equities could hit record highs in 2027, as investors anticipate gains despite geopolitical and economic uncertainty. Most poll respondents see the Nifty at 28,000–30,000 and the Sensex at 95,000–100,000 by December. Experts recommend staggered investi…"
     },
     {
       "source": "Yahoo Finance Korea Watch",
@@ -3557,18 +3593,6 @@
       "summary": "The rapid march of technology is fuelled by something no one has yet solved: human desire. Here are some of the ways that may play out As a science-fiction writer with a background in tech , I pay close attention to predictions about AI. Some of them strike me as sci-fi. Others seem more realistic. The key to figuring out which is which is understanding human desire. You cannot overestimate how insatiable human desire is. The moment that we have something, we come up with something new to want. What is the aim of your industry? In the sense that the aim of medicine is for people to feel better and live longer, and the aim of novels (perhaps) is for people to have a fuller experience of being alive. How far are we now from the full aim of that industry being fulfilled? I imagine the answer is “really quite far.” What if your job could be done perfectly by a machine? Just imagine it for a moment without fear. What’s the next thing we’d need on the ladder implied by “the aim of the industry”? What do the very richest people in the world get as a product of your industry? What are the fun little extras that people pay over the odds for? What is something (like a beautiful view from a p"
     },
     {
-      "source": "The Guardian Business",
-      "category": "global",
-      "title": "How an AI ‘nowcast’ could make our flights less turbulent",
-      "url": "https://www.theguardian.com/news/2026/dec/30/how-ai-could-make-our-flights-less-turbulent-navier-stokes",
-      "published": "2026-12-30T06:00:13+00:00",
-      "credibility": 3,
-      "impact_score": 55,
-      "stance": "중립",
-      "reason": "long_term:ai, long_term:AI",
-      "summary": "A breakthrough with the Navier-Stokes problem is a big advance in our understanding of airflow Complete understanding of airflow would be a huge boost to meteorology. In 2026, AI made a breakthrough with the Navier-Stokes problem , mathematical tools to model smooth and turbulent airflow. Navier-Stokes has been one of the knottier problems of advanced mathematics, with a $1m Millennium prize offered for a solution. Cracking it is a big advance. One obvious application for AI could be helping airliners avoid turbulence, the fast-moving swirls of air that can turn a smooth flight into a jolting, bucking nightmare and even cause injuries. The problem is that turbulence happens on a tiny scale in a vast atmosphere. Even if the necessary data was available, the processing power needed would be prohibitive. Even the best computer modelling only gets you so far. Continue reading..."
-    },
-    {
       "source": "매일경제 경제",
       "category": "macro",
       "title": "“10년된 애마, 올해만 더 수고하자”…전기차 세제혜택 193만원 축소",
@@ -3579,6 +3603,150 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "최대 569만원서 376만원으로 하이브리드 100만원 감면 폐지올해부터 친환경차 구매 시 받는 세제 혜택이 크게 줄어든다. 전기차 구매 시 받을 수 있는 세제 혜택이 지난해에 비해.."
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "[속보] 이란 대통령 \"침략자들에 파괴적으로 대응할 것\"",
+      "url": "https://www.hankyung.com/article/2027010259917",
+      "published": "2027-01-02T06:38:18+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "New York Times Business",
+      "category": "global",
+      "title": "Iran Has Upended How Oil Is Shipped With Attacks on Tankers",
+      "url": "https://www.nytimes.com/2027/01/02/business/iran-war-strait-of-hormuz.html",
+      "published": "2027-01-02T06:35:55+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "The war initially stopped exports through the Strait of Hormuz. While crude is flowing again, the region’s energy trade has changed drastically."
+    },
+    {
+      "source": "Yahoo 관심종목 통합 피드",
+      "category": "news",
+      "title": "3 Top Consumer Stocks to Buy in January and Hold for 10 Years",
+      "url": "https://www.fool.com/investing/2027/01/02/3-top-consumer-stocks-to-buy-in-january-and-hold-for-10-years/?.tsrc=rss",
+      "published": "2027-01-02T06:35:02+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "These top brands have room to grow, yet their stocks are trading well off their highs."
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "뜨거운 커피 직원에 던졌다…3000만뷰 터진 여대생 결말",
+      "url": "https://www.hankyung.com/article/2027010259807",
+      "published": "2027-01-02T06:19:32+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "\"앉으려면 '1인당 73만원' 내세요\"…KFC 매장에 무슨 일이",
+      "url": "https://www.hankyung.com/article/2027010259737",
+      "published": "2027-01-02T06:05:45+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "트럼프 발표 이후 부통령의 메시지…'이란 공습 지지' 없었다",
+      "url": "https://www.hankyung.com/article/2027010259567",
+      "published": "2027-01-02T05:58:50+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "[속보] 이란 혁수대 \"페르시아만 터미널 유조선 전면 금지\"",
+      "url": "https://www.hankyung.com/article/2027010259507",
+      "published": "2027-01-02T05:44:42+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "\"공습 수개월 걸쳐 준비했다\"…이란 공격 배경 봤더니",
+      "url": "https://www.hankyung.com/article/2027010259307",
+      "published": "2027-01-02T05:23:40+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "미국과 직접 협상했던 이란 의장마저…\"반드시 복수할 것\"",
+      "url": "https://www.hankyung.com/article/2027010259017",
+      "published": "2027-01-02T04:41:44+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "\"선생님 그만두고 싶어요\"…33년 만에 칼 빼든 중국 [차이나 워치]",
+      "url": "https://www.hankyung.com/article/202701025908i",
+      "published": "2027-01-02T04:27:04+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "물건 팔아 돈 벌던 일본이 달라졌다…310조 흑자 전망 나온 이유",
+      "url": "https://www.hankyung.com/article/2027010257937",
+      "published": "2027-01-02T03:59:25+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
+    },
+    {
+      "source": "한국경제 국제·글로벌",
+      "category": "global",
+      "title": "\"미친개에 목줄 채워야\"…이란 공격한 트럼프에 탄핵론 확산",
+      "url": "https://www.hankyung.com/article/2027010258817",
+      "published": "2027-01-02T03:40:31+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": ""
     },
     {
       "source": "Naver News: 한국 매크로",
@@ -3595,7 +3763,7 @@
     {
       "source": "한국경제 국제·글로벌",
       "category": "global",
-      "title": "[속보] 이란 원자력청 \"포르도 핵시설 공격 받아\" [현지 매체]",
+      "title": "[속보] 이란 원자력청 \"포르도 핵시설 공격 받아…방사능 오염 위험 없어\"",
       "url": "https://www.hankyung.com/article/2027010258807",
       "published": "2027-01-02T03:16:40+00:00",
       "credibility": 4,
@@ -3643,93 +3811,9 @@
     {
       "source": "한국경제 국제·글로벌",
       "category": "global",
-      "title": "\"기밀 해제했으니 확인하라\"는 트럼프…美 상원 중진도 \"모른다\"",
-      "url": "https://www.hankyung.com/article/2027010258267",
-      "published": "2027-01-02T02:23:43+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "'신중론' 말하다 갑자기 참수작전 돌아선 아이젠코트…트럼프 주도한 정황 [이상은의 워싱턴나우]",
-      "url": "https://www.hankyung.com/article/202701025831i",
-      "published": "2027-01-02T02:15:11+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "'신중론' 말하더니 갑자기 참수작전? 아이젠코트 속내는 [워싱턴나우+]",
-      "url": "https://www.hankyung.com/article/202701025786i",
-      "published": "2027-01-02T02:13:56+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "[속보] 사우디 \"이란이 쏜 탄도미사일 5발 요격\" [AFP]",
-      "url": "https://www.hankyung.com/article/2027010258247",
-      "published": "2027-01-02T02:04:12+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "[속보] 트럼프 \"이란 공격 끝나려면 멀었다…필요시 B-2 투입\"",
-      "url": "https://www.hankyung.com/article/2027010258177",
-      "published": "2027-01-02T01:58:28+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "[속보] 트럼프 \"이란 곡괭이산 타격 가능성 매우 크다\" [폭스뉴스]",
-      "url": "https://www.hankyung.com/article/2027010258167",
-      "published": "2027-01-02T01:58:04+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "'모든 폭탄의 어머니' 쐈다…이란에 10톤급 폭탄 투하",
-      "url": "https://www.hankyung.com/article/2027010257997",
-      "published": "2027-01-02T01:53:35+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "BCA리서치 \"미국과 이란, 선 넘지 않으면 시장 영향은 미미할 것\"",
-      "url": "https://www.hankyung.com/article/202701025807i",
-      "published": "2027-01-02T01:51:25+00:00",
+      "title": "복권 팔아 미래 유니콘 키운다…中의 달라진 인재 투자법 [차이나 워치]",
+      "url": "https://www.hankyung.com/article/202701025852i",
+      "published": "2027-01-02T02:42:51+00:00",
       "credibility": 4,
       "impact_score": 54,
       "stance": "중립",
@@ -3749,59 +3833,11 @@
       "summary": "President Donald Trump warned Tehran the U.S. would obliterate its infrastructure if the regime retaliates by targeting regional energy assets."
     },
     {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "[속보] 트럼프, 한국 시간 2일 밤 11시에 이란 전쟁 기자회견",
-      "url": "https://www.hankyung.com/article/202701025798i",
-      "published": "2027-01-02T01:45:00+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "[속보] 트럼프 \"이란 공습 매우 성공적\"…오늘 밤 11시 기자회견",
-      "url": "https://www.hankyung.com/article/2027010257917",
-      "published": "2027-01-02T01:38:52+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "[속보] \"쿠웨이트서 사이렌 울려\" [로이터]",
-      "url": "https://www.hankyung.com/article/2027010257887",
-      "published": "2027-01-02T01:37:55+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
       "source": "한국경제 증권",
       "category": "market",
       "title": "산타랠리도 1월 효과도 믿지 마라…새해 증시 예언의 허상",
       "url": "https://www.hankyung.com/article/202612313059i",
       "published": "2027-01-02T01:25:03+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 국제·글로벌",
-      "category": "global",
-      "title": "美·이스라엘, 이란 공습…모즈타바 하메네이 제거 시도 [이상은의 워싱턴나우]",
-      "url": "https://www.hankyung.com/article/202701025775i",
-      "published": "2027-01-02T01:24:15+00:00",
       "credibility": 4,
       "impact_score": 54,
       "stance": "중립",
@@ -3917,6 +3953,30 @@
       "summary": "31일 금융감독원 전자공시시스템에 따르면 두나무와 네이버파이낸셜은 전날 공정거래위원회의 기업결합... 유동수 더불어민주당 의원이 지난달 26일 대표발의한 디지털자산법안은 가상자산거래소 주주의 지분 한도를..."
     },
     {
+      "source": "Yahoo 관심종목 통합 피드",
+      "category": "news",
+      "title": "What Warren Buffett's Investing Philosophy Can Teach Stock Buyers in 2027",
+      "url": "https://www.fool.com/investing/2027/01/01/what-warren-buffett-s-investing-philosophy-can-teach-stock-buyers-in-2027/?.tsrc=rss",
+      "published": "2027-01-01T21:35:01+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Understanding moats and using a circle of competency can go a long way."
+    },
+    {
+      "source": "Yahoo 관심종목 통합 피드",
+      "category": "news",
+      "title": "Prediction: A $1,000 Investment in IonQ Today Will Be Worth This Much by the End of 2027 (In a Best-Case Scenario)",
+      "url": "https://www.fool.com/investing/2027/01/01/prediction-a-usd1-000-investment-in-ionq-today-will-be-worth-this-much-by-the-end-of-2027-in-a-best-case-scenario/?.tsrc=rss",
+      "published": "2027-01-01T21:35:01+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "The top quantum computing stock still has room to run."
+    },
+    {
       "source": "매일경제 경제",
       "category": "macro",
       "title": "“여보, 내가 어제라도 사자고 했잖아”…170만원 인상에 부담 커진 예비 차주들",
@@ -3931,14 +3991,14 @@
     {
       "source": "Yahoo 관심종목 통합 피드",
       "category": "news",
-      "title": "Uranium Fell From $136 a Pound to $18 After Its Last Boom. Here's What Happened to Cameco Shareholders.",
-      "url": "https://www.fool.com/investing/2027/01/01/uranium-fell-from-136-a-pound-to-18-after-its-last-boom-heres-what-happened-to-cameco-shareholders/?.tsrc=rss",
-      "published": "2027-01-01T19:05:01+00:00",
+      "title": "2 Quantum Computing Stocks That Could Help Make You a Fortune",
+      "url": "https://www.fool.com/investing/2027/01/01/2-quantum-computing-stocks-that-could-help-make-you-a-fortune/?.tsrc=rss",
+      "published": "2027-01-01T19:50:02+00:00",
       "credibility": 4,
       "impact_score": 54,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "The leading uranium miner survived a decade-long downturn."
+      "summary": "IonQ and Quantinuum are chasing the same quantum prize from two different directions, and owning both could be a smart way to spread the risk."
     },
     {
       "source": "매일경제 경제",
@@ -4023,18 +4083,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "At a private retreat this summer, Alexandr Wang had used unsparing terms and a slur in predicting that artificial intelligence would supplant human labor."
-    },
-    {
-      "source": "매일경제 경제",
-      "category": "macro",
-      "title": "“아버지처럼 되긴 싫었다”…‘좋은 아빠’ 되려다 6600만원 빚더미에",
-      "url": "https://www.mk.co.kr/news/economy/12247683",
-      "published": "2027-01-01T13:08:41+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "어린시절 누리지 못했던 가정 환경 자녀에 물려주기 싫어 과도한 지출 “좋은 아빠 역할, 돈으로 증명했다” 韓도 은퇴자금 자녀교육·결혼비술 때문에 가산을 탕진한 무책임한 아버지가 싫.."
     },
     {
       "source": "New York Times Business",
@@ -4222,18 +4270,6 @@
       "title": "전력 부족에 '자가 발전' 나선 빅테크…달라지는 전력주 지형도",
       "url": "https://www.hankyung.com/article/202612313653i",
       "published": "2027-01-01T01:00:04+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": ""
-    },
-    {
-      "source": "한국경제 증권",
-      "category": "market",
-      "title": "삼성전자 주가 '53만 VS 27만'…과연 어떻게 될까",
-      "url": "https://www.hankyung.com/article/202612313642i",
-      "published": "2027-01-01T01:00:02+00:00",
       "credibility": 4,
       "impact_score": 54,
       "stance": "중립",
@@ -4591,18 +4627,6 @@
     {
       "source": "Naver News: 정책 금융",
       "category": "policy",
-      "title": "입사 3년 만에 현대해상 사장 되는 정경선, 실적 개선·배당 재개 시험...",
-      "url": "https://bizhankook.com/articles/jung-kyung-sun-appointed-hyundai-marine-ceo.html",
-      "published": "2026-12-31T00:36:00+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "김도하 한화투자증권 연구원은 현대해상에 대해 \"여타 보험사와 마찬가지로 주로 투자손익의 부진에... 금융위원회는 29일 \"해약환급금준비금 산출방식 개선을 위한 보험업감독규정 개정을 2027년 1월 중 완료해..."
-    },
-    {
-      "source": "Naver News: 정책 금융",
-      "category": "policy",
       "title": "[미리보는 2027] ④ 새해 '투자 달력' 미리보기…1월 전자주총부터 9월 ...",
       "url": "http://www.popcornnews.net/news/articleView.html?idxno=146070",
       "published": "2026-12-31T00:36:00+00:00",
@@ -4611,6 +4635,18 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "따라 금융소득 종합과세 대상에서 빠질 수 있다. 이러한 변화에 맞춰 한국거래소와 금융위원회, 국세청... 금융소득 종합과세 기준인 2000만 원을 밑돈다. 한국거래소 상장공시시스템(KIND)의 '기업밸류업 정보' 중..."
+    },
+    {
+      "source": "Naver News: 정책 금융",
+      "category": "policy",
+      "title": "입사 3년 만에 현대해상 사장 되는 정경선, 실적 개선·배당 재개 시험...",
+      "url": "https://bizhankook.com/articles/jung-kyung-sun-appointed-hyundai-marine-ceo.html",
+      "published": "2026-12-31T00:36:00+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "김도하 한화투자증권 연구원은 현대해상에 대해 \"여타 보험사와 마찬가지로 주로 투자손익의 부진에... 금융위원회는 29일 \"해약환급금준비금 산출방식 개선을 위한 보험업감독규정 개정을 2027년 1월 중 완료해..."
     },
     {
       "source": "BBC Business",
@@ -4625,8 +4661,8 @@
       "summary": "Questions are being raised about Britain's energy security and the system's increasing cost."
     },
     {
-      "source": "CNBC Finance",
-      "category": "market",
+      "source": "CNBC Top News",
+      "category": "global",
       "title": "This tiny Asian country is set to be the first to fly tourists in air taxis",
       "url": "https://www.cnbc.com/2026/12/31/sri-lanka-tourism-air-taxis-ehang-china.html",
       "published": "2026-12-30T23:13:14+00:00",
@@ -4685,6 +4721,18 @@
       "summary": "Engineers at Mr. Musk’s SpaceX covertly used Anthropic’s artificial intelligence models to train its Grok chatbot. Anthropic caught on, and access was cut off."
     },
     {
+      "source": "CNBC Top News",
+      "category": "global",
+      "title": "Google says the Gemini hack was material. It hasn’t said why",
+      "url": "https://www.cnbc.com/2026/12/30/google-says-the-gemini-hack-was-material-it-hasnt-said-why.html",
+      "published": "2026-12-30T18:24:15+00:00",
+      "credibility": 4,
+      "impact_score": 54,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "In disclosing a hack related to its Gemini models, Alphabet chose to go the SEC route."
+    },
+    {
       "source": "BBC Business",
       "category": "global",
       "title": "Boss of Gucci owner apologises after saying they 'milk' big spenders like cows",
@@ -4697,18 +4745,6 @@
       "summary": "Kering told media outlets the comments \"do not reflect the substance or spirit of the discussion\"."
     },
     {
-      "source": "New York Times Business",
-      "category": "global",
-      "title": "The Fed, A.I. and Other Big Questions for 2027",
-      "url": "https://www.nytimes.com/2026/12/30/business/dealbook/fed-ai-big-questions-2027.html",
-      "published": "2026-12-30T12:16:46+00:00",
-      "credibility": 4,
-      "impact_score": 54,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "How high will interest rates go? Will artificial intelligence upend the job market and digital security? Here’s what DealBook will be watching."
-    },
-    {
       "source": "Naver News: 코인 유동성",
       "category": "crypto",
       "title": "[비트코인·리플 시세] 리플 7일간 7.3% 하락…이더리움 반등, 마그마파...",
@@ -4719,18 +4755,6 @@
       "stance": "우호",
       "reason": "risk_on:유동성, risk_on:반등, risk_off:하락",
       "summary": "(사진=코인게코) 비트코인 시세는 4만9617달러로 24시간 동안 2.4% 올랐다. 리플 시세는 7일간 7.3... 마그마파이낸스는 수이(Sui) 블록체인을 기반으로 가상자산 교환과 유동성 공급 서비스를 제공하는 탈중앙화..."
-    },
-    {
-      "source": "Yahoo Finance US Market",
-      "category": "market",
-      "title": "Cathie Wood dumped Nvidia stock for $1 billion tech bet in 2026",
-      "url": "https://www.thestreet.com/investing/stocks/cathie-wood-dumped-nvidia-stock-1-billion-tech-bet-2026?.tsrc=rss",
-      "published": "2027-01-02T02:17:00+00:00",
-      "credibility": 3,
-      "impact_score": 51,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "She walked away from Wall Street’s biggest winner."
     },
     {
       "source": "Yahoo Finance US Market",
@@ -4783,18 +4807,6 @@
     {
       "source": "Yahoo Finance US Market",
       "category": "market",
-      "title": "Why Rubrik Stock Surged 17.6% This Week",
-      "url": "https://www.fool.com/coverage/market-movers/2027/01/01/why-rubrik-stock-surged-17-6-this-week/?.tsrc=rss",
-      "published": "2027-01-01T19:38:13+00:00",
-      "credibility": 3,
-      "impact_score": 51,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "It wasn't only cyber breaches that drew investors to this cybersecurity specialist."
-    },
-    {
-      "source": "Yahoo Finance US Market",
-      "category": "market",
       "title": "Cisco best performing Dow 30 stock of 2026, while Nike is the worst",
       "url": "https://finance.yahoo.com/markets/stocks/articles/cisco-best-performing-dow-30-182410410.html?.tsrc=rss",
       "published": "2027-01-01T18:24:10+00:00",
@@ -4827,18 +4839,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "“This is a luxury problem, I know.”"
-    },
-    {
-      "source": "Finnhub: general",
-      "category": "market",
-      "title": "Saudi Arabia approves $67 billion borrowing plan for 2027 as economy comes under pressure - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxOcXBDME03ZHpTeHM0SmJ1OEFHWlQ2UlF3VDBTUG5xb2J4dU5fMHNsdkhRZlhrTTRETTZ1TGdydjFCckNtMnJtV2FwRV9nZ3NsUVB4TzF3NERVNXItMldlOXU1dFJLMWJJU3U0NWZ3Z1dvLUstejZxQmV2SC1HdWhyNUlkcjF3LUJmTWRkUXBGejNBbzg5WWh0S2t5dDhnbG5rTmx1MExhWFZVWmdtNEUySEg4aUJPMWxiVzZxWW1yTTlvQjVN?oc=5",
-      "published": "2027-01-01T16:08:07+00:00",
-      "credibility": 3,
-      "impact_score": 51,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Saudi Arabia approves $67 billion borrowing plan for 2027 as economy comes under pressure Reuters"
     },
     {
       "source": "MarketWatch Top Stories",
@@ -4927,6 +4927,90 @@
     {
       "source": "NewsAPI: Technology AI",
       "category": "news",
+      "title": "USA Crude Oil Stocks Rise 5MM Barrels Week on Week",
+      "url": "https://www.rigzone.com/news/usa_crude_oil_stocks_rise_5mm_barrels_week_on_week-01-jan-2027-185442-article/",
+      "published": "2027-01-01T07:00:00+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Commercial crude oil stocks, not including the SPR, came in at 428.269 million barrels on December 25, the EIA's latest weekly petroleum status report showed."
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Escorts Kubota's December tractor sales decline 16.5% to 6,324 units",
+      "url": "https://www.thehindubusinessline.com/economy/agri-business/escorts-kubotas-december-tractor-sales-decline-165-to-6324-units/article71879276.ece",
+      "published": "2027-01-01T06:57:16+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Domestic tractor sales fell 13.4% to 5,915 units during the reported month from 6,828 units in December 2025, while exports declined 45.4% to 409 units from 749 units"
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Hyperliquid News: HIP-3 Markets Grow Nearly 17-Fold Beyond Crypto",
+      "url": "https://www.dcforecasts.com/altcoin-news/hyperliquid-news-hip-3-markets-2026-growth/",
+      "published": "2027-01-01T06:40:22+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Hyperliquid reached 3.7 million users in 2026 as markets launched by outside developers expanded into oil, metals and stock indexes, according to its January 1 annual review."
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Stocks to buy: Top recommendations by brokerages to light up your portfolio in 2027",
+      "url": "https://m.economictimes.com/markets/stocks/news/stocks-to-buy-top-recommendations-by-brokerages-to-light-up-your-portfolio-in-2027/markets-eye-revival/slideshow/137216394.cms",
+      "published": "2027-01-01T05:08:56+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Sensex and Nifty closed 2026 with a bang but overall ended around 3% lower for the year to snap a decade-long winning streak, in one of the most volatile years in recent memory. The US-Iran conflict sent crude sharply higher, pushing inflation above the RBI's…"
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Hyundai, Kia, Force Motors mark record growth in CY2026",
+      "url": "https://www.thehindubusinessline.com/companies/hyundai-kia-force-motors-mark-record-growth-in-cy2026/article71879041.ece",
+      "published": "2027-01-01T05:05:57+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Hyundai Motor India Ltd on Friday said it recorded its highest-ever annual total sales (domestic + exports) of 8,24,407 units in calendar year 2026, registering an 8.7% YoY growth."
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "US seizes $475 million in Iran-linked cryptocurrency; funds to go to attack victims",
+      "url": "https://www.thehindubusinessline.com/news/world/us-seizes-475-million-in-iran-linked-cryptocurrency-funds-to-go-to-attack-victims/article71879007.ece",
+      "published": "2027-01-01T04:22:10+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "The seizure forms part of Washington’s campaign to disrupt Tehran’s financial networks and compensate Americans affected by Iranian-sponsored attacks"
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Black Box among 3 stocks showing RSI Trending Up. Do you own any?",
+      "url": "https://m.economictimes.com/markets/stocks/news/black-box-among-3-stocks-showing-rsi-trending-up-do-you-own-any/trend-turn/slideshow/137215503.cms",
+      "published": "2027-01-01T04:11:42+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "On January 1, three Nifty500 stocks that gained over 6% were highlighted in the RSI Trending Up scan, based on data from StockEdge. An uptrend signal occurs when the RSI value crosses above 50 from below. “RSI trending up” means that the Relative Strength Ind…"
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
       "title": "Patanjali Foods among 3 stocks that closed above VWAP",
       "url": "https://m.economictimes.com/markets/stocks/news/patanjali-foods-among-3-stocks-that-closed-above-vwap/trend-watch/slideshow/137214810.cms",
       "published": "2027-01-01T03:16:57+00:00",
@@ -4985,30 +5069,6 @@
       "summary": "Four Nifty500 stocks gained over 3% and closed above their respective 200-day moving averages (DMA) on December 31, 2026, according to StockEdge's technical scan data.The 200 DMA is a key technical indicator used by traders to assess a stock's broader trend. …"
     },
     {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "India's net external liabilities rise $15.8 billion to $250.3 billion in Q2",
-      "url": "https://m.economictimes.com/markets/stocks/news/indias-net-external-liabilities-rise-15-8-billion/articleshow/137213995.cms",
-      "published": "2027-01-01T02:17:18+00:00",
-      "credibility": 3,
-      "impact_score": 51,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "India’s net external liabilities rose by $15.8 billion in the September quarter, reaching $250.3 billion. Liabilities grew faster than overseas assets, and debt accounted for 60% of the total. FCNR(B) deposits, loans and foreign direct investment drove the in…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Analysts see 4.56% economic growth in 2027",
-      "url": "https://punchng.com/analysts-see-4-56-economic-growth-in-2027/",
-      "published": "2027-01-01T00:37:44+00:00",
-      "credibility": 3,
-      "impact_score": 51,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Ten analysts, including the IMF, World Bank and CBN, project Nigeria’s economy will grow by an average of 4.56 per cent in 2027 despite election risks. Read More: https://punchng.com/analysts-see-4-56-economic-growth-in-2027/"
-    },
-    {
       "source": "NPR Business",
       "category": "global",
       "title": "The U.S. raises tariffs on vehicles and auto parts from Canada to 35%",
@@ -5043,6 +5103,18 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "Key TakeawaysA memory maker filed to buy $6. 9 billion of ASML DUV scanners for delivery through 2028, on top of an $8."
+    },
+    {
+      "source": "The Guardian Business",
+      "category": "global",
+      "title": "Oil price jumps after Trump said to be weighing up fresh strikes on Iran",
+      "url": "https://www.theguardian.com/business/2026/dec/31/oil-price-donald-trump-weighing-up-fresh-strikes-iran",
+      "published": "2026-12-31T17:05:15+00:00",
+      "credibility": 3,
+      "impact_score": 51,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Brent crude on track to close year 45% higher than at start of 2026 after reports president met national security aides Donald Trump has caused a jump in global oil prices after reportedly meeting with US security officials to discuss the possibility of a large-scale assault on Iran in the strait of Hormuz. The price of Brent crude, the international oil benchmark, rose by more than 6% on Thursday to about $90 a barrel as the US news reports suggested the president was planning to end the year by resuming military strikes on Iran. Continue reading..."
     },
     {
       "source": "Finnhub: crypto",
@@ -5095,21 +5167,93 @@
     {
       "source": "Finnhub: general",
       "category": "market",
-      "title": "US, Israel launch airstrikes against Iran in major escalation of conflict - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxOZV9BSjkwOG1SWG8zZVExRVg0U0N1Mk1TSGN5cGJGREFnWFBWQzlqclNOUFR0YXNQTUVIQWMtYnBSckJ3a2VqOHNaOEFDN0dEb2J6bFIyMUhWclk0NEl0V3p2bDVxNXhseTFqNTRWSkxRUndtaTg5VVlFVFRQc2VzSDlLN0ZPQjhoZHh0c0lTT0dWSVRVQkd4b0xJMmlYREMxZlpIR2d4OXJXNUE?oc=5",
-      "published": "2027-01-02T02:43:39+00:00",
+      "title": "Saudi Arabia says it intercepts seven missiles launched from Iran, reserves right to respond - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMixwFBVV95cUxPRlNQSWt6clZrMFlFSl9yQUZsRmU3VGtrRV9TNDljcUlQT0pxZS1ZczV0UFJ1LVV6UVVXeUFWUGZ0OGxmQWJBdzEtWHgwZjhvQ29uaHdmV2RmVmZ5Q2dqMklOQk1qVHAxQ09SNnY4SzRWWkFqYlRWa09VRzlsLVg5THVKQ3NST19VRk44Qks2Y1E1Y1EwX3Z5WHI5WjRqTkd5QWg2N2wxcDc2d01jcnNnRVF1M2tlVldPRW9jQTRYaVpFTER1eEtv?oc=5",
+      "published": "2027-01-02T06:16:43+00:00",
       "credibility": 3,
       "impact_score": 47,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "US, Israel launch airstrikes against Iran in major escalation of conflict Reuters"
+      "summary": "Saudi Arabia says it intercepts seven missiles launched from Iran, reserves right to respond Reuters"
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "US, Israel strike Iran in major escalation of 10-month-old war - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMiqwFBVV95cUxOZV9BSjkwOG1SWG8zZVExRVg0U0N1Mk1TSGN5cGJGREFnWFBWQzlqclNOUFR0YXNQTUVIQWMtYnBSckJ3a2VqOHNaOEFDN0dEb2J6bFIyMUhWclk0NEl0V3p2bDVxNXhseTFqNTRWSkxRUndtaTg5VVlFVFRQc2VzSDlLN0ZPQjhoZHh0c0lTT0dWSVRVQkd4b0xJMmlYREMxZlpIR2d4OXJXNUE?oc=5",
+      "published": "2027-01-02T05:54:38+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "US, Israel strike Iran in major escalation of 10-month-old war Reuters"
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "At least 10 killed in strikes on Iraq's Popular Mobilisation Forces - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxQdmE3anJIeE44UDdrUklfcDZfM2dtczhSeE1abVc5SVpxMklNazl4aElnV2Z0ZXcwZ0JGYktLSDJXVEpWV1RBZlEtMGN1TGZBVkt6WFBOb1JrdUpnNEE3TEU3Y1NNQWVTSXJUV2otWFFCeFZRelkyWHdjeXY1aXJleFdQTzNsNC1sVkk1NzA1UHFsT0l5bTloU2NvOWw3akpHSzB1aDZBNEl3MzVCZXh6NHJZdkZtdVpLVTVwMmRrR0ZTcG1Z?oc=5",
+      "published": "2027-01-02T05:14:49+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "At least 10 killed in strikes on Iraq's Popular Mobilisation Forces Reuters"
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "Iran's effort to weaponize fentanyl started after February US-Israeli attacks, sources say - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMixgFBVV95cUxQTTVsZVlKbzlUVFkwRWJNOVlEU0xDOFVJblp3MG9yRldnRThvZTRlbnZCd3hZQVhCVFh4aUpBTWJuaVUyM3VLdXUycU1sM3lhdVVPR3gwQkp6RVhGbnd0MWtjalJKMFdZZ0F0N3BuRnBrWjZaSUpYY3lVY1RQYW1NUWU2UHlCTUg4Um4zeHFnQ1FhYXBDZ0J4VWQ1VVhpZkJoQ1JiaFBfbWJvNlBSS29QTzNXQlRpUFhYTk8zMFByNmNHd0hXYmc?oc=5",
+      "published": "2027-01-02T04:59:34+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Iran's effort to weaponize fentanyl started after February US-Israeli attacks, sources say Reuters"
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "Israel tried to assassinate Iran supreme leader Mojtaba Khamenei, Axios reports - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxOZE5uOS1JR3pEdTFNUlpHUEZsWTY3ejBteW1YYzJCUkdwMTZySFlORU1iSEw4U2VXS2c3WHFWTmZETGVtQzI2WkpON2Y4NVdtRy1mNnoxT1lJbjNuSU41WXVKbUhhRGkwdEdLRTZnbGhHX0tidkc4dTBQSm92YWpabEhKUEVwbVMxSXdXUHpxLUx1eEJhZDdiZHFLaHNndTYzZk43QVZJWldfUGswRGZKbW9kNjdWXzZseXRFYzMwRGRoMkJZbWM3YQ?oc=5",
+      "published": "2027-01-02T04:55:10+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Israel tried to assassinate Iran supreme leader Mojtaba Khamenei, Axios reports Reuters"
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "Dubai airport says some flights are delayed or cancelled - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMirwFBVV95cUxNR1VEVXhYQ0pFa1E2aDVfa3FCVHVobUZzZl9LMjRYLXYzcXFvcHJtV2RpakZDYW9CR1ZtWUl5X0xaelAwY084UndGMktQQjZ0U3hONm84amI3bGI2Q1ZmXy1tQUxTSExYSDktUmJEdFRHWE1ZczRSaFhMdXBwMjI4OFVUSUZkN01BWlJaaDlhRUpBb2tJRUtNQlZLNlBHNjZRNzliYkdEV0FtdExTMHk0?oc=5",
+      "published": "2027-01-02T04:54:19+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Dubai airport says some flights are delayed or cancelled Reuters"
+    },
+    {
+      "source": "Finnhub: general",
+      "category": "market",
+      "title": "Renewed attacks on Iran put fresh upward pressure on oil prices - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMirgFBVV95cUxPaGpXZmlheEV0VWFmZjBKR25fSTAxYTlmRmVpZFZnX3VxN1pQUTRMWjMzcV90ckRnZnY2djNjM1AzVG5uTVNOdVpoUVpUekpWT0dZdXd5UC05VHN6SFVWN2s4OG9TRjcxaU11UzFXNzduaVVQT1ZaTlNCdUlybVZCZHctbmcwWjc2LUJXX0dsR2ZLaWxnbHNDcnBwUHYzeGc2YmFtRERtcmRJUERUMlE?oc=5",
+      "published": "2027-01-02T04:39:56+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Renewed attacks on Iran put fresh upward pressure on oil prices Reuters"
     },
     {
       "source": "Finnhub: general",
       "category": "market",
       "title": "Israel says Iran assault will take time - Reuters",
       "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxNZEk0SnQtZ2ZTS0hmU28yNUxsaC1PTTVFenhhaG8tQ1RidUNPX3BLd0Jzd3dKNUJRSWRkbkUwWHVnU2FZQS1ZMnVxbXZpblk2N3pqLW42RjFPaVlIb3NIRHRMVW85X01laE1zZVQwTDJLLS1fSHBRN19JN0VyXzJQMWNTaWJQUUhvQ0RkVHp5Sk1Ga0YxTlBVMmROYkFzMXBBQ1BhbQ?oc=5",
-      "published": "2027-01-02T02:33:43+00:00",
+      "published": "2027-01-02T04:11:11+00:00",
       "credibility": 3,
       "impact_score": 47,
       "stance": "중립",
@@ -5119,14 +5263,14 @@
     {
       "source": "Finnhub: general",
       "category": "market",
-      "title": "At least five killed in strikes on Iraq's Popular Mobilisation Forces - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxQdmE3anJIeE44UDdrUklfcDZfM2dtczhSeE1abVc5SVpxMklNazl4aElnV2Z0ZXcwZ0JGYktLSDJXVEpWV1RBZlEtMGN1TGZBVkt6WFBOb1JrdUpnNEE3TEU3Y1NNQWVTSXJUV2otWFFCeFZRelkyWHdjeXY1aXJleFdQTzNsNC1sVkk1NzA1UHFsT0l5bTloU2NvOWw3akpHSzB1aDZBNEl3MzVCZXh6NHJZdkZtdVpLVTVwMmRrR0ZTcG1Z?oc=5",
-      "published": "2027-01-02T02:31:31+00:00",
+      "title": "US-Israel attacks raise question over fate of Iran’s new supreme leader - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxQMnpzX1Y2UTV2Ym9mWFB0RVlIVEstbUFXNVZCdnh4ZjJCdE9yVWEtYXNjUmlxODFLazB4QjhKckUwQTdGVXA1TDNxMzNuWDdsTUNkbm5iSU9BanRpTTVSdUdxS29BTXJkMDVZSjk1YVZHZUVnNGMtRjU0VFZCOUU1cWU5bjN4eS1WU21XMVVPVnVseUI3LVNMMWU5TWtYQWQ3SE8xRVA1NVI5Ym54amZUdzg3c2U3RDN1WENqbTlB?oc=5",
+      "published": "2027-01-02T03:19:15+00:00",
       "credibility": 3,
       "impact_score": 47,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "At least five killed in strikes on Iraq's Popular Mobilisation Forces Reuters"
+      "summary": "US-Israel attacks raise question over fate of Iran’s new supreme leader Reuters"
     },
     {
       "source": "MarketWatch Top Stories",
@@ -5155,14 +5299,14 @@
     {
       "source": "Finnhub: general",
       "category": "market",
-      "title": "US-Israel attacks raise question over fate of Iran’s new supreme leader - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMivgFBVV95cUxQMnpzX1Y2UTV2Ym9mWFB0RVlIVEstbUFXNVZCdnh4ZjJCdE9yVWEtYXNjUmlxODFLazB4QjhKckUwQTdGVXA1TDNxMzNuWDdsTUNkbm5iSU9BanRpTTVSdUdxS29BTXJkMDVZSjk1YVZHZUVnNGMtRjU0VFZCOUU1cWU5bjN4eS1WU21XMVVPVnVseUI3LVNMMWU5TWtYQWQ3SE8xRVA1NVI5Ym54amZUdzg3c2U3RDN1WENqbTlB?oc=5",
-      "published": "2027-01-02T01:40:04+00:00",
+      "title": "Reuters | Breaking International News & Views - Reuters",
+      "url": "https://news.google.com/rss/articles/CBMiPEFVX3lxTE8tZ2hNa2FhcURvbGFUZGY4clA5d1FnWlJWbnIzV2dfOFVDdDRNQ25lY2s2dzFLV2ZYRHBldA?oc=5",
+      "published": "2027-01-02T01:09:28+00:00",
       "credibility": 3,
       "impact_score": 47,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "US-Israel attacks raise question over fate of Iran’s new supreme leader Reuters"
+      "summary": "Reuters | Breaking International News & Views Reuters"
     },
     {
       "source": "Yahoo Finance US Market",
@@ -5223,18 +5367,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "Trump says US struck Iran in missile, aerial and drone attack Reuters"
-    },
-    {
-      "source": "Finnhub: general",
-      "category": "market",
-      "title": "Israel tried to assassinate Iran supreme leader Mojtaba Khamenei, Axios reports - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMiyAFBVV95cUxOZE5uOS1JR3pEdTFNUlpHUEZsWTY3ejBteW1YYzJCUkdwMTZySFlORU1iSEw4U2VXS2c3WHFWTmZETGVtQzI2WkpON2Y4NVdtRy1mNnoxT1lJbjNuSU41WXVKbUhhRGkwdEdLRTZnbGhHX0tidkc4dTBQSm92YWpabEhKUEVwbVMxSXdXUHpxLUx1eEJhZDdiZHFLaHNndTYzZk43QVZJWldfUGswRGZKbW9kNjdWXzZseXRFYzMwRGRoMkJZbWM3YQ?oc=5",
-      "published": "2027-01-01T23:19:46+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Israel tried to assassinate Iran supreme leader Mojtaba Khamenei, Axios reports Reuters"
     },
     {
       "source": "Finnhub: general",
@@ -5345,18 +5477,6 @@
       "summary": "Goldman sees 8,700 and JPMorgan sees 7,700. Here’s where 16 other Wall Street targets land after a rough end to 2026."
     },
     {
-      "source": "Finnhub: general",
-      "category": "market",
-      "title": "At least 29 members of Colombian armed group killed in bombing, president says - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxPZ1ZnT1Y0ZkNVT1R5YXZzWTdZN0F5cE5fWUZ6S0JENXN4V0p3Q0w5YllEN2k2THJhVE9MWlFaVzQ0YWJQWEo2ZzFfMjgwcVJteHUwQ2gydFducjBPYVRJc0IwNXZhS01lcXpPNzQxT09CWlFHZnlmaW5GNWFlQmhmZWJiejMyRzJ6SzNaNF9RTksyeTZEaGZCUm1vczJrckwwdVFHVW02dHR2OG15NDY1WF9sSWxKMDltVFE?oc=5",
-      "published": "2027-01-01T21:39:43+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "At least 29 members of Colombian armed group killed in bombing, president says Reuters"
-    },
-    {
       "source": "Yahoo Finance US Market",
       "category": "market",
       "title": "Prediction: The Dow Will More Than Double Its 1,457-Point Gain in 2027. Here's What History and Wall Street Say",
@@ -5367,18 +5487,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "The Dow just posted its smallest annual gain since 1994. History and Wall Street both suggest 2027 could be better."
-    },
-    {
-      "source": "Finnhub: general",
-      "category": "market",
-      "title": "UK withdraws embassy staff from Iran as Trump weighs major military strikes",
-      "url": "https://www.cnbc.com/2027/01/01/iran-war-uk-embassy-trump-strait-hormuz-oil.html",
-      "published": "2027-01-01T20:58:33+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "President Donald Trump is expected to meet with his national security team Friday to discuss Iran, a U.S. official told Axios."
     },
     {
       "source": "Yahoo Finance US Market",
@@ -5427,18 +5535,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "Consumer discretionary and staples stocks offer early 2027 options setups—risk reversals, put-LEAPS combos, long calls, diagonal spreads, and calendar spreads—across TBBB, RH, HRB, DAR, and VSNT, targeting contrarian turnarounds, cash-flow value, and asymmetric upside."
-    },
-    {
-      "source": "Finnhub: general",
-      "category": "market",
-      "title": "Israeli strikes in Gaza kill 20 in highest daily toll under Eisenkot - Reuters",
-      "url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxQNUg5LWRvZk1tajhWN3FOblNoTExhVkRkUmwzZE5BeWtoajRMSExUTmlFd01uSy1ZX3hHQl9pQXZBQTdVbnlzaWVWRjBjMEQtbnhMMzFTR1JpbmlEOTRNR2tvUjhPR1F6b1lSemhTU2Z6cG5DcTgxZ0pJaUVHTFh6UTBMWW5Ib2tKTXZoaGdqRVNPbXJmU2tzNF9sTUk4a0dqcUhsNkxEcm9wMDBUTWJJV0xrQmdDcUdK?oc=5",
-      "published": "2027-01-01T18:20:27+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Israeli strikes in Gaza kill 20 in highest daily toll under Eisenkot Reuters"
     },
     {
       "source": "Yahoo Finance Korea Watch",
@@ -5621,6 +5717,54 @@
       "summary": "Court disclosures made as part of long-running dispute between vet brand and payment processing startup it had acquired A subsidiary of the UK’s largest veterinary group, which is reportedly considering a multibillion-pound London stock market flotation, “unlawfully” collected direct debits from thousands of pet owners, legal filings set out. Independent Vetcare Limited (IVL), which is part owned by the Swiss conglomerate Nestlé and operates about 900 UK practices employing about 8,000 vets and veterinary nurses, is locked in a long-running dispute with Clifford and Jacqueline Lay, a husband and wife team who set up a payment processing startup acquired by the vet group in 2020. Continue reading..."
     },
     {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Mood swing: Why 2027 will test the European project",
+      "url": "https://www.rte.ie/news/2027/0101/1604425-why-2027-will-test-european-project/",
+      "published": "2027-01-01T06:45:18+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "The year 2027 is shaping up to be one of the most consequential for the European project, writes Tony Connelly."
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "What 2027 holds for Turkish households and businesses",
+      "url": "https://www.hurriyetdailynews.com/what-2027-holds-for-turkish-households-and-businesses-231266",
+      "published": "2027-01-01T06:35:00+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Home and car sales in Türkiye could pick up in the second half of 2027 if borrowing costs fall and lending restrictions ease, allowing households to make purchases they postponed last year."
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Show HN: I Built Eulerpool Financial Data API",
+      "url": "https://eulerpool.com/financial-data-api",
+      "published": "2027-01-01T06:25:14+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "I built Eulerpool Financial Data API that covers LIVE Data for 100,000+ stocks and cryptos worldwide (matching EVERYTHING Bloomberg offers), for free, check it out: https://eulerpool.com/financial-data-api?oa Comments URL: https://news.ycombinator.com/item?i…"
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Rupee drifts lower in muted trading, oil prices and surging dollar in focus",
+      "url": "https://www.thehindubusinessline.com/markets/forex/rupee-drifts-lower-in-muted-trading-oil-prices-and-surging-dollar-in-focus/article71879281.ece",
+      "published": "2027-01-01T06:24:28+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "Rupee slides in muted trade as oil prices rise and dollar strengthens, with RBI forward liabilities and policy factors in focus."
+    },
+    {
       "source": "The Guardian Business",
       "category": "global",
       "title": "My job at a factory in China in the 1980s was bad. But I had what many today would envy | Lijia Zhang",
@@ -5633,16 +5777,52 @@
       "summary": "New technologies – from electric vehicles to solar panels – have helped China’s economy boom. The country’s workers deserve a greater share of that wealth In 1980, the year I turned 16, my mother handed me an inheritance I had never asked for: her job at a state-owned factory in Nanjing that produced intercontinental missiles. She retired early so I could take her place. “Be grateful!” she said. Lijia Zhang is is a former rocket-factory worker turned writer and social commentator. She is the author of the memoir Socialism Is Great! and the novel Lotus Continue reading..."
     },
     {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Markets are closed in Asia, set to reopen next week for new year",
-      "url": "https://www.thehindubusinessline.com/markets/markets-are-closed-in-asia-set-to-reopen-next-week-for-new-year/article71878941.ece",
-      "published": "2027-01-01T03:36:41+00:00",
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Irish banking: is a competitive shake-up finally on the horizon in 2027?",
+      "url": "https://www.irishtimes.com/business/financial-services/2027/01/01/irish-banking-is-a-competitive-shake-up-finally-on-the-horizon-in-2027/",
+      "published": "2027-01-01T06:00:00+00:00",
       "credibility": 3,
       "impact_score": 47,
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "The Tokyo Stock Exchange and other Asian markets are set to reopen Monday; Inflation, oil prices and the policies of US President Donald Trump remain major concerns for Asian nations"
+      "summary": "PTSB takeover, Revolut mortgages and a new personal investment scheme could signal shift in the competitive landscape"
+    },
+    {
+      "source": "NewsAPI: Global Markets",
+      "category": "global",
+      "title": "Rupee starts 2027 in the red, falls 44 paise to 93.90 as oil surges on Iran tensions",
+      "url": "https://m.economictimes.com/markets/forex/forex-news/rupee-starts-2027-in-the-red-falls-44-paise-to-93-90-as-oil-surges-on-iran-tensions/articleshow/137215765.cms",
+      "published": "2027-01-01T04:40:38+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "The rupee weakened 44 paise to 93.90 against the dollar as rising Brent crude prices and reports of possible strikes on Iran unsettled markets. Concerns about oil shipments through the Strait of Hormuz heightened worries over India's import bill, dollar deman…"
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "A Few Last Words Before 2027 Changes The Human Race Forever",
+      "url": "https://www.zerohedge.com/markets/few-last-words-2027-changes-human-race-forever",
+      "published": "2027-01-01T04:30:00+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "A Few Last Words Before 2027 Changes The Human Race Forever Submitted by QTR's Fringe Finance I’ve sat down to write a few of these year-end columns and my annual “being thankful” Thanksgiving piece a few times now since the blog’s inception, but I can’t r…"
+    },
+    {
+      "source": "NewsAPI: Technology AI",
+      "category": "news",
+      "title": "Bajaj Auto among 9 stocks showing White Marubozu Pattern. Do you own any?",
+      "url": "https://m.economictimes.com/markets/stocks/news/bajaj-auto-among-9-stocks-showing-white-marubozu-pattern-do-you-own-any/upside-bias/slideshow/137215732.cms",
+      "published": "2027-01-01T04:29:36+00:00",
+      "credibility": 3,
+      "impact_score": 47,
+      "stance": "중립",
+      "reason": "출처 신뢰도와 제목 맥락 기준",
+      "summary": "On January 1, nine stocks in the Nifty500 appeared on the ‘White Marubozu’ bullish scanner, according to StockEdge’s technical scan data. A White Marubozu is a bullish candlestick pattern in technical analysis that occurs when the opening price is the lowest …"
     },
     {
       "source": "NewsAPI: Technology AI",
@@ -5655,174 +5835,6 @@
       "stance": "중립",
       "reason": "출처 신뢰도와 제목 맥락 기준",
       "summary": "Backtesting and research toolkit for Taiwan stocks, with data for the US, Japan, Korea and Hong Kong."
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Where to invest in 2027: Check stock market outlook this year for your short-term and long-term goals",
-      "url": "https://www.livemint.com/money/where-to-invest-in-2027-check-stock-market-outlook-this-year-for-your-short-term-and-long-term-goals-11798771336353.html",
-      "published": "2027-01-01T03:04:54+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Investors should stay invested through market volatility, avoid chasing past returns and align investments with financial goals, timelines and risk tolerance."
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "WATCH: Trump Tells Reporters at Mar-a-Lago NYE Bash Iran is ‘Misbehaving’ — But Won’t Say if Strikes Are Imminent",
-      "url": "https://www.mediaite.com/media/news/watch-trump-tells-reporters-at-mar-a-lago-nye-bash-iran-is-misbehaving-but-wont-say-if-strikes-are-imminent/",
-      "published": "2027-01-01T02:36:46+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "The president told reporters Thursday evening that Iran was \"misbehaving,\" but was coy on whether renewed strikes are imminent. The post WATCH: Trump Tells Reporters at Mar-a-Lago NYE Bash Iran is ‘Misbehaving’ — But Won’t Say if Strikes Are Imminent first ap…"
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "Economic Digest: A Snapshot of Nepal’s Business News",
-      "url": "https://english.khabarhub.com/2027/01/581708/",
-      "published": "2027-01-01T02:15:41+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "KATHMANDU: Economic Digest presents a brief yet comprehensive roundup of major business developments in Nepal, delivered in clear and accessible summaries. Nepal’s economic landscape is showing mixed signals, with declining stock market performance, rising pu…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Investors should prepare for uncertainty, not try to predict catastrophe – Christian Carrillo",
-      "url": "https://www.nzherald.co.nz/business/personal-finance/investment/investors-should-prepare-for-uncertainty-not-try-to-predict-catastrophe-christian-carrillo/premium/GVSVQQE7MRFMHDY4OTX2BLXYHQ/",
-      "published": "2027-01-01T02:00:00+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "OPINION: We need to recognise risks and distinguish what is possible from the probable."
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "D-Street braces for weak opening on negative GIFT Nifty cues",
-      "url": "https://m.economictimes.com/markets/stocks/news/d-street-braces-for-weak-opening-on-negative-gift-nifty-cues/articleshow/137213645.cms",
-      "published": "2027-01-01T01:48:23+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Indian equities begin 2027 amid uncertainty, though domestic growth and earnings prospects offer support. Analysts anticipate near-term volatility, but sustained economic expansion and a recovery in corporate profits may underpin markets. A bullish turn requi…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "USTR Greer lists trade deal with India among concrete wins in 2026",
-      "url": "https://www.thehindubusinessline.com/news/ustr-greer-lists-trade-deal-with-india-among-concrete-wins-in-2026/article71878838.ece",
-      "published": "2027-01-01T01:33:40+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Greer called the deals with 10 countries, major trade talks with India, Vietnam, and Thailand, and new frameworks with North Macedonia and Colombia “concrete wins” for Trump’s America First policy"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Interesting Research from 1926",
-      "url": "https://bcmullins.github.io/research-from-1926/",
-      "published": "2027-01-01T01:27:11+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Logic and statistics are the dominant theme from the selections below. The 1920s saw a flurry of work in the foundations of mathematics and logic. This trend was reinvigorated in 1926 by the publication of the second edition of Principia Mathematica, which i…"
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "STEPHEN GLOVER: Peering into the future, most of us feel a great sense of foreboding - made worse by the fact our rulers are such slight, trivial people. But I have discovered where hope still exists",
-      "url": "https://www.dailymail.com/opinion/uk/article-16404609/STEPHEN-GLOVER-future-feel-great-sense-foreboding-hope-exists.html",
-      "published": "2027-01-01T01:00:49+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Since 1945, at least until recently, this country and the West have enjoyed relative stability and unprecedented prosperity. I think most of us now realise that those times have ended."
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "Debt offers a contrarian opportunity; be selective in equities: S Naren",
-      "url": "https://m.economictimes.com/markets/expert-view/debt-offers-a-contrarian-opportunity-be-selective-in-equities-s-naren/articleshow/137213421.cms",
-      "published": "2027-01-01T00:51:40+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "For 2027, investors should build portfolios around asset allocation, return goals and valuations. Debt may deliver income and capital gains if interest rates decline, but credit quality remains essential. Large-cap stocks appear attractive on valuation and ri…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Gold or silver? Why staggered buying makes sense in 2027",
-      "url": "https://m.economictimes.com/markets/commodities/news/gold-or-silver-why-staggered-buying-makes-sense-in-2027/articleshow/137213292.cms",
-      "published": "2027-01-01T00:40:20+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "With markets adjusting after 2026’s pullback, experts favour a measured approach: build gold and silver positions over time, not in one go. Gold remains the preferred defensive holding; silver may deliver stronger gains but can swing more sharply. Near-term h…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Stock market holiday: Are NSE, BSE closed today for New Year? Here's the market holidays list for 2027",
-      "url": "https://m.economictimes.com/markets/stocks/news/stock-market-holiday-are-nse-bse-closed-today-for-new-year-heres-the-market-holidays-list-for-2027/articleshow/137212824.cms",
-      "published": "2027-01-01T00:30:00+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Indian equity markets will open Friday, January 1, 2027, although several global exchanges will be closed. The NSE, BSE and MCX will trade normally, then domestic markets will pause for the January 2-3 weekend. Regular equity hours run 9:15 am-3:30 pm. Ten we…"
-    },
-    {
-      "source": "NewsAPI: Global Markets",
-      "category": "global",
-      "title": "Why There Is Still No Peace On Earth",
-      "url": "https://original.antiwar.com/david_stockman/2026/12/31/why-there-is-still-no-peace-on-earth/",
-      "published": "2027-01-01T00:00:39+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "All of America’s unneeded military muscle – along with globe-spanning bases, alliances and hegemonic pretensions – have everywhere and always been justified by the claim that the assorted foreign devils Washington has attacked amount to incipient totalitarian…"
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "InkyCal V3 review",
-      "url": "https://magazine.raspberrypi.com/articles/inkycal-v3-review",
-      "published": "2027-01-01T00:00:00+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "Raspberry Pi Zero W–powered e-paper information screen"
-    },
-    {
-      "source": "NewsAPI: Technology AI",
-      "category": "news",
-      "title": "2026 Greatest Hits: The Most Popular Articles Of The Past Year And A Look Ahead",
-      "url": "https://www.zerohedge.com/markets/2026-greatest-hits-most-popular-articles-past-year-and-look-ahead",
-      "published": "2026-12-31T23:20:00+00:00",
-      "credibility": 3,
-      "impact_score": 47,
-      "stance": "중립",
-      "reason": "출처 신뢰도와 제목 맥락 기준",
-      "summary": "2026 Greatest Hits: The Most Popular Articles Of The Past Year And A Look Ahead One year ago, when looking at the 20 most popular stories of 2025, we wrote that it was \"likely only a matter of time\" before the situation in Iran would turn into \"an even more…"
     },
     {
       "source": "NPR Business",
@@ -6153,7 +6165,7 @@
       "category": "macro",
       "title": "GDP by County and Personal Income by County, 2025",
       "url": "https://www.bea.gov/news/2026/gdp-county-and-personal-income-county-2025",
-      "published": "2027-01-02T03:58:47.718812+00:00",
+      "published": "2027-01-02T07:10:06.783246+00:00",
       "credibility": 5,
       "impact_score": 39,
       "stance": "중립",

@@ -76,9 +76,17 @@
     applyExpand(!document.body.classList.contains("expand-all"))
   );
 
-  // Main 4-Tab Switching (Desktop Top Tabs + Mobile Bottom App Bar synced)
+  // Main 4-Tab Switching (Desktop Top Tabs + Mobile Bottom App Bar synced, with per-tab scroll memory)
+  const tabScrollMemory = { outlook: 0, stocks: 0, action: 0, news: 0 };
+  let activeTabName = "outlook";
+
   function activateTab(tabName, updateHash = true, scrollTargetId = null) {
     const chosen = VALID_TABS.includes(tabName) ? tabName : "outlook";
+    const isSameTabClick = updateHash && chosen === activeTabName && !scrollTargetId;
+    if (VALID_TABS.includes(activeTabName) && activeTabName !== chosen) {
+      tabScrollMemory[activeTabName] = window.scrollY || document.documentElement.scrollTop || 0;
+    }
+    activeTabName = chosen;
     document.querySelectorAll(".tab-btn, .mobile-nav-btn[data-tab-target]").forEach((btn) => {
       const active = btn.dataset.tabTarget === chosen;
       btn.classList.toggle("active", active);
@@ -92,8 +100,12 @@
     if (scrollTargetId) {
       const el = document.getElementById(scrollTargetId);
       if (el) setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 40);
-    } else if (updateHash) {
+    } else if (isSameTabClick) {
+      tabScrollMemory[chosen] = 0;
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (updateHash) {
+      const savedY = tabScrollMemory[chosen] || 0;
+      window.scrollTo({ top: savedY, behavior: "auto" });
     }
   }
 
@@ -331,14 +343,14 @@
     }
     box.hidden = false;
     const metrics = [
-      ["종합 체력 점수", (s) => `<strong>${s.score}점</strong>`],
+      ["기업 체력 점수", (s) => `<strong>${s.score}점</strong>`],
       ["투자 판단", (s) => `<b class="tag ${s.tone}">${s.opinion}</b>`],
       ["1순위 유력 시나리오", (s) => s.top_scen],
       ["현재가 · 1개월 등락", (s) => `${s.price} (<span class="${s.ret1m_num >= 0 ? "gain" : "loss"}">${s.ret1m}</span>)`],
       ["향후 1개월 예상 등락폭", (s) => s.band],
-      ["공시 매출 성장률", (s) => s.rev_yoy],
+      ["공시 매출 성장률(YoY)", (s) => s.rev_yoy],
       ["공시 영업이익률", (s) => s.op_margin],
-      ["Forward PER / PBR", (s) => `${s.per} / ${s.pbr}`],
+      ["PER / PBR", (s) => `${s.per} / ${s.pbr}`],
       ["권장 행동", (s) => s.action],
     ];
     const headCols = selected.map((s) => `<th><strong>${s.ko_name}</strong><span>${s.ticker} · ${s.sector}</span></th>`).join("");
@@ -368,7 +380,18 @@
     });
     const counter = document.getElementById("news-visible-count");
     if (counter) counter.textContent = `${visibleThemes}개 분류 브리핑 표시 중`;
+    const emptyBox = document.getElementById("news-empty-guide");
+    if (emptyBox) emptyBox.hidden = visibleThemes > 0;
   }
+  document.getElementById("news-reset-filter")?.addEventListener("click", () => {
+    selectedThemeFilter = "ALL";
+    const inp = document.getElementById("news-search");
+    if (inp) inp.value = "";
+    document.querySelectorAll("[data-theme-filter]").forEach((b) =>
+      b.classList.toggle("on", b.dataset.themeFilter === "ALL")
+    );
+    filterNewsThemes();
+  });
   document.querySelectorAll("[data-theme-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedThemeFilter = btn.dataset.themeFilter;
@@ -638,7 +661,8 @@
     if (totalShares > 0) {
       const avgNative = totalSpentNative / totalShares;
       const discount = ((1 - avgNative / price1) * 100).toFixed(1);
-      summaryEl.innerHTML = `3차 완료 시 총 <strong>${nfKrw.format(totalShares)}주</strong> · 최종 평단가 <strong>${nfPrice.format(avgNative)} ${currency}</strong> (1차 대비 -${discount}%) · 총 투입 <strong>${nfKrw.format(totalSpentKrw)}원</strong>`;
+      const remKrw = Math.max(0, Math.round(budget - totalSpentKrw));
+      summaryEl.innerHTML = `3차 완료 시 총 <strong>${nfKrw.format(totalShares)}주</strong> · 최종 평단가 <strong>${nfPrice.format(Math.round(currency === "KRW" ? avgNative : avgNative * 100) / (currency === "KRW" ? 1 : 100))} ${currency}</strong> (1차 대비 -${discount}%) · 총 투입 <strong>${nfKrw.format(Math.round(totalSpentKrw))}원</strong> · 미사용 예비 현금 <strong>${nfKrw.format(remKrw)}원</strong>`;
     } else {
       summaryEl.textContent = "1주 가격보다 총 예산이 작습니다.";
     }
@@ -1028,6 +1052,25 @@
     renderChart();
   }
   initMarketTempChart();
+
+  // Mobile toolbar toggle & Floating Back-to-Top button
+  const mobileToolsBtn = document.getElementById("mobile-tools-toggle");
+  const toolbarGrp = document.getElementById("top-toolbar-group");
+  mobileToolsBtn?.addEventListener("click", () => {
+    const open = toolbarGrp?.classList.toggle("mobile-open");
+    mobileToolsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  const backTopBtn = document.getElementById("back-to-top-btn");
+  if (backTopBtn) {
+    window.addEventListener(
+      "scroll",
+      () => {
+        backTopBtn.hidden = (window.scrollY || document.documentElement.scrollTop || 0) < 420;
+      },
+      { passive: true }
+    );
+    backTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+  }
 
   const isStandalone = document.body.dataset.standalone === "1" || location.protocol === "file:";
 

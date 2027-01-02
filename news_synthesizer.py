@@ -503,7 +503,7 @@ def build_thematic_news_synthesis(
     # Overall cross-category editorial synthesis
     total_pos = sum(t["supportive_count"] for t in themes)
     total_cau = sum(t["caution_count"] for t in themes)
-    most_discussed = [f"{t['title'].split('·')[0].strip()}({t['article_count']}건)" for t in themes[:3]]
+    most_discussed = [f"{t['title'].split('·')[0].strip()}({t['issue_count']}개 이슈)" for t in themes[:3]]
     top3_headlines = [f"「{_short_topic(c['title'], 40)}」(보도 {c['coverage_count']}건)" for c in clusters[:3]]
 
     if total_articles == 0:
@@ -524,7 +524,7 @@ def build_thematic_news_synthesis(
             mood_phrase = f"우호 보도({total_pos}건)와 주의 보도({total_cau}건)가 팽팽히 맞서는 '재료 혼조' 분위기"
             advice_phrase = "호재와 악재가 업종별로 뚜렷이 갈리고 있으므로 시장 전체를 한 방향으로 단정하기보다 아래 분야별 종합의견을 보고 순풍이 부는 업종만 선별적으로 접근하세요."
 
-        overall_title = f"전체 {total_articles}건 기사 전수 분석 → 중복을 걷어낸 {total_issues}개 핵심 이슈와 {len(themes)}대 분야 종합의견"
+        overall_title = f"원문 기사 {total_articles}건 전수 판독 → 중복 {max(0, total_articles - total_issues)}건 통합 → 고유 핵심이슈 {total_issues}개 ({len(themes)}대 분야 종합의견)"
         overall_opinion = (
             f"오늘 수집된 전체 기사를 하나씩 대조해 같은 사건의 중복 기사를 묶어 분석한 결과, 현재 언론과 시장의 관심은 "
             f"{', '.join(most_discussed)} 순으로 집중되어 있으며 전체 논조는 {mood_phrase}입니다. "

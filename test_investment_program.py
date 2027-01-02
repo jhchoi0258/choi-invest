@@ -1218,6 +1218,60 @@ class InvestmentProgramTests(unittest.TestCase):
         self.assertNotIn("trump", kws)
         self.assertNotIn("iran", kws)
 
+    def test_muse_audit_refinements_invalidation_labels_ranking_and_public_cloud(self) -> None:
+        from app import render_dashboard
+        from investment_engine import build_entry_plan, deep_metric_score, load_analysis
+
+        # 1. Below-200D SMA stock must use forward-looking support-low invalidation, not "already below 200D SMA"
+        plan_below = build_entry_plan(
+            66.0,
+            {
+                "ticker": "005930.KS",
+                "currency": "KRW",
+                "price": 176500.0,
+                "technicals": {
+                    "distance_sma200": -27.2,
+                    "price_history": [{"close": 168000.0}, {"close": 172000.0}, {"close": 176500.0}],
+                },
+            },
+            85.0,
+            30,
+        )
+        self.assertIn("지지 저점(168,000원)", plan_below["invalidation"])
+        self.assertNotIn("아래에서 연속 약세", plan_below["invalidation"])
+
+        plan_above = build_entry_plan(
+            71.0,
+            {
+                "ticker": "MSFT",
+                "currency": "USD",
+                "price": 457.0,
+                "technicals": {"distance_sma200": 3.5, "price_history": [{"close": 440.0}, {"close": 457.0}]},
+            },
+            85.0,
+            30,
+        )
+        self.assertIn("200일 장기 평균선", plan_above["invalidation"])
+
+        # 2. Missing target price & missing analyst/supply data sets analyst_score=None instead of fake 50.0
+        _, _, _, dm = deep_metric_score(
+            {"forward_pe": 22.0, "price_to_book": 4.0, "profit_margin": 18.0, "revenue_growth": 14.0, "technicals": {"distance_sma200": 2.0}}
+        )
+        self.assertIsNone(dm["analyst_score"])
+
+        # 3. Sector scores use '점' (never '%')
+        analysis = load_analysis()
+        for sec in analysis["sector_analysis"]:
+            self.assertTrue(str(sec["percentile"]).endswith("점"))
+
+        # 4. Public cloud HTML omits all dead POST forms, operational settings, and past 2026-12-23 macro events
+        cloud_html = render_dashboard(mobile_standalone=True, industry_href="industry.html", pwa_relative=True, public_cloud=True)
+        self.assertNotIn('method="post"', cloud_html.lower())
+        self.assertNotIn("2026-12-23 · 거시 발표", cloud_html)
+        self.assertNotIn("API 실제 연결 진단", cloud_html)
+        self.assertIn("기업 체력 점수", cloud_html)
+        self.assertIn("타이밍", cloud_html)
+
 
 if __name__ == "__main__":
     unittest.main()

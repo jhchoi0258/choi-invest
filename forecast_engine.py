@@ -766,7 +766,7 @@ def build_forecast_report(analysis: dict[str, Any]) -> dict[str, Any]:
     sectors = analysis.get("sector_analysis") or []
     lead_sectors = [s.get("name") for s in sectors[:2] if s.get("name")]
     screener_items = ((analysis.get("screener") or {}).get("items") or [])
-    lead_picks = [f"{r.get('name')}({r.get('discovery_score')}점)" for r in screener_items if r.get("signal_tone") == "positive"][:3]
+    lead_picks = [f"{r.get('name')}(타이밍 {r.get('discovery_score')}점)" for r in screener_items if r.get("signal_tone") == "positive"][:3]
 
     quick_3lines = [
         f"① 자산 배분 원칙: {top1['cash_guide']}",
